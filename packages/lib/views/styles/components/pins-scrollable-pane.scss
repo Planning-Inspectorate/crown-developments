@@ -1,0 +1,5 @@
+// The original scrollable pane has a permanent scroll bar,
+// even if not needed, we use auto so it hides when not needed
+.moj-scrollable-pane[role='region'][tabindex][aria-label] {
+	overflow-x: auto;
+}
