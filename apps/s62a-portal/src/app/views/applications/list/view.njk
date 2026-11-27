@@ -7,6 +7,7 @@
 
 {% import "pagination/pagination.njk" as pagination %}
 {% import "pagination/pagination-options.njk" as paginationOptions %}
+{% from "moj/components/scrollable-pane/macro.njk" import mojScrollablePane %}
 
 
 {% block pageHeading %}{% endblock %}
@@ -118,7 +119,9 @@
 						</p>
 						<hr class="govuk-section-break govuk-section-break--m govuk-section-break--visible">
 
-						{{ baseCaseListTable(s62aDevelopmentsViewModels, s62aPortalHeaders, s62aPortalColumns) }}
+						{% call mojScrollablePane({ label: "Applications list" }) %}
+							{{ baseCaseListTable(s62aDevelopmentsViewModels, s62aPortalHeaders, s62aPortalColumns) }}
+						{% endcall %}
 					</div>
 
 					{# if pageNumber and totalPages values are both 1 then pagination options not shown #}
