@@ -16,6 +16,13 @@ async function run() {
 	const accessibleAutocompleteRoot = path.resolve(require.resolve('accessible-autocomplete'), '..');
 
 	const config = loadBuildConfig();
+
+	// MOJ resolves GOV.UK imports from node_modules; core only adds repoRoot to Sass load paths.
+	// TODO CROWN-1813 - move to core util and remove from here.
+	process.env.SASS_PATH = [path.join(govUkRoot, 'node_modules'), process.env.SASS_PATH]
+		.filter(Boolean)
+		.join(path.delimiter);
+
 	await runBuild({
 		staticDir: config.staticDir,
 		srcDir: config.srcDir,

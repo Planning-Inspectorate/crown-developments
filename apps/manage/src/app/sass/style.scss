@@ -1,12 +1,13 @@
 @use 'packages/lib/views/styles/brand/pins-fonts' as brand-fonts;
 
-@forward 'node_modules/@ministryofjustice/frontend/moj/all' with (
-	// don't use the GDS Transport font, this service is not on GOV.UK
+// Configure GOV.UK before MOJ so both use the same settings.
+@use 'node_modules/govuk-frontend/dist/govuk/index' as govuk with (
+	// don't use the GOV.UK font
 	// https://www.gov.uk/service-manual/design/making-your-service-look-like-govuk#if-your-service-isnt-on-govuk
-	// MOJ loads govuk-frontend, so we can't call `with` when we import it
-	$moj-font-family: brand-fonts.$font-family
+	$govuk-font-family: brand-fonts.$font-family
 );
-@use 'node_modules/govuk-frontend/dist/govuk/index' as govuk;
+
+@forward 'node_modules/@ministryofjustice/frontend/moj/all';
 
 // Shared components from core
 @use 'node_modules/@planning-inspectorate/core/dist/ui/header/pins-header';
