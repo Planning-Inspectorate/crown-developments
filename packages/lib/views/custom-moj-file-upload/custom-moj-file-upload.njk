@@ -81,9 +81,18 @@
                 button.setAttribute('aria-describedby', describedBy);
             }
 
-            button.addEventListener('click', () => fileInput.click());
+            button.addEventListener('click', () => {
+                const currentInput = this.$fileInput || (this.$dropzone && this.$dropzone.querySelector('input[type="file"]'));
+                if (currentInput) currentInput.click();
+            });
 
-            fileInput.addEventListener('focus', () => button.focus());
+            if (this.$dropzone) {
+                this.$dropzone.addEventListener('focusin', (event) => {
+                    if (event.target.matches('input[type="file"]')) {
+                        button.focus();
+                    }
+                });
+            }
 
             this.$label.replaceWith(button);
             this.$label = button;
