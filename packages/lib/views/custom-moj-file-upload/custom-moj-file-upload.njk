@@ -238,6 +238,8 @@
 
             event.preventDefault();
 
+            const fileName = deleteBtn.querySelector('.govuk-visually-hidden')?.textContent?.trim();
+
             const xhr = new XMLHttpRequest();
 
             xhr.addEventListener('load', () => {
@@ -246,13 +248,37 @@
                 const $rows = Array.from(
                     this.$feedbackContainer.querySelectorAll('.moj-multi-file-upload__row')
                 );
+                const rowIndex = $rows.findIndex(($row) => $row.contains(deleteBtn));
+                const $rowDelete = $rows[rowIndex];
+
+                const nextRow = $rows[rowIndex + 1] || $rows[rowIndex - 1];
+                const continueBtn = mainSubmitForm && mainSubmitForm.querySelector('button[type="submit"]');
+                const nextFocusTarget = nextRow
+                    ? nextRow.querySelector('.moj-multi-file-upload__delete')
+                    : (continueBtn || this.$label);
+
+                if (nextFocusTarget) {
+                    nextFocusTarget.focus();
+                }
 
                 if ($rows.length === 1) {
                     this.$feedbackContainer.classList.add('moj-hidden');
                 }
 
-                const $rowDelete = $rows.find(($row) => $row.contains(deleteBtn));
                 if ($rowDelete) $rowDelete.remove();
+
+                // This announces the file removal.
+                // 50ms needed to make sure this isn't done on
+                // the same tick as the focus above, which
+                // would cause the dialogue to be cut off.
+                if (this.$status) {
+                    this.$status.textContent = '';
+                    setTimeout(() => {
+                        this.$status.textContent = fileName
+                            ? `${fileName} has been removed`
+                            : 'File has been removed';
+                    }, 50);
+                }
 
                 if (this.config.hooks && this.config.hooks.deleteHook) {
                     this.config.hooks.deleteHook(this, undefined, xhr, xhr.statusText);
