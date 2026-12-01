@@ -235,6 +235,109 @@ describe('S62aCaseMapper', () => {
 				}
 			});
 		});
+
+		it('maps primary LPA contact when first name is omitted', () => {
+			const answers: S62aCreateCaseAnswers = {
+				...baseAnswers,
+				lpaLastName: 'Doe',
+				lpaEmailAddress: 'planning@example.com',
+				lpaPhoneNumber: '01234567890'
+			};
+			const mapper = new S62aCaseMapper(answers, reference);
+			const result = mapper.generateCreateInput();
+
+			assert.deepStrictEqual(result.LpaContact, {
+				create: {
+					firstName: undefined,
+					lastName: 'Doe',
+					email: 'planning@example.com',
+					telephoneNumber: '01234567890'
+				}
+			});
+		});
+
+		it('maps primary and secondary LPA contacts when first name and surname are both omitted', () => {
+			const answers: S62aCreateCaseAnswers = {
+				...baseAnswers,
+				lpaEmailAddress: 'primary@example.com',
+				lpaPhoneNumber: '01111111111',
+				hasSecondaryLpa: 'yes',
+				secondaryLpaId: 'lpa-secondary-456',
+				secondaryLpaEmailAddress: 'secondary@example.com',
+				secondaryLpaPhoneNumber: '02222222222'
+			};
+			const mapper = new S62aCaseMapper(answers, reference);
+			const result = mapper.generateCreateInput();
+
+			assert.deepStrictEqual(result.LpaContact, {
+				create: {
+					firstName: undefined,
+					lastName: undefined,
+					email: 'primary@example.com',
+					telephoneNumber: '01111111111'
+				}
+			});
+
+			assert.deepStrictEqual(result.SecondaryLpa, { connect: { id: 'lpa-secondary-456' } });
+			assert.deepStrictEqual(result.SecondaryLpaContact, {
+				create: {
+					firstName: undefined,
+					lastName: undefined,
+					email: 'secondary@example.com',
+					telephoneNumber: '02222222222'
+				}
+			});
+		});
+
+		it('maps LPA contact when only a single detail such as telephone number is provided', () => {
+			const answers: S62aCreateCaseAnswers = {
+				...baseAnswers,
+				lpaPhoneNumber: ' 01234567890 ',
+				hasSecondaryLpa: 'yes',
+				secondaryLpaId: 'lpa-secondary-456',
+				secondaryLpaLastName: ' Smith '
+			};
+			const mapper = new S62aCaseMapper(answers, reference);
+			const result = mapper.generateCreateInput();
+
+			assert.deepStrictEqual(result.LpaContact, {
+				create: {
+					firstName: undefined,
+					lastName: undefined,
+					email: undefined,
+					telephoneNumber: '01234567890'
+				}
+			});
+
+			assert.deepStrictEqual(result.SecondaryLpaContact, {
+				create: {
+					firstName: undefined,
+					lastName: 'Smith',
+					email: undefined,
+					telephoneNumber: undefined
+				}
+			});
+		});
+
+		it('does not create LPA contacts when all contact fields are empty or whitespace', () => {
+			const answers: S62aCreateCaseAnswers = {
+				...baseAnswers,
+				lpaFirstName: '   ',
+				lpaLastName: '',
+				lpaEmailAddress: '',
+				lpaPhoneNumber: ' ',
+				hasSecondaryLpa: 'yes',
+				secondaryLpaId: 'lpa-secondary-456',
+				secondaryLpaFirstName: '',
+				secondaryLpaLastName: '   '
+			};
+			const mapper = new S62aCaseMapper(answers, reference);
+			const result = mapper.generateCreateInput();
+
+			assert.strictEqual(result.LpaContact, undefined);
+			assert.deepStrictEqual(result.SecondaryLpa, { connect: { id: 'lpa-secondary-456' } });
+			assert.strictEqual(result.SecondaryLpaContact, undefined);
+		});
 	});
 
 	describe('Applicants and Agents (Exclusive Arc)', () => {
