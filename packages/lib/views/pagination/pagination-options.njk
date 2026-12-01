@@ -10,7 +10,7 @@
 			{% else %}
 				<a class="govuk-link govuk-link--no-visited-state"
 					 href="{{ buildItemsPerPageUrl(baseUrl, queryParams, size, true) }}"
-					 data-pagination="{{ size }}">{{ size }}</a>
+					 data-pagination="{{ size }}">{{ size }}<span class="govuk-visually-hidden"> results per page</span></a>
 			{% endif %}
 
 			{% if not loop.last %}&nbsp;&nbsp;|&nbsp;&nbsp;{% endif %}
