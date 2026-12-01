@@ -5,7 +5,7 @@
 {% from "govuk/components/details/macro.njk" import govukDetails %}
 {% from "govuk/components/accordion/macro.njk" import govukAccordion %}
 
-{% macro innerContainer(sections, suffix) %}
+{% macro innerContainer(sections, suffix, headingLevel=3) %}
 	<div class="filter-accordion__inner-container{{ suffix }}">
 
 		{% set accordionItems = [] %}
@@ -48,6 +48,7 @@
 
 		{{ govukAccordion({
 			id: "filter-accordion" + suffix,
+			headingLevel: headingLevel,
 			items: accordionItems
 		}) }}
 
@@ -57,34 +58,34 @@
 	</div>
 {% endmacro %}
 
-{% macro fixedOuterContainer(sections, title, suffix) %}
+{% macro fixedOuterContainer(sections, title, suffix, headingLevel=2) %}
 	<div class="filter-accordion__outer-container{{ suffix }}">
 		<div>
-			<h3 class="filter-accordion__title govuk-heading-m">
+			<h{{ headingLevel }} class="filter-accordion__title govuk-heading-m">
 				{{ title }}
-			</h3>
+			</h{{ headingLevel }}>
 		</div>
-		{{ innerContainer(sections, suffix) }}
+		{{ innerContainer(sections, suffix, headingLevel + 1) }}
 	</div>
 {% endmacro %}
 
-{% macro collapsableOuterContainer(sections, title, suffix, open) %}
+{% macro collapsableOuterContainer(sections, title, suffix, open, headingLevel=2) %}
 	<div class="filter-accordion__outer-container{{ suffix }}">
 		{{ govukDetails({
 			summaryText: title,
-			html: innerContainer(sections, suffix),
+			html: innerContainer(sections, suffix, headingLevel),
 			open: open
 		}) }}
 	</div>
 {% endmacro %}
 
-{% macro filterAccordion(sections, title, id, cspNonce, showHideIdSuffix, collapsable=false, open=false) %}
+{% macro filterAccordion(sections, title, id, cspNonce, showHideIdSuffix, collapsable=false, open=false, headingLevel=2) %}
 {% set suffix = "-" + (showHideIdSuffix | default("default")) %}
 	<div class="filter-accordion" {% if id %}id="{{ id }}" {% endif %}>
 		{% if collapsable %}
-			{{ collapsableOuterContainer(sections, title, suffix, open) }}
+			{{ collapsableOuterContainer(sections, title, suffix, open, headingLevel) }}
 		{% else %}
-			{{ fixedOuterContainer(sections, title, suffix) }}
+			{{ fixedOuterContainer(sections, title, suffix, headingLevel) }}
 		{% endif %}
 	</div>
 {% endmacro %}
