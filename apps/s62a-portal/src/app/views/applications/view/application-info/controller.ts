@@ -1,4 +1,5 @@
 import type { S62APortalService } from '#service';
+import { buildTabTitle } from '@pins/crowndev-lib/util/page-title.ts';
 import { fetchPublishedS62aApplication } from '@pins/crowndev-lib/util/applications.ts';
 import { notFoundHandler } from '@planning-inspectorate/core/middleware';
 import type { AsyncRequestHandler } from '@planning-inspectorate/core/util';
@@ -84,6 +85,7 @@ export function buildApplicationInformationPage(service: S62APortalService): Asy
 		return res.render('views/applications/view/application-info/view.njk', {
 			pageCaption: reference,
 			pageTitle: 'Application information',
+			tabTitle: buildTabTitle('Application information', reference),
 			applicationReference: reference,
 			aboutThisApplicationSectionItems: getAboutThisApplicationSectionItems(s62aFields),
 			keyDatesSectionItems: getKeyDatesSectionItems(s62aFields),

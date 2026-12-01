@@ -72,6 +72,7 @@ describe('buildWrittenRepresentationsReadMorePage', () => {
 		const [template, viewModel] = response.render.mock.calls[0].arguments;
 		assert.strictEqual(template, 'read-more/view.njk');
 		assert.strictEqual(viewModel.pageCaption, 'CROWN/2025/0000001');
+		assert.strictEqual(viewModel.tabTitle, 'Alex Example – CROWN/2025/0000001');
 		assert.strictEqual(viewModel.currentUrl, `/applications/${applicationId}/written-representations`);
 		assert.strictEqual(viewModel.backLinkText, 'Back to list');
 		assert.strictEqual(viewModel.backLinkUrl, `/applications/${applicationId}/written-representations`);
@@ -91,6 +92,36 @@ describe('buildWrittenRepresentationsReadMorePage', () => {
 			viewModel.links.map(({ href }) => href),
 			[`/applications/${applicationId}/application-information`, `/applications/${applicationId}/documents`]
 		);
+	});
+
+	it('uses Interested Party in the tab title when the name is withheld', async () => {
+		const response = createResponse();
+		const handler = buildWrittenRepresentationsReadMorePage(
+			createDevelopment(),
+			createRepresentation({ withholdName: true }),
+			representationReference,
+			false
+		);
+
+		await handler(createRequest(), response);
+
+		const [, viewModel] = response.render.mock.calls[0].arguments;
+		assert.strictEqual(viewModel.tabTitle, 'Interested Party – CROWN/2025/0000001');
+	});
+
+	it('falls back to a generic tab title when the representation has no title', async () => {
+		const response = createResponse();
+		const handler = buildWrittenRepresentationsReadMorePage(
+			createDevelopment(),
+			createRepresentation({ submittedForId: null }),
+			representationReference,
+			false
+		);
+
+		await handler(createRequest(), response);
+
+		const [, viewModel] = response.render.mock.calls[0].arguments;
+		assert.strictEqual(viewModel.tabTitle, 'Written representation – CROWN/2025/0000001');
 	});
 
 	it('passes the application-updates option through to the navigation links', async () => {

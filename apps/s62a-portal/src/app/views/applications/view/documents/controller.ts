@@ -1,4 +1,5 @@
 import { applicationLinks } from '@pins/crowndev-lib/util/shared-view-model.ts';
+import { buildTabTitle, SEARCH_RESULTS_TITLE } from '@pins/crowndev-lib/util/page-title.ts';
 import { fetchPublishedS62aApplication } from '@pins/crowndev-lib/util/applications.ts';
 import {
 	buildUrlWithParams,
@@ -250,10 +251,13 @@ export function buildApplicationDocumentsPage(service: S62APortalService): Reque
 			};
 		});
 
+		const searchValue = typeof queryParams.searchCriteria === 'string' ? queryParams.searchCriteria : '';
+
 		res.render('views/applications/view/documents/view.njk', {
 			id,
 			baseUrl,
 			pageTitle: 'Documents',
+			tabTitle: buildTabTitle(searchValue.trim() && SEARCH_RESULTS_TITLE, 'Documents', s62aCase.reference),
 			applicationReference: s62aCase.reference,
 			pageCaption: s62aViewModel.reference,
 			links: applicationLinks(
@@ -271,7 +275,7 @@ export function buildApplicationDocumentsPage(service: S62APortalService): Reque
 			clearFilterUrl,
 			documents: s62aViewModel.documents,
 			paginationParams,
-			searchValue: typeof queryParams.searchCriteria === 'string' ? queryParams.searchCriteria : '',
+			searchValue,
 			filters,
 			mobileFilters,
 			isMobileFilterOpen: req.query?.formType === 'mobile' && errorSummaryArray.length > 0,

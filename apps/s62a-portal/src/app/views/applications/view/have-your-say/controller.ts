@@ -1,4 +1,5 @@
 import type { S62APortalService } from '#service';
+import { buildTabTitle } from '@pins/crowndev-lib/util/page-title.ts';
 import {
 	type ApplicationPublishStatus,
 	fetchPublishedS62aApplication,
@@ -206,6 +207,7 @@ export function buildHaveYourSayPage(): Handler {
 		return res.render('views/applications/view/have-your-say/view.njk', {
 			pageCaption: s62aCase.reference,
 			pageTitle: 'Have your say',
+			tabTitle: buildTabTitle('Have your say', s62aCase.reference),
 			links,
 			currentUrl: req.originalUrl,
 			startUrl: `/applications/${s62aCase.id}/have-your-say/start`,

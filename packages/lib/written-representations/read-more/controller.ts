@@ -1,4 +1,5 @@
 import { isValidUuidFormat } from '@pins/crowndev-lib/util/uuid.ts';
+import { buildTabTitle } from '@pins/crowndev-lib/util/page-title.ts';
 import { notFoundHandler } from '@pins/crowndev-lib/middleware/errors.ts';
 import { getApplicationStatus } from '@pins/crowndev-lib/util/applications.ts';
 import { representationToViewModel } from '@pins/crowndev-lib/written-representations/view-model.ts';
@@ -48,8 +49,16 @@ export function buildWrittenRepresentationsReadMorePage(
 		const applicationStatus = getApplicationStatus(development.withdrawnDate);
 		const writtenRepresentationsUrl = req.originalUrl?.replace(`/${representationReference}`, '');
 
+		const representationViewModel = representationToViewModel(representation, false, {
+			showWithheldNameAsInterestedParty: true
+		});
+
 		res.render('read-more/view.njk', {
 			pageCaption: development.reference,
+			tabTitle: buildTabTitle(
+				representationViewModel.representationTitle || 'Written representation',
+				development.reference
+			),
 			links: applicationLinks(
 				id,
 				haveYourSayPeriod,
@@ -61,9 +70,7 @@ export function buildWrittenRepresentationsReadMorePage(
 			currentUrl: writtenRepresentationsUrl,
 			backLinkText: 'Back to list',
 			backLinkUrl: writtenRepresentationsUrl,
-			representationViewModel: representationToViewModel(representation, false, {
-				showWithheldNameAsInterestedParty: true
-			}),
+			representationViewModel,
 			containsDistressingContent: development.containsDistressingContent || false,
 			usesBlobStorage,
 			documents

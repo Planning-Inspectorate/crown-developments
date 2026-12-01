@@ -22,7 +22,9 @@
 
 {% block pageTitle %}
 	{% set suffix = serviceName | default(config.headerTitle) %}
-	{% if pageTitle %}
+	{% if tabTitle %}
+		{{ tabTitle }} – {{ suffix }}
+	{% elif pageTitle %}
 		{{ pageTitle }} – {{ suffix }}
 	{% else %}
 		{{ suffix }}

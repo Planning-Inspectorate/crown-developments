@@ -210,6 +210,7 @@ describe('case list', () => {
 			assert.strictEqual(mockResData.render.mock.calls[0].arguments[0], 'views/applications/list/view.njk');
 			assert.deepStrictEqual(mockResData.render.mock.calls[0].arguments[1], {
 				pageTitle: 'All applications',
+				tabTitle: 'All applications',
 				s62aDevelopmentsViewModels: [],
 				baseUrl: '/applications',
 				currentUrl: undefined,
@@ -287,11 +288,18 @@ describe('case list', () => {
 				assert.strictEqual(renderArgs.searchValue, 'smith');
 			});
 
+			it('should prefix the tab title with Search results when a search has been made', async () => {
+				const { renderArgs } = await run({ searchCriteria: 'smith' });
+
+				assert.strictEqual(renderArgs.tabTitle, 'Search results – All applications');
+			});
+
 			it('should treat a whitespace-only search as no search', async () => {
 				const { findManyArgs, renderArgs } = await run({ searchCriteria: '   ' });
 
 				assert.strictEqual(findManyArgs.where.AND.length, 1);
 				assert.strictEqual(renderArgs.searchValue, '');
+				assert.strictEqual(renderArgs.tabTitle, 'All applications');
 			});
 
 			it('should carry other params through but not the search term or page number', async () => {

@@ -109,6 +109,7 @@ describe('buildApplicationInformationPage', () => {
 
 		assert.strictEqual(payload.pageCaption, 'S62A/2026/0001');
 		assert.strictEqual(payload.pageTitle, 'Application information');
+		assert.strictEqual(payload.tabTitle, 'Application information – S62A/2026/0001');
 		assert.strictEqual(payload.applicationReference, 'S62A/2026/0001');
 		assert.strictEqual(payload.currentUrl, `/applications/${validUuid}/info`);
 
