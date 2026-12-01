@@ -77,8 +77,10 @@
 							{{ searchBar({
 								input: {
 									label: {
-										text: "Search written representations" if searchRepsLabel else " ",
-										isSubheading: true if searchRepsLabel
+										text: "Search written representations",
+										isSubheading: true if searchRepsLabel else false,
+										isPageHeading: true if searchRepsLabel else false,
+										classes: "" if searchRepsLabel else "govuk-label govuk-!-font-weight-bold"
 									},
 									hint: {
 										text: "Search by keywords or by name of person or organisation who made the written representation (comment)"
