@@ -183,31 +183,48 @@ export class S62aCaseMapper {
 	}
 
 	private mapLpaContacts(input: Prisma.S62aCaseCreateInput): void {
-		if (this.answers.lpaFirstName) {
-			input.LpaContact = {
-				create: {
-					firstName: this.answers.lpaFirstName || undefined,
-					lastName: this.answers.lpaLastName || undefined,
-					email: this.answers.lpaEmailAddress || undefined,
-					telephoneNumber: this.answers.lpaPhoneNumber || undefined
-				}
-			};
+		const lpaContact = this.buildLpaContactCreate(
+			this.answers.lpaFirstName,
+			this.answers.lpaLastName,
+			this.answers.lpaEmailAddress,
+			this.answers.lpaPhoneNumber
+		);
+
+		if (lpaContact) {
+			input.LpaContact = lpaContact;
 		}
 
 		if (yesNoToBoolean(this.answers.hasSecondaryLpa) && this.answers.secondaryLpaId) {
 			input.SecondaryLpa = { connect: { id: this.answers.secondaryLpaId } };
 
-			if (this.answers.secondaryLpaFirstName) {
-				input.SecondaryLpaContact = {
-					create: {
-						firstName: this.answers.secondaryLpaFirstName || undefined,
-						lastName: this.answers.secondaryLpaLastName || undefined,
-						email: this.answers.secondaryLpaEmailAddress || undefined,
-						telephoneNumber: this.answers.secondaryLpaPhoneNumber || undefined
-					}
-				};
+			const secondaryLpaContact = this.buildLpaContactCreate(
+				this.answers.secondaryLpaFirstName,
+				this.answers.secondaryLpaLastName,
+				this.answers.secondaryLpaEmailAddress,
+				this.answers.secondaryLpaPhoneNumber
+			);
+
+			if (secondaryLpaContact) {
+				input.SecondaryLpaContact = secondaryLpaContact;
 			}
 		}
+	}
+
+	/**
+	 * Builds out an LPA contact create, making sure that there is at least one
+	 * thing provided for us to create the contact (e.g. name, email, phone number),
+	 * otherwise return undefined
+	 */
+	private buildLpaContactCreate(firstName?: string, lastName?: string, email?: string, telephoneNumber?: string) {
+		const contact = {
+			firstName: firstName?.trim() || undefined,
+			lastName: lastName?.trim() || undefined,
+			email: email?.trim() || undefined,
+			telephoneNumber: telephoneNumber?.trim() || undefined
+		};
+
+		const hasAnyContactDetail = Object.values(contact).some(Boolean);
+		return hasAnyContactDetail ? { create: contact } : undefined;
 	}
 
 	private mapSiteDetails(input: Prisma.S62aCaseCreateInput): void {
