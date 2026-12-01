@@ -201,7 +201,7 @@ describe('written representations', () => {
 			assert.strictEqual(viewData.representations.length, 1);
 			assert.strictEqual(
 				viewData.representations[0].truncatedReadMoreLink,
-				'<a class="govuk-link govuk-link--no-visited-state" href="written-representations/4SNR8-ZS27T">Read more</a>'
+				'<a class="govuk-link govuk-link--no-visited-state" href="written-representations/4SNR8-ZS27T">Read more<span class="govuk-visually-hidden"> about Jane Smith on behalf of Alice Brown</span></a>'
 			);
 		});
 
