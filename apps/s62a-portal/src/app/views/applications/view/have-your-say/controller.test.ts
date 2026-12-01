@@ -218,6 +218,7 @@ describe('buildHaveYourSayPage', () => {
 		assert.strictEqual(template, 'views/applications/view/have-your-say/view.njk');
 		assert.strictEqual(payload.pageCaption, 'S62A/2026/0001');
 		assert.strictEqual(payload.pageTitle, 'Have your say');
+		assert.strictEqual(payload.tabTitle, 'Have your say – S62A/2026/0001');
 		assert.strictEqual(payload.currentUrl, `/applications/${validUuid}/have-your-say`);
 		assert.strictEqual(payload.startUrl, `/applications/${validUuid}/have-your-say/start`);
 		assert.strictEqual(payload.representationDeadlineDate, '30 October 2026');

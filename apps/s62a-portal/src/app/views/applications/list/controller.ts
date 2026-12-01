@@ -1,4 +1,5 @@
 import type { S62APortalService } from '#service';
+import { buildTabTitle, SEARCH_RESULTS_TITLE } from '@pins/crowndev-lib/util/page-title.ts';
 import type { AsyncRequestHandler } from '@planning-inspectorate/core/util';
 import { wrapPrismaError } from '@planning-inspectorate/core/util';
 import {
@@ -84,6 +85,7 @@ export function buildCaseListPage(service: S62APortalService): AsyncRequestHandl
 
 		return res.render('views/applications/list/view.njk', {
 			pageTitle: 'All applications',
+			tabTitle: buildTabTitle(searchValue && SEARCH_RESULTS_TITLE, 'All applications'),
 			s62aDevelopmentsViewModels,
 			currentUrl: req.originalUrl,
 			paginationParams,

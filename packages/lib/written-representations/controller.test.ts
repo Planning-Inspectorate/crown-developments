@@ -101,6 +101,10 @@ describe('buildWrittenRepresentationsPage', () => {
 		assert.strictEqual(template, './view.njk');
 		assert.strictEqual(locals.pageCaption, caseFields.reference);
 		assert.strictEqual(locals.pageTitle, 'Written representations (comments)');
+		assert.strictEqual(
+			locals.tabTitle,
+			`Search results – Written representations (comments) – ${caseFields.reference}`
+		);
 		assert.strictEqual(locals.applicationReference, caseFields.reference);
 		assert.strictEqual(locals.baseUrl, req.baseUrl);
 		assert.strictEqual(locals.currentUrl, req.originalUrl);
@@ -123,6 +127,15 @@ describe('buildWrittenRepresentationsPage', () => {
 		const [, locals] = res.render.mock.calls[0].arguments;
 		assert.ok(locals.links.some((link: { href: string }) => link.href.endsWith('/application-updates')));
 		assert.ok(locals.links.some((link: { href: string }) => link.href.endsWith('/written-representations')));
+	});
+
+	it('does not prefix the tab title with Search results when no search has been made', async () => {
+		const res = { render: mock.fn() };
+
+		await createPageHandler()(createRequest(), res);
+
+		const [, locals] = res.render.mock.calls[0].arguments;
+		assert.strictEqual(locals.tabTitle, `Written representations (comments) – ${caseFields.reference}`);
 	});
 
 	it('does not include the application updates link when disabled', async () => {

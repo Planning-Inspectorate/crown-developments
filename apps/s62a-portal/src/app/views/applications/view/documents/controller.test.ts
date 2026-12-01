@@ -85,7 +85,28 @@ describe('Documents Controller', () => {
 
 			assert.strictEqual(renderContext.id, validUuid);
 			assert.strictEqual(renderContext.pageTitle, 'Documents');
+			assert.strictEqual(renderContext.tabTitle, 'Documents – CASE-001');
 			assert.strictEqual(renderContext.applicationReference, 'CASE-001');
+		});
+
+		it('should prefix the tab title with Search results when a search has been made', async () => {
+			mockReq.query = { searchCriteria: 'site plan' };
+			const handler = buildApplicationDocumentsPage(mockService);
+
+			await handler(mockReq as Request, mockRes as Response, mockNext);
+
+			const renderContext = mockRes.render.mock.calls[0].arguments[1];
+			assert.strictEqual(renderContext.tabTitle, 'Search results – Documents – CASE-001');
+		});
+
+		it('should not prefix the tab title when the search is only whitespace', async () => {
+			mockReq.query = { searchCriteria: '   ' };
+			const handler = buildApplicationDocumentsPage(mockService);
+
+			await handler(mockReq as Request, mockRes as Response, mockNext);
+
+			const renderContext = mockRes.render.mock.calls[0].arguments[1];
+			assert.strictEqual(renderContext.tabTitle, 'Documents – CASE-001');
 		});
 
 		it('should apply search, date, and category filters to the database query when query parameters are present', async () => {

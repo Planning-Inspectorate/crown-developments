@@ -1,4 +1,5 @@
 import { notFoundHandler } from '@planning-inspectorate/core/middleware';
+import { buildTabTitle, SEARCH_RESULTS_TITLE } from '@pins/crowndev-lib/util/page-title.ts';
 import type { AsyncRequestHandler } from '@planning-inspectorate/core/util';
 import { getStringParam } from '@pins/crowndev-lib/util/params.ts';
 import { isValidUuidFormat } from '@pins/crowndev-lib/util/uuid.ts';
@@ -79,6 +80,7 @@ export function buildWrittenRepresentationsPage(
 		res.render('./view.njk', {
 			pageCaption: reference,
 			pageTitle: 'Written representations (comments)',
+			tabTitle: buildTabTitle(hasSearch && SEARCH_RESULTS_TITLE, 'Written representations (comments)', reference),
 			applicationReference: reference,
 			representations: representations.map((representation) =>
 				representationToViewModel(representation, true, {
