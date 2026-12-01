@@ -75,9 +75,16 @@ export function truncateComment(comment: string, maxLength: number): string {
 
 /**
  * Generates a "Read more" link for a truncated comment, directing users to the full comment.
+ * Contains an optional second string that if passed will be used to describe where the link
+ * is going for accessibility reasons.
  */
-export function truncatedReadMoreCommentLink(href: string): string {
-	return `<a class="govuk-link govuk-link--no-visited-state" href="${href}">Read more</a>`;
+export function truncatedReadMoreCommentLink(href: string, visuallyHiddenText?: string): string {
+	const trimmedDestination = visuallyHiddenText?.trim();
+	const visuallyHiddenHtml = trimmedDestination
+		? `<span class="govuk-visually-hidden"> ${trimmedDestination}</span>`
+		: '';
+
+	return `<a class="govuk-link govuk-link--no-visited-state" href="${href}">Read more${visuallyHiddenHtml}</a>`;
 }
 
 /**

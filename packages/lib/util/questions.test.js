@@ -65,6 +65,34 @@ describe('questions', () => {
 				'<a class="govuk-link govuk-link--no-visited-state" href="written-representations/ABCDE-1234">Read more</a>'
 			);
 		});
+
+		it('should include visually hidden destination text when destinationName is provided', () => {
+			assert.deepEqual(
+				truncatedReadMoreCommentLink('written-representations/ABCDE-1234', 'comment from Jane Doe'),
+				'<a class="govuk-link govuk-link--no-visited-state" href="written-representations/ABCDE-1234">Read more<span class="govuk-visually-hidden"> comment from Jane Doe</span></a>'
+			);
+		});
+
+		it('should trim leading and trailing whitespace from destinationName', () => {
+			assert.deepEqual(
+				truncatedReadMoreCommentLink('written-representations/ABCDE-1234', '  comment from Jane Doe  '),
+				'<a class="govuk-link govuk-link--no-visited-state" href="written-representations/ABCDE-1234">Read more<span class="govuk-visually-hidden"> comment from Jane Doe</span></a>'
+			);
+		});
+
+		it('should omit the visually hidden span when destinationName is an empty string', () => {
+			assert.deepEqual(
+				truncatedReadMoreCommentLink('written-representations/ABCDE-1234', ''),
+				'<a class="govuk-link govuk-link--no-visited-state" href="written-representations/ABCDE-1234">Read more</a>'
+			);
+		});
+
+		it('should omit the visually hidden span when destinationName is only whitespace', () => {
+			assert.deepEqual(
+				truncatedReadMoreCommentLink('written-representations/ABCDE-1234', '   '),
+				'<a class="govuk-link govuk-link--no-visited-state" href="written-representations/ABCDE-1234">Read more</a>'
+			);
+		});
 	});
 	describe('getSubmittedForId', () => {
 		it('should return myself if submittedForId is myself', () => {

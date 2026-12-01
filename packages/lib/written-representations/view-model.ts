@@ -162,9 +162,10 @@ export function representationToViewModel(
 	options: RepresentationViewOptions = {}
 ): RepresentationView {
 	const representationComment = representation.commentRedacted || representation.comment;
+	const repTitle = representationTitle(representation, options);
 	return {
 		representationReference: representation.reference,
-		representationTitle: representationTitle(representation, options),
+		representationTitle: repTitle,
 		representationComment: truncateCommentForView
 			? truncateComment(representationComment, TRUNCATED_MAX_LENGTH)
 			: representationComment,
@@ -177,7 +178,10 @@ export function representationToViewModel(
 		distressingContent: representation.distressingContentInRepresentation || false,
 		...(truncateCommentForView &&
 			shouldTruncateComment(representationComment, TRUNCATED_MAX_LENGTH) && {
-				truncatedReadMoreLink: truncatedReadMoreCommentLink(`written-representations/${representation.reference}`)
+				truncatedReadMoreLink: truncatedReadMoreCommentLink(
+					`written-representations/${representation.reference}`,
+					`about ${repTitle}`
+				)
 			})
 	};
 }

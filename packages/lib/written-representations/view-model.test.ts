@@ -245,7 +245,7 @@ describe('representationToViewModel', () => {
 		assert.strictEqual(result.representationComment, `${'a'.repeat(500)}... `);
 		assert.strictEqual(
 			result.truncatedReadMoreLink,
-			'<a class="govuk-link govuk-link--no-visited-state" href="written-representations/ABCDE-12345">Read more</a>'
+			'<a class="govuk-link govuk-link--no-visited-state" href="written-representations/ABCDE-12345">Read more<span class="govuk-visually-hidden"> about John Doe</span></a>'
 		);
 	});
 
