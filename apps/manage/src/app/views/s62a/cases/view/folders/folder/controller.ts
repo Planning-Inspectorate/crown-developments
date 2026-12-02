@@ -54,7 +54,8 @@ export function buildViewCaseFolder(service: ManageService): AsyncRequestHandler
 					skip: skipSize,
 					take: pageSize,
 					include: {
-						Folder: true
+						Folder: true,
+						DocumentCategory: true
 					},
 					orderBy: { uploadedDate: 'desc' }
 				}),

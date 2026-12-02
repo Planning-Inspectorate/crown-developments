@@ -1,13 +1,18 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert';
-import { createDocumentsViewModel, type DocumentWithFolder } from './view-model.ts';
+import { createDocumentsViewModel, type DocumentWithJoins } from './view-model.ts';
+
+type MockDocumentOverrides = Omit<Partial<DocumentWithJoins>, 'Folder' | 'DocumentCategory'> & {
+	Folder?: Partial<DocumentWithJoins['Folder']>;
+	DocumentCategory?: Partial<NonNullable<DocumentWithJoins['DocumentCategory']>> | null;
+};
 
 describe('createDocumentsViewModel', () => {
 	const mockPreviewMimeTypes = ['application/pdf', 'image/jpeg'];
 	const mockServiceLive = { isS62APortalLive: true } as any;
 	const mockServiceNotLive = { isS62APortalLive: false } as any;
 
-	const createMockDoc = (overrides: Partial<DocumentWithFolder> = {}): DocumentWithFolder => {
+	const createMockDoc = (overrides: MockDocumentOverrides = {}): DocumentWithJoins => {
 		return {
 			id: 'doc-123',
 			fileName: 'site-plan.pdf',
@@ -20,8 +25,9 @@ describe('createDocumentsViewModel', () => {
 				id: 'folder-1',
 				displayName: 'Planning Documents'
 			},
+			DocumentCategory: null,
 			...overrides
-		} as unknown as DocumentWithFolder;
+		} as unknown as DocumentWithJoins;
 	};
 
 	it('returns an empty array when given no documents', () => {
@@ -86,7 +92,7 @@ describe('createDocumentsViewModel', () => {
 		assert.strictEqual(vm.actions[3].attributes?.['data-cy'], 'publish-file-doc-123');
 	});
 
-	it('sets tags and actions correctly for a published document', () => {
+	it('sets tags and actions correctly for a published document without a category', () => {
 		const docs = [createMockDoc({ publishDate: new Date('2024-05-15T10:00:00Z') })];
 		const result = createDocumentsViewModel(mockServiceLive, docs, mockPreviewMimeTypes);
 
@@ -103,6 +109,50 @@ describe('createDocumentsViewModel', () => {
 			'/s62a/cases/case-123/case-folders/folder-1/planning-documents/unpublish/doc-123'
 		);
 		assert.strictEqual(vm.actions[3].attributes?.['data-cy'], 'unpublish-file-doc-123');
+	});
+
+	it('includes the document category tag when a document is published and has a category', () => {
+		const docs = [
+			createMockDoc({
+				publishDate: new Date('2024-05-15T10:00:00Z'),
+				DocumentCategory: { displayName: 'Application Forms' }
+			})
+		];
+		const result = createDocumentsViewModel(mockServiceLive, docs, mockPreviewMimeTypes);
+
+		const vm = result[0];
+
+		assert.deepStrictEqual(vm.tags, [
+			{ text: 'Published', classes: 'govuk-tag--green' },
+			{ text: 'Application Forms', classes: 'govuk-tag' }
+		]);
+	});
+
+	it('does not include the document category tag when a document is unpublished', () => {
+		const docs = [
+			createMockDoc({
+				DocumentCategory: { displayName: 'Application Forms' }
+			})
+		];
+		const result = createDocumentsViewModel(mockServiceLive, docs, mockPreviewMimeTypes);
+
+		const vm = result[0];
+
+		assert.deepStrictEqual(vm.tags, [{ text: 'Unpublished', classes: 'govuk-tag--grey' }]);
+	});
+
+	it('does not include the document category tag when category displayName is empty', () => {
+		const docs = [
+			createMockDoc({
+				publishDate: new Date('2024-05-15T10:00:00Z'),
+				DocumentCategory: { displayName: '' }
+			})
+		];
+		const result = createDocumentsViewModel(mockServiceLive, docs, mockPreviewMimeTypes);
+
+		const vm = result[0];
+
+		assert.deepStrictEqual(vm.tags, [{ text: 'Published', classes: 'govuk-tag--green' }]);
 	});
 
 	it('does not include publish/unpublish actions when the S62A portal is not live', () => {

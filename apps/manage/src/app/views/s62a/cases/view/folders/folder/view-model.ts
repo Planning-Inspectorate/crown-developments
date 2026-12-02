@@ -32,15 +32,16 @@ export interface DocumentViewModel {
 	}>;
 }
 
-export type DocumentWithFolder = Prisma.DocumentGetPayload<{
+export type DocumentWithJoins = Prisma.DocumentGetPayload<{
 	include: {
 		Folder: true;
+		DocumentCategory: true;
 	};
 }>;
 
 export function createDocumentsViewModel(
 	service: ManageService,
-	documents: DocumentWithFolder[],
+	documents: DocumentWithJoins[],
 	previewMimeTypes: typeof PREVIEW_MIME_TYPES
 ): DocumentViewModel[] {
 	return documents.map((doc) => {
@@ -66,6 +67,10 @@ export function createDocumentsViewModel(
 				classes: doc.publishDate ? 'govuk-tag--green' : 'govuk-tag--grey'
 			}
 		];
+
+		if (doc.publishDate && doc.DocumentCategory?.displayName) {
+			tags.push({ text: doc.DocumentCategory.displayName, classes: 'govuk-tag' });
+		}
 
 		const actions = [
 			{
