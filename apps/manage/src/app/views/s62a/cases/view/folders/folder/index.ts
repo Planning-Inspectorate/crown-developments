@@ -12,6 +12,7 @@ import { createRoutes as createCreateFolderRoutes } from '../create/index.ts';
 import { createRoutes as createRenameFolderRoutes } from './rename-folder/index.ts';
 import { createRoutes as createMoveFileRoutes } from './move-file/index.ts';
 import { createRoutes as createDeleteFolderRoutes } from './delete-folder/index.ts';
+import { createRoutes as createRenameFileRoutes } from './rename-file/index.ts';
 
 export function createRoutes(service: ManageService) {
 	const router = createRouter({ mergeParams: true });
@@ -25,6 +26,7 @@ export function createRoutes(service: ManageService) {
 	const renameFolderRoutes = createRenameFolderRoutes(service);
 	const moveFileRoutes = createMoveFileRoutes(service);
 	const deleteFolderRoutes = createDeleteFolderRoutes(service);
+	const renameFileRoutes = createRenameFileRoutes(service);
 
 	const viewCaseFolder = buildViewCaseFolder(service);
 
@@ -51,6 +53,9 @@ export function createRoutes(service: ManageService) {
 
 	// Mounts the "folder deletion" routes
 	router.use('/delete-folder', deleteFolderRoutes);
+
+	// Mounts "rename file" routes
+	router.use('/:fileId/rename-file', renameFileRoutes);
 
 	// Guards publish routes if portal not live,
 	// when unpublish routes are merged they will be guarded too.

@@ -56,7 +56,7 @@ describe('createDocumentsViewModel', () => {
 		assert.strictEqual(vm.tags?.[0].text, 'Unpublished');
 		assert.strictEqual(vm.tags?.[0].classes, 'govuk-tag--grey');
 
-		assert.strictEqual(vm.actions.length, 3);
+		assert.strictEqual(vm.actions.length, 4);
 
 		assert.strictEqual(vm.actions[0].text, 'Delete');
 		assert.strictEqual(
@@ -71,12 +71,19 @@ describe('createDocumentsViewModel', () => {
 		);
 		assert.strictEqual(vm.actions[1].attributes?.['data-cy'], 'download-file-doc-123');
 
-		assert.strictEqual(vm.actions[2].text, 'Publish');
+		assert.strictEqual(vm.actions[2].text, 'Rename');
 		assert.strictEqual(
 			vm.actions[2].href,
+			'/s62a/cases/case-123/case-folders/folder-1/planning-documents/doc-123/rename-file'
+		);
+		assert.strictEqual(vm.actions[2].attributes?.['data-cy'], 'rename-file-doc-123');
+
+		assert.strictEqual(vm.actions[3].text, 'Publish');
+		assert.strictEqual(
+			vm.actions[3].href,
 			'/s62a/cases/case-123/case-folders/folder-1/planning-documents/publish/doc-123'
 		);
-		assert.strictEqual(vm.actions[2].attributes?.['data-cy'], 'publish-file-doc-123');
+		assert.strictEqual(vm.actions[3].attributes?.['data-cy'], 'publish-file-doc-123');
 	});
 
 	it('sets tags and actions correctly for a published document', () => {
@@ -89,13 +96,13 @@ describe('createDocumentsViewModel', () => {
 		assert.strictEqual(vm.tags?.[0].text, 'Published');
 		assert.strictEqual(vm.tags?.[0].classes, 'govuk-tag--green');
 
-		assert.strictEqual(vm.actions.length, 3);
-		assert.strictEqual(vm.actions[2].text, 'Unpublish');
+		assert.strictEqual(vm.actions.length, 4);
+		assert.strictEqual(vm.actions[3].text, 'Unpublish');
 		assert.strictEqual(
-			vm.actions[2].href,
+			vm.actions[3].href,
 			'/s62a/cases/case-123/case-folders/folder-1/planning-documents/unpublish/doc-123'
 		);
-		assert.strictEqual(vm.actions[2].attributes?.['data-cy'], 'unpublish-file-doc-123');
+		assert.strictEqual(vm.actions[3].attributes?.['data-cy'], 'unpublish-file-doc-123');
 	});
 
 	it('does not include publish/unpublish actions when the S62A portal is not live', () => {
@@ -104,7 +111,7 @@ describe('createDocumentsViewModel', () => {
 
 		const vm = result[0];
 
-		assert.strictEqual(vm.actions.length, 2);
+		assert.strictEqual(vm.actions.length, 3);
 		assert.strictEqual(vm.actions[0].text, 'Delete');
 		assert.strictEqual(vm.actions[1].text, 'Download');
 	});

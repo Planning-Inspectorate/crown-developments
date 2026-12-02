@@ -99,6 +99,7 @@ export function buildViewCaseFolder(service: ManageService): AsyncRequestHandler
 		const filesMoved = popSessionData(req, folderId, 'filesMoved', false, 'folder');
 		const folderRenamed = popSessionData(req, folderId, 'renamed', false, 'folder');
 		const deletedFolderName = popSessionData(req, id, 'deleted', false, 'folder');
+		const renamedFileName = popSessionData(req, folderId, 'renamedFileName', false, 'folder');
 
 		const banner = getBannerMessages(
 			filesDeleted,
@@ -109,7 +110,8 @@ export function buildViewCaseFolder(service: ManageService): AsyncRequestHandler
 			createdFolderName,
 			filesMoved,
 			folderRenamed,
-			deletedFolderName
+			deletedFolderName,
+			renamedFileName
 		);
 
 		const paginationParams = createPaginationParams(req, totalDocCount);
@@ -157,7 +159,8 @@ function getBannerMessages(
 	createdFolderName?: string | false,
 	filesMoved?: number | boolean,
 	folderRenamed?: boolean,
-	deletedFolderName?: string | false
+	deletedFolderName?: string | false,
+	renamedFileName?: string | false
 ) {
 	if (errorSummary) {
 		return null;
@@ -205,6 +208,10 @@ function getBannerMessages(
 
 	if (typeof deletedFolderName === 'string') {
 		bannerBuilder.addSuccessText(`${deletedFolderName} folder deleted`);
+	}
+
+	if (typeof renamedFileName === 'string') {
+		bannerBuilder.addSuccessText(`File renamed to ${renamedFileName}`);
 	}
 
 	return bannerBuilder.build();
