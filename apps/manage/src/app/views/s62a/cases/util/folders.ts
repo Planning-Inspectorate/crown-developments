@@ -224,14 +224,21 @@ export function buildFolderTree(flatFolders: FlatFolder[]): FolderNode[] {
 
 /**
  * Checks if file names already exist in a folder (database)
- * Used for both upload and move operations
+ * Used for upload, move and rename.
  */
-export async function getExistingFileNamesInFolder(db: ManageService['db'], folderId: string): Promise<string[]> {
+export async function getExistingFileNamesInFolder(
+	db: ManageService['db'],
+	folderId: string,
+	excludeDocumentId?: string
+): Promise<string[]> {
 	const folder = await db.folder.findUnique({
 		where: { id: folderId },
 		include: {
 			Documents: {
-				where: { deletedAt: null }, // Do not worry if a soft deleted file as only live files are relevant
+				where: {
+					deletedAt: null, // Do not worry if a soft deleted file as only live files are relevant
+					...(excludeDocumentId ? { NOT: { id: excludeDocumentId } } : {})
+				},
 				select: { fileName: true }
 			}
 		}

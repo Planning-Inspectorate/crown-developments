@@ -38,6 +38,8 @@ export const SHARED_AUDIT_ACTIONS = {
 	FILES_DELETED: 'FILES_DELETED',
 	FILE_MOVED: 'FILE_MOVED',
 	FILES_MOVED: 'FILES_MOVED',
+	FILE_RENAMED: 'FILE_RENAMED',
+	FILES_RENAMED: 'FILES_RENAMED',
 
 	// Folders
 	FOLDER_CREATED: 'FOLDER_CREATED',
@@ -97,6 +99,8 @@ export const SHARED_AUDIT_TEMPLATES: Record<SharedAuditAction, string> = {
 	[SHARED_AUDIT_ACTIONS.FILES_DELETED]: 'Files were removed',
 	[SHARED_AUDIT_ACTIONS.FILE_MOVED]: '{fileName} was moved from {oldFolderName} to {folderName}',
 	[SHARED_AUDIT_ACTIONS.FILES_MOVED]: 'Files were moved from {oldFolderName} to {folderName}',
+	[SHARED_AUDIT_ACTIONS.FILE_RENAMED]: '{oldFileName} was renamed from {oldFileName} to {fileName}',
+	[SHARED_AUDIT_ACTIONS.FILES_RENAMED]: 'Files were renamed',
 
 	// Folders
 	[SHARED_AUDIT_ACTIONS.FOLDER_CREATED]: '{folderName} was created',

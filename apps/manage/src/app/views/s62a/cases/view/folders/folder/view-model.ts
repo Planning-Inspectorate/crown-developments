@@ -58,6 +58,7 @@ export function createDocumentsViewModel(
 		const deleteHref = `${baseHref}/delete/${docId}`;
 		const publishHref = `${baseHref}/publish/${docId}`;
 		const unpublishHref = `${baseHref}/unpublish/${docId}`;
+		const renameHref = `${baseHref}/${docId}/rename-file`;
 
 		const tags = [
 			{
@@ -76,6 +77,11 @@ export function createDocumentsViewModel(
 				text: 'Download',
 				href: downloadHref,
 				attributes: { 'data-cy': `download-file-${docId}` }
+			},
+			{
+				text: 'Rename',
+				href: renameHref,
+				attributes: { 'data-cy': `rename-file-${docId}` }
 			}
 		];
 
