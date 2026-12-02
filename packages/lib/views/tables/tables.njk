@@ -166,7 +166,7 @@
             {% if doc.tags and doc.tags | length > 0 %}
                 <ul class="govuk-list">
                     {% for tag in doc.tags %}
-                        <li class="govuk-!-margin-bottom-1">
+                        <li class="govuk-!-margin-bottom-3">
                             {{ govukTag({ 
                                 text: tag.text, 
                                 classes: tag.classes 
@@ -177,14 +177,8 @@
             {% endif %}
         {% endset %}
 
-        {% set tagsSortValue = "" %}
-        {% if doc.tags and doc.tags | length > 0 %}
-            {% set tagsSortValue = doc.tags[0].text | lower %}
-        {% endif %}
-
         {% set rowItems = (rowItems.push({ 
-            html: tagsHtml,
-            attributes: { "data-sort-value": tagsSortValue }
+            html: tagsHtml
         }), rowItems) %}
 
         {% set rowItems = (rowItems.push({
@@ -229,7 +223,7 @@
 
     {% set headers = (headers.push(
         { text: 'File name', attributes: { "aria-sort": "none" }, classes: "govuk-!-width-one-third" },
-        { text: tagsHeader, attributes: { "aria-sort": "none" } },
+        { text: tagsHeader },
         { text: dateHeader, attributes: { "aria-sort": "descending" } },
         { text: actionsHeader }
     ), headers) %}
