@@ -6,7 +6,7 @@ import { getStringParam } from '@pins/crowndev-lib/util/params.ts';
 import { createPaginationParams, getPaginationParams } from '@pins/crowndev-lib/views/pagination/pagination-utils.ts';
 import { popSessionData } from '@pins/crowndev-lib/util/session.ts';
 import { createDocumentsViewModel, type PublishedDocumentWithCategory } from './view-model.ts';
-import { PREVIEW_MIME_TYPES } from '../folder/upload/upload-utils.ts';
+import { PREVIEW_MIME_TYPES } from '@pins/crowndev-lib/documents/preview.ts';
 import { BannerBuilder } from '@pins/crowndev-lib/views/banner/banner-builder.ts';
 import { DOCUMENT_CATEGORIES } from '@pins/crowndev-database/src/seed/s62a/data-static.ts';
 

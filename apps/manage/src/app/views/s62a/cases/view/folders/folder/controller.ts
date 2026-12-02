@@ -7,7 +7,7 @@ import { createFoldersViewModel } from '../view-model.ts';
 import { stringToKebab } from '@pins/crowndev-lib/util/string.ts';
 import { buildBreadcrumbItems, getFolderPath } from '../../../util/folders.ts';
 import { createPaginationParams, getPaginationParams } from '@pins/crowndev-lib/views/pagination/pagination-utils.ts';
-import { PREVIEW_MIME_TYPES } from './upload/upload-utils.ts';
+import { PREVIEW_MIME_TYPES } from '@pins/crowndev-lib/documents/preview.ts';
 import { createDocumentsViewModel } from './view-model.ts';
 import { popSessionData } from '@pins/crowndev-lib/util/session.ts';
 import { BannerBuilder } from '@pins/crowndev-lib/views/banner/banner-builder.ts';

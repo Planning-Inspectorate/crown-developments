@@ -64,10 +64,16 @@
 					{% for document in documents %}
 						<li>
 							<a class="govuk-link"
-								{% if usesBlobStorage == true %}
-									href="{{ currentUrl }}/{{ representationViewModel.representationReference }}/{{ document.id }}{{ '?preview=true' if document.isPreview }}"
+								{% if usesBlobStorage == true and document.isPreview %}
+									{# viewable in the browser, so opens in a new tab #}
+									href="{{ currentUrl }}/{{ representationViewModel.representationReference }}/{{ document.id }}?preview=true"
 									target="_blank" rel="noreferrer">
 									{{ document.name }} ({{ document.type }}, {{ document.size }}) (opens in new tab)
+								{% elif usesBlobStorage == true %}
+									{# not viewable in the browser, so it downloads in the same tab #}
+									href="{{ currentUrl }}/{{ representationViewModel.representationReference }}/{{ document.id }}"
+									rel="noreferrer">
+									{{ document.name }} ({{ document.type }}, {{ document.size }})
 								{% else %}
 									href="{{ currentUrl }}/{{ representationViewModel.representationReference }}/{{ document.id }}"
 									target="_blank" rel="noreferrer">

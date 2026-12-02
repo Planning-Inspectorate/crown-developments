@@ -1,4 +1,5 @@
 import { isValidUuidFormat } from '@pins/crowndev-lib/util/uuid.ts';
+import { isPreviewableMimeType } from '@pins/crowndev-lib/documents/preview.ts';
 import { notFoundHandler } from '@pins/crowndev-lib/middleware/errors.ts';
 import { fetchPublishedS62aApplication } from '@pins/crowndev-lib/util/applications.ts';
 import { REPRESENTATION_STATUS_ID } from '@pins/crowndev-database/src/seed/data-static.ts';
@@ -119,9 +120,7 @@ export function buildS62AWrittenRepresentationsReadMorePage({ db, logger }: Serv
 					caseId: id,
 					caseReference: reference,
 					representationId: representation.id,
-					isPreview: ['image/png', 'image/jpeg', 'application/pdf', 'image/gif', 'image/bmp'].includes(
-						document.mimeType
-					)
+					isPreview: isPreviewableMimeType(document.mimeType)
 				}));
 			}
 		}
