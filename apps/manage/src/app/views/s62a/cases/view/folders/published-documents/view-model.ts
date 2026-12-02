@@ -1,7 +1,7 @@
 import type { Prisma } from '@pins/crowndev-database/src/client/client.ts';
 import { formatInTimeZone } from 'date-fns-tz';
 import { formatBytes } from '@pins/crowndev-lib/util/file.ts';
-import type { PREVIEW_MIME_TYPES } from '../folder/upload/upload-utils.ts';
+import type { PREVIEW_MIME_TYPES } from '@pins/crowndev-lib/documents/preview.ts';
 
 export interface DocumentViewModel {
 	id: string;

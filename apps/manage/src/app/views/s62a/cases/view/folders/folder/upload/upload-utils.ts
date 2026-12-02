@@ -79,12 +79,6 @@ export const ALLOWED_MIME_TYPES = [
 	'text/plain'
 ];
 
-/**
- * These are mime types that can be "previewed",
- * i.e. viewed in browser
- */
-export const PREVIEW_MIME_TYPES = ['image/png', 'image/jpeg', 'application/pdf', 'image/gif', 'image/bmp'];
-
 export const MAX_FILE_SIZE = 250 * 1024 * 1024; // 250MB
 export const TOTAL_UPLOAD_LIMIT = 1073741824; // 1GB
 export const MAX_FILE_NUMBER = 10;

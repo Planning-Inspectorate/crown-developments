@@ -1,4 +1,5 @@
 import type { Prisma } from '@pins/crowndev-database/src/client/client.ts';
+import { isPreviewableMimeType } from '@pins/crowndev-lib/documents/preview.ts';
 import { ORGANISATION_ROLES_ID } from '@pins/crowndev-database/src/seed/data-static.ts';
 import {
 	APPLICANT_TYPE_ID,
@@ -262,7 +263,7 @@ function documentsToViewModel(
 			caseId: document.s62aCaseId,
 			category: document.DocumentCategory?.displayName || '',
 			categoryId: document.categoryId || '',
-			isPreview: ['image/png', 'image/jpeg', 'application/pdf', 'image/gif', 'image/bmp'].includes(document.mimeType)
+			isPreview: isPreviewableMimeType(document.mimeType)
 		};
 	});
 }
