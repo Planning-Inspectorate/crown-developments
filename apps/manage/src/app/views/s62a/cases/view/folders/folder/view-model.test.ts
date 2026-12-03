@@ -164,6 +164,55 @@ describe('createDocumentsViewModel', () => {
 		assert.strictEqual(vm.actions.length, 3);
 		assert.strictEqual(vm.actions[0].text, 'Delete');
 		assert.strictEqual(vm.actions[1].text, 'Download');
+		assert.strictEqual(vm.actions[2].text, 'Rename');
+	});
+
+	it('returns search actions when isSearchMode is true', () => {
+		const docs = [createMockDoc({ publishDate: new Date('2024-05-15T10:00:00Z') })];
+		const result = createDocumentsViewModel(mockServiceLive, docs, mockPreviewMimeTypes, true);
+
+		const vm = result[0];
+
+		assert.strictEqual(vm.tags?.length, 1);
+		assert.strictEqual(vm.tags?.[0].text, 'Published');
+		assert.strictEqual(vm.tags?.[0].classes, 'govuk-tag--green');
+
+		assert.strictEqual(vm.actions.length, 2);
+
+		assert.strictEqual(vm.actions[0].text, 'View folder');
+		assert.strictEqual(vm.actions[0].href, '/s62a/cases/case-123/case-folders/folder-1/planning-documents');
+		assert.strictEqual(vm.actions[0].attributes?.['data-cy'], 'view-folder-doc-123');
+
+		assert.strictEqual(vm.actions[1].text, 'Download');
+		assert.strictEqual(
+			vm.actions[1].href,
+			'/s62a/cases/case-123/case-folders/folder-1/planning-documents/download/doc-123'
+		);
+		assert.strictEqual(vm.actions[1].attributes?.['data-cy'], 'download-file-doc-123');
+	});
+
+	it('returns the same search actions when isSearchMode is true and the S62A portal is not live', () => {
+		const docs = [createMockDoc()];
+		const result = createDocumentsViewModel(mockServiceNotLive, docs, mockPreviewMimeTypes, true);
+
+		const vm = result[0];
+
+		assert.strictEqual(vm.actions.length, 2);
+		assert.strictEqual(vm.actions[0].text, 'View folder');
+		assert.strictEqual(vm.actions[1].text, 'Download');
+	});
+
+	it('returns folder actions when isSearchMode is explicitly false', () => {
+		const docs = [createMockDoc()];
+		const result = createDocumentsViewModel(mockServiceLive, docs, mockPreviewMimeTypes, false);
+
+		const vm = result[0];
+
+		assert.strictEqual(vm.actions.length, 4);
+		assert.strictEqual(vm.actions[0].text, 'Delete');
+		assert.strictEqual(vm.actions[1].text, 'Download');
+		assert.strictEqual(vm.actions[2].text, 'Rename');
+		assert.strictEqual(vm.actions[3].text, 'Publish');
 	});
 
 	it('sets isPreview to true when mimeType is in the preview list', () => {
