@@ -1,6 +1,7 @@
 {% extends "views/layouts/main.njk" %}
 {% from "govuk/components/button/macro.njk" import govukButton %}
 {% from "govuk/components/notification-banner/macro.njk" import govukNotificationBanner %}
+{% from "search-bar/search-bar.njk" import searchBar %}
 
 {% set title = pageHeading + " - Manage S62A Case Folders" %}
 
@@ -21,6 +22,30 @@
             <h1 class="govuk-heading-l" data-cy="page-heading">
                 {{ pageHeading }}
             </h1>
+
+            <form id="search-bar-form" method="GET" action="{{ currentUrl }}/search-results" data-cy="search-form">
+                {{ searchBar({
+                    input: {
+                        label: {
+                            hidden: true
+                        },
+                        hint: {
+                            text: "To find a document, search by file name"
+                        },
+                        classes: "govuk-input govuk-input--width-30",
+                        attributes: {
+                            "data-cy": "search-input"
+                        }
+                    },
+                    button: {
+                        text: "Search",
+                        classes: "govuk-button",
+                        attributes: {
+                            "data-cy": "search-button"
+                        }
+                    }
+                }, searchValue) }}
+            </form>
 
             {{ govukButton({
                 text: "Create folder",

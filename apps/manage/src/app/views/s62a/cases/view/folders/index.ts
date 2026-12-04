@@ -6,6 +6,7 @@ import { asyncHandler } from '@planning-inspectorate/core/util';
 import { createRoutes as createSingleFolderRoutes } from './folder/index.ts';
 import { createRoutes as createPublishedDocumentsRoutes } from './published-documents/index.ts';
 import { createRoutes as createCreateFolderRoutes } from './create/index.ts';
+import { createRoutes as createSearchFilesRoutes } from './search-files/index.ts';
 
 export function createRoutes(service: ManageService) {
 	const router = createRouter({ mergeParams: true });
@@ -13,6 +14,7 @@ export function createRoutes(service: ManageService) {
 	const singleFolderRoutes = createSingleFolderRoutes(service);
 	const publishedDocumentsRoutes = createPublishedDocumentsRoutes(service);
 	const createFolderRoutes = createCreateFolderRoutes(service);
+	const searchFilesRoutes = createSearchFilesRoutes(service);
 
 	const viewCaseFolders = buildViewCaseFolders(service);
 
@@ -30,6 +32,9 @@ export function createRoutes(service: ManageService) {
 
 	// Mounts the "folder creation" routes
 	router.use('/create-folder', createFolderRoutes);
+
+	// Mounts the "file search" routes
+	router.use('/search-results', searchFilesRoutes);
 
 	return router;
 }

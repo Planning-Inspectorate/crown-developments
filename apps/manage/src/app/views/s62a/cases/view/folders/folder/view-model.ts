@@ -42,7 +42,8 @@ export type DocumentWithJoins = Prisma.DocumentGetPayload<{
 export function createDocumentsViewModel(
 	service: ManageService,
 	documents: DocumentWithJoins[],
-	previewMimeTypes: typeof PREVIEW_MIME_TYPES
+	previewMimeTypes: typeof PREVIEW_MIME_TYPES,
+	isSearchMode = false
 ): DocumentViewModel[] {
 	return documents.map((doc) => {
 		const dateObj = new Date(doc.uploadedDate);
@@ -60,6 +61,7 @@ export function createDocumentsViewModel(
 		const publishHref = `${baseHref}/publish/${docId}`;
 		const unpublishHref = `${baseHref}/unpublish/${docId}`;
 		const renameHref = `${baseHref}/${docId}/rename-file`;
+		const viewFolderHref = baseHref;
 
 		const tags = [
 			{
@@ -72,7 +74,7 @@ export function createDocumentsViewModel(
 			tags.push({ text: doc.DocumentCategory.displayName, classes: 'govuk-tag' });
 		}
 
-		const actions = [
+		const folderActions = [
 			{
 				text: 'Delete',
 				href: deleteHref,
@@ -90,11 +92,24 @@ export function createDocumentsViewModel(
 			}
 		];
 
+		const searchActions = [
+			{
+				text: 'View folder',
+				href: viewFolderHref,
+				attributes: { 'data-cy': `view-folder-${docId}` }
+			},
+			{
+				text: 'Download',
+				href: downloadHref,
+				attributes: { 'data-cy': `download-file-${docId}` }
+			}
+		];
+
 		// We only show the publish/unpublish action if the portal is live
 		if (service.isS62APortalLive) {
 			const isPublished = Boolean(doc.publishDate);
 
-			actions.push({
+			folderActions.push({
 				text: isPublished ? 'Unpublish' : 'Publish',
 				href: isPublished ? unpublishHref : publishHref,
 				attributes: { 'data-cy': `${isPublished ? 'unpublish' : 'publish'}-file-${docId}` }
@@ -117,7 +132,7 @@ export function createDocumentsViewModel(
 				displayName: folderDisplayName
 			},
 			tags,
-			actions
+			actions: isSearchMode ? searchActions : folderActions
 		};
 	});
 }

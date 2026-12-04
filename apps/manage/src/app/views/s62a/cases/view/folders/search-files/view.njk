@@ -1,0 +1,84 @@
+{% extends "views/layouts/main.njk" %}
+{% from "search-bar/search-bar.njk" import searchBar %}
+{% from "govuk/components/button/macro.njk" import govukButton %}
+{% from "govuk/components/notification-banner/macro.njk" import govukNotificationBanner %}
+{% from "tables/tables.njk" import documentsTable %}
+{% import "pagination/pagination.njk" as pagination %}
+{% import "pagination/pagination-options.njk" as paginationOptions %}
+{% from "govuk/components/breadcrumbs/macro.njk" import govukBreadcrumbs %}
+
+{% set title = reference + " - Search Results" %}
+
+{% block pageTitle %}
+    {{ title }}
+{% endblock %}
+
+{% block content %}
+    <div class="govuk-body">
+        <div class="govuk-grid-row">
+            <div class="govuk-grid-column-full">
+                <h1 class="govuk-heading-l" data-cy="page-heading">
+                    {{ pageHeading }}
+                </h1>
+
+                <form id="search-bar-form" method="GET" data-cy="search-form" action="{{ buildUrlWithParams(currentUrl, queryParams, { page: 1 }) }}">
+                    {{ searchBar({
+                        input: {
+                            label: {
+                                hidden: true
+                            },
+                            hint: {
+                                text: "To find a document, search by file name"
+                            },
+                            classes: "govuk-input govuk-input--width-30",
+                            attributes: {
+                                "data-cy": "search-input"
+                            }
+                        },
+                        button: {
+                            text: "Search",
+                            classes: "govuk-button",
+                            attributes: {
+                                "data-cy": "search-button"
+                            }
+                        }
+                    }, searchValue) }}
+                </form>
+
+                <p class="govuk-body">
+                    <a href="{{ backLinkUrl }}" class="govuk-link govuk-link--no-visited-state">
+                        Clear search
+                    </a>
+                </p>
+            </div>
+        </div>
+        <div class="govuk-grid-row">
+            <div class="govuk-grid-column-full" id="pagination">
+                {% if documents|length !== 0 %}
+                    <div id="pagination-top" class="govuk-body govuk-!-margin-bottom-2">
+                        <p class="govuk-body govuk-clearfix" data-cy="pagination-results-text">
+                            Showing <strong>{{ paginationParams.resultsStartNumber }}</strong>
+                            to
+                            <strong>{{ paginationParams.resultsEndNumber if paginationParams.totalItems > paginationParams.resultsEndNumber else paginationParams.totalItems }}</strong>
+                            of <strong>{{ paginationParams.totalItems }}</strong> results
+                        </p>
+
+                        <div data-cy="pagination-items-per-page">
+                            {{ paginationOptions.renderPagination(paginationParams.selectedItemsPerPage, paginationParams.totalItems, currentUrl, queryParams) }}
+                        </div>
+                    </div>
+                    <div class="govuk-grid-row">
+                        <div class="govuk-grid-column-full">
+                            {{ documentsTable(documents, false, {}) }}
+                        </div>
+                    </div>
+                    <div data-cy="pagination-navigation">
+                        {{ pagination.renderPagination(paginationParams.pageNumber, paginationParams.totalPages, currentUrl, queryParams) }}
+                    </div>
+                {% else %}
+                    <p class="govuk-body" data-cy="no-documents-message">There are no files matching your search</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+{% endblock %}
