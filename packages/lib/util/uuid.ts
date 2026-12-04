@@ -1,10 +1,12 @@
+import type { UUID } from 'node:crypto';
+
 /**
  * Check if a given string is in a valid UUID format
  *
  * @see https://learn.microsoft.com/en-us/sql/t-sql/data-types/uniqueidentifier-transact-sql?view=sql-server-ver16#remarks
  * @see https://stackoverflow.com/a/6640851
  */
-export function isValidUuidFormat(str: unknown): str is string {
+export function isValidUuidFormat(str: unknown): str is UUID {
 	if (typeof str !== 'string') {
 		return false;
 	}

@@ -54,7 +54,7 @@ function getEditableFieldNames(): Set<string> {
 	const fieldNames = new Set<string>();
 
 	for (const answers of answerVariants) {
-		const questions = getQuestions(answers, { groupMembers }) as Record<
+		const questions = getQuestions(answers, { groupMembers, userMap: new Map() }) as Record<
 			string,
 			{ fieldName?: string; editable?: boolean }
 		>;

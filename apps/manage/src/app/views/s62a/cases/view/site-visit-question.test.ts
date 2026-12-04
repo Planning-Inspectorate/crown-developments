@@ -35,7 +35,11 @@ async function saveSiteVisit(caseAnswers: Record<string, unknown>, body: Record<
 		locals: {
 			journeyResponse,
 			journey: createJourney(
-				getQuestions(answers as unknown as S62aCaseViewModel, { isQuestionView: true, groupMembers }),
+				getQuestions(answers as unknown as S62aCaseViewModel, {
+					isQuestionView: true,
+					groupMembers,
+					userMap: new Map()
+				}),
 				journeyResponse,
 				req
 			)

@@ -19,12 +19,12 @@ import {
 	VIEW_TAB_ID,
 	VIEW_TABS
 } from '@pins/crowndev-database/src/seed/s62a/data-static.ts';
-import { s62aCaseToViewModel, type S62aCaseViewModel } from './view-model.ts';
+import { type S62aCaseDbModel, s62aCaseToViewModel, type S62aCaseViewModel } from './view-model.ts';
 import { isUnsafeObjectKey } from '@pins/crowndev-lib/util/session.ts';
 import { BannerBuilder } from '@pins/crowndev-lib/views/banner/banner-builder.ts';
 import { S62A_VIEW_SELECT_INCLUDE } from './constants.ts';
 import { combineSessionAndDbData } from '@pins/crowndev-lib/util/merge-data.ts';
-import { getEntraGroupMembers } from '@pins/crowndev-lib/util/entra-groups.ts';
+import { buildUserDisplayNameMap, getEntraGroupMembers } from '@pins/crowndev-lib/util/entra-groups.ts';
 import {
 	getResidentialPrompt,
 	getResidentialTotals,
@@ -40,6 +40,7 @@ import type { Request, Response } from 'express';
 import type { ApplicantOrganisationAnswer } from '../util/party-types.ts';
 import { randomUUID } from 'node:crypto';
 import { escapeHtml } from '@pins/crowndev-lib/util/string.ts';
+import { isDefined } from '@pins/crowndev-lib/util/boolean.ts';
 
 export function buildViewCaseDetails(): AsyncRequestHandler {
 	return async (req, res) => {
@@ -131,6 +132,14 @@ export function buildGetJourneyMiddleware(service: ManageService, isQuestionView
 			groupIds
 		});
 
+		const userIds = getCaseUsers(s62aCase);
+
+		const userMap = await buildUserDisplayNameMap(groupMembers, userIds, {
+			logger,
+			initClient: getEntraClient,
+			session: req.session
+		});
+
 		const answers = s62aCaseToViewModel(s62aCase);
 		const sessionAnswers = getJourneyAnswers(res);
 
@@ -164,6 +173,7 @@ export function buildGetJourneyMiddleware(service: ManageService, isQuestionView
 		const questions = getQuestions(answers, {
 			isQuestionView,
 			groupMembers,
+			userMap,
 			manageListItemId,
 			proposedHousing: finalAnswers.manageProposedHousing,
 			existingHousing: finalAnswers.manageExistingHousing,
@@ -389,4 +399,22 @@ function getJourneyAnswers(res: Response): S62aCaseViewModel | undefined {
 	// @ts-expect-error -- TODO: remove once Response Locals typing is fixed (follow-up PR); answers is typed as CrownDevelopmentViewModel here
 
 	return res.locals.journeyResponse?.answers as S62aCaseViewModel;
+}
+
+/**
+ * Gets all the currently assigned user entra ids for the various
+ * associations on the case table.
+ *
+ * e.g. case officers, inspectors, readers etc.
+ */
+function getCaseUsers(caseToView: S62aCaseDbModel): string[] {
+	const caseOfficer = caseToView.CaseOfficer?.idpUserId;
+	const assessor = caseToView.AssessorInspector?.idpUserId;
+	const planningOfficer = caseToView.PlanningOfficer?.idpUserId;
+	const reader = caseToView.Reader?.idpUserId;
+	const inspectors = caseToView.Inspectors?.flatMap((inspector) => inspector.User.idpUserId) || [];
+
+	const userIds = [caseOfficer, assessor, planningOfficer, reader, ...inspectors];
+
+	return [...new Set(userIds.filter(isDefined))];
 }
