@@ -26,6 +26,7 @@ import SiteVisitDateTimeQuestion, {
 	type SiteVisitDateTimeQuestionProps as SiteVisitDateTimeParams
 } from './site-visit-date-time/question.ts';
 import DateTimeWithHintQuestion, { type DateTimeWithHintQuestionParams } from './date-time-with-hint/question.ts';
+import LegacySelectQuestion from './select-with-legacy-options/question.ts';
 
 type CustomComponentTypes = (typeof CUSTOM_COMPONENTS)[keyof typeof CUSTOM_COMPONENTS];
 
@@ -236,7 +237,8 @@ export const CUSTOM_COMPONENTS = Object.freeze({
 	REPS_MULTI_FILE_UPLOADER: 'reps-multi-file-uploader',
 	NESTED_FOLDERS: 'nested-folders',
 	SITE_VISIT_DATE_TIME: 'site-visit-date-time',
-	DATE_TIME_WITH_HINT: 'date-time-with-hint'
+	DATE_TIME_WITH_HINT: 'date-time-with-hint',
+	LEGACY_SELECT: 'legacy-select'
 } as const);
 
 export const CUSTOM_COMPONENT_CLASSES = Object.freeze({
@@ -259,5 +261,6 @@ export const CUSTOM_COMPONENT_CLASSES = Object.freeze({
 	[CUSTOM_COMPONENTS.REPS_MULTI_FILE_UPLOADER]: RepresentationsMultiFileUploadQuestion,
 	[CUSTOM_COMPONENTS.NESTED_FOLDERS]: NestedFolderQuestion,
 	[CUSTOM_COMPONENTS.SITE_VISIT_DATE_TIME]: SiteVisitDateTimeQuestion,
-	[CUSTOM_COMPONENTS.DATE_TIME_WITH_HINT]: DateTimeWithHintQuestion
+	[CUSTOM_COMPONENTS.DATE_TIME_WITH_HINT]: DateTimeWithHintQuestion,
+	[CUSTOM_COMPONENTS.LEGACY_SELECT]: LegacySelectQuestion
 } as const);
