@@ -82,7 +82,7 @@ import {
 	vehicleTypeName
 } from '../util/vehicle-parking.ts';
 import { escapeHtml, insertWbr } from '@pins/crowndev-lib/util/string.ts';
-import type { EntraGroupMembers } from '@pins/crowndev-lib/util/entra-groups.ts';
+import type { EntraGroupMembers, UserMap } from '@pins/crowndev-lib/util/entra-groups.ts';
 import RequiredGroupValidator from '@pins/crowndev-lib/validators/required-group-validator.ts';
 import { housingQuestions, residentialTotalQuestions } from '../util/housing-questions.ts';
 import { floorspaceQuestions } from '../util/floorspace-questions.ts';
@@ -100,10 +100,12 @@ import NoOptionsValidator from '@pins/crowndev-lib/validators/no-options-validat
 import NameValidator from '@pins/crowndev-lib/validators/name-validator.ts';
 import { HEARING_DATE_PREREQUISITES, SITE_VISIT_DATE_PREREQUISITES } from './prerequisite-errors.ts';
 import { PrerequisitesValidator } from '@pins/crowndev-lib/validators/prerequisites-validator.ts';
+import { getAndSortLegacyUsers } from '../util/users.ts';
 
 interface QuestionOverrides {
 	isQuestionView?: boolean;
 	groupMembers: EntraGroupMembers;
+	userMap: UserMap;
 	manageListItemId?: string | null;
 	/**
 	 * Passed separately because getQuestions otherwise receives DB-only answers,
@@ -134,6 +136,7 @@ export function getQuestions(
 	{
 		isQuestionView,
 		groupMembers,
+		userMap,
 		manageListItemId,
 		proposedHousing,
 		existingHousing,
@@ -214,6 +217,8 @@ export function getQuestions(
 	// Show the warning if the email hasn't been sent yet (only for non-migrated cases)
 	const showNotificationReceivedDateWarningMessage =
 		!answers?.publishedToLegacyGovUk && answers?.acknowledgePreNotificationEmailSent !== BOOLEAN_OPTIONS.YES;
+
+	const legacyOptions = getAndSortLegacyUsers(userMap);
 
 	const questions = {
 		reference: {
@@ -1656,7 +1661,7 @@ export function getQuestions(
 			validators: []
 		},
 		inspectorId: {
-			type: COMPONENT_TYPES.SELECT,
+			type: CUSTOM_COMPONENTS.LEGACY_SELECT,
 			title: 'Inspector',
 			question: 'Which appointed person/inspector is assigned to this case?',
 			fieldName: 'inspectorId',
@@ -1675,7 +1680,8 @@ export function getQuestions(
 			options: referenceDataToRadioOptions(
 				inspectorsToOffer(groupMembers.s62aInspectors, caseTeamInspectors, manageListItemId),
 				true
-			)
+			),
+			legacyOptions
 		},
 		inspectorAssignedDate: {
 			type: COMPONENT_TYPES.DATE,
@@ -1698,49 +1704,53 @@ export function getQuestions(
 			validators: [new DateValidator('inspector appointed date')]
 		},
 		caseOfficer: {
-			type: COMPONENT_TYPES.SELECT,
+			type: CUSTOM_COMPONENTS.LEGACY_SELECT,
 			title: 'Case officer',
 			question: 'Which case officer is assigned to this case?',
 			fieldName: 'caseOfficerId',
 			url: 'case-officer',
 			validators: [new RequiredValidator('Select a case officer')],
 			options: referenceDataToRadioOptions(groupMembers.caseOfficers, true),
+			legacyOptions,
 			viewData: {
 				extraActionButtons: [{ text: 'Remove and save', type: 'submit', formaction: 'case-officer/remove' }]
 			}
 		},
 		assessorInspector: {
-			type: COMPONENT_TYPES.SELECT,
+			type: CUSTOM_COMPONENTS.LEGACY_SELECT,
 			title: 'Assessor inspector',
 			question: 'Which assessor inspector is assigned to this case?',
 			fieldName: 'assessorInspectorId',
 			url: 'assessor-inspector',
 			validators: [new RequiredValidator('Select an assessor inspector')],
 			options: referenceDataToRadioOptions(groupMembers.s62aAssessors, true),
+			legacyOptions,
 			viewData: {
 				extraActionButtons: [{ text: 'Remove and save', type: 'submit', formaction: 'assessor-inspector/remove' }]
 			}
 		},
 		planningOfficer: {
-			type: COMPONENT_TYPES.SELECT,
+			type: CUSTOM_COMPONENTS.LEGACY_SELECT,
 			title: 'Planning officer',
 			question: 'Which planning officer is assigned to this case?',
 			fieldName: 'planningOfficerId',
 			url: 'planning-officer',
 			validators: [new RequiredValidator('Select a planning officer')],
 			options: referenceDataToRadioOptions(groupMembers.s62aPlanningOfficers, true),
+			legacyOptions,
 			viewData: {
 				extraActionButtons: [{ text: 'Remove and save', type: 'submit', formaction: 'planning-officer/remove' }]
 			}
 		},
 		reader: {
-			type: COMPONENT_TYPES.SELECT,
+			type: CUSTOM_COMPONENTS.LEGACY_SELECT,
 			title: 'Reader',
 			question: 'Who is the reader for this decision?',
 			fieldName: 'readerId',
 			url: 'reader',
 			validators: [new RequiredValidator('Select a reader')],
 			options: referenceDataToRadioOptions(groupMembers.s62aReaders, true),
+			legacyOptions,
 			viewData: {
 				extraActionButtons: [{ text: 'Remove and save', type: 'submit', formaction: 'reader/remove' }]
 			}

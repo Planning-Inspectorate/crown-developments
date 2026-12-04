@@ -24,7 +24,10 @@ type QuestionLike = {
 };
 
 const groupMembers = new Proxy({}, { get: () => [] }) as unknown as EntraGroupMembers;
-const questions = getQuestions({} as S62aCaseViewModel, { groupMembers }) as unknown as Record<string, QuestionLike>;
+const questions = getQuestions({} as S62aCaseViewModel, { groupMembers, userMap: new Map() }) as unknown as Record<
+	string,
+	QuestionLike
+>;
 
 describe('hearing date question', () => {
 	it('shows the hint text (Scenario 11)', () => {
@@ -93,7 +96,11 @@ describe('hearing date question', () => {
 			locals: {
 				journeyResponse,
 				journey: createJourney(
-					getQuestions(answers as unknown as S62aCaseViewModel, { isQuestionView: true, groupMembers }),
+					getQuestions(answers as unknown as S62aCaseViewModel, {
+						isQuestionView: true,
+						groupMembers,
+						userMap: new Map()
+					}),
 					journeyResponse,
 					req
 				)

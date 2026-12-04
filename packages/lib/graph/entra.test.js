@@ -187,4 +187,128 @@ describe('EntraClient', () => {
 			assert.strictEqual(results[1].inviteRedeemUrl, 'http://www.test.com/redeem');
 		});
 	});
+	describe('listUsersByIds', () => {
+		const makeUuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+
+		const mockClient = () => {
+			const client = {
+				api: mock.fn(() => client),
+				post: mock.fn(async () => ({ responses: [] }))
+			};
+			return client;
+		};
+
+		it('should return empty results without calling Graph when given empty or invalid IDs', async () => {
+			const client = mockClient();
+			const entra = new EntraClient(client);
+
+			const emptyResult = await entra.listUsersByIds([]);
+			const invalidResult = await entra.listUsersByIds(['not-a-uuid', '', '12345']);
+
+			assert.deepStrictEqual(emptyResult, { users: [], notFoundIds: [], failedIds: [] });
+			assert.deepStrictEqual(invalidResult, { users: [], notFoundIds: [], failedIds: [] });
+			assert.strictEqual(client.api.mock.callCount(), 0);
+			assert.strictEqual(client.post.mock.callCount(), 0);
+		});
+
+		it('should deduplicate valid UUIDs, filter invalid ones, and append (Inactive) to displayName', async () => {
+			const id1 = makeUuid(1);
+			const id2 = makeUuid(2);
+			const client = mockClient();
+			client.post.mock.mockImplementation(async () => ({
+				responses: [
+					{ id: '1', status: 200, body: { id: id1, displayName: 'Alice Smith' } },
+					{ id: '2', status: 200, body: { id: id2, displayName: '' } }
+				]
+			}));
+
+			const entra = new EntraClient(client);
+			const result = await entra.listUsersByIds([id1, 'bad-id', id1, id2]);
+
+			assert.strictEqual(client.api.mock.callCount(), 1);
+			assert.deepStrictEqual(client.api.mock.calls[0].arguments, ['/$batch']);
+			assert.deepStrictEqual(client.post.mock.calls[0].arguments, [
+				{
+					requests: [
+						{ id: '1', method: 'GET', url: `/users/${id1}?$select=id,displayName` },
+						{ id: '2', method: 'GET', url: `/users/${id2}?$select=id,displayName` }
+					]
+				}
+			]);
+			assert.deepStrictEqual(result, {
+				users: [
+					{ id: id1, displayName: 'Alice Smith (Inactive)' },
+					{ id: id2, displayName: `${id2} (Inactive)` }
+				],
+				notFoundIds: [],
+				failedIds: []
+			});
+		});
+
+		it('should distinguish 200, 404, and non-404 error statuses by request id', async () => {
+			const idOk = makeUuid(1);
+			const idNotFound = makeUuid(2);
+			const idRateLimited = makeUuid(3);
+			const idServerError = makeUuid(4);
+			const idMissingBody = makeUuid(5);
+
+			const client = mockClient();
+			client.post.mock.mockImplementation(async () => ({
+				responses: [
+					// Intentionally out of order to verify mapping by batch request id
+					{ id: '4', status: 500, body: { error: { message: 'Internal error' } } },
+					{ id: '2', status: 404 },
+					{ id: '1', status: 200, body: { id: idOk, displayName: 'Bob' } },
+					{ id: '3', status: 429 },
+					{ id: '5', status: 200, body: {} },
+					{ id: '999', status: 200, body: { id: makeUuid(999), displayName: 'Unknown req' } }
+				]
+			}));
+
+			const entra = new EntraClient(client);
+			const result = await entra.listUsersByIds([idOk, idNotFound, idRateLimited, idServerError, idMissingBody]);
+
+			assert.deepStrictEqual(result, {
+				users: [{ id: idOk, displayName: 'Bob (Inactive)' }],
+				notFoundIds: [idNotFound],
+				failedIds: [idServerError, idRateLimited, idMissingBody]
+			});
+		});
+
+		it('should chunk requests into batches of at most 20', async () => {
+			const ids = Array.from({ length: 25 }, (_, i) => makeUuid(i + 1));
+			const client = mockClient();
+			client.post.mock.mockImplementation(async ({ requests }) => ({
+				responses: requests.map((req) => {
+					const userId = req.url.match(/\/users\/([^?]+)/)[1];
+					return {
+						id: req.id,
+						status: 200,
+						body: { id: userId, displayName: `User ${userId.slice(-2)}` }
+					};
+				})
+			}));
+
+			const entra = new EntraClient(client);
+			const result = await entra.listUsersByIds(ids);
+
+			assert.strictEqual(client.post.mock.callCount(), 2);
+			assert.strictEqual(client.post.mock.calls[0].arguments[0].requests.length, 20);
+			assert.strictEqual(client.post.mock.calls[1].arguments[0].requests.length, 5);
+			assert.strictEqual(result.users.length, 25);
+			assert.deepStrictEqual(result.notFoundIds, []);
+			assert.deepStrictEqual(result.failedIds, []);
+		});
+
+		it('should handle missing responses array in batch response', async () => {
+			const id1 = makeUuid(1);
+			const client = mockClient();
+			client.post.mock.mockImplementation(async () => ({}));
+
+			const entra = new EntraClient(client);
+			const result = await entra.listUsersByIds([id1]);
+
+			assert.deepStrictEqual(result, { users: [], notFoundIds: [], failedIds: [] });
+		});
+	});
 });
