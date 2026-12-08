@@ -18,6 +18,12 @@ interface Config extends BaseConfig {
 	googleAnalyticsId?: string;
 	microsoftClarityId?: string;
 	govNotify: NotifyConfig;
+	serviceBus: {
+		odw: {
+			isLive: boolean;
+			namespace: string;
+		};
+	};
 	crownDevContactInfo: {
 		email: string;
 	};
