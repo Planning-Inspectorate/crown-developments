@@ -117,23 +117,17 @@ export async function getNonEntraGroupUsers({
 
 export async function buildUserDisplayNameMap(
 	groupMembers: EntraGroupMembers,
-	missingUserIds: string[],
+	userIds: string[],
 	opts: {
 		logger: BaseLogger;
 		initClient: InitEntraClient;
 		session: AuthSession;
 	}
 ): Promise<Map<string, string>> {
-	const allUsers = [
-		...groupMembers.caseOfficers,
-		...groupMembers.inspectors,
-		...groupMembers.s62aInspectors,
-		...groupMembers.s62aReaders,
-		...groupMembers.s62aPlanningOfficers
-	];
+	const allUsers = Object.values(groupMembers).flatMap((members) => members ?? []);
 
 	const userMap = new Map(allUsers.map((member) => [member.id, member.displayName]));
-	const unresolvedIds = [...new Set(missingUserIds)].filter((id) => !userMap.has(id));
+	const unresolvedIds = [...new Set(userIds)].filter((id) => !userMap.has(id));
 
 	if (!unresolvedIds.length) {
 		return userMap;
