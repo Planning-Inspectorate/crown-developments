@@ -140,6 +140,11 @@ export function getRepresentationMessages(
 			return messages;
 		}
 
+		if (hasAcceptedRepresentations && !publishDate) {
+			messages.push('No written representations (comments) have been published yet.');
+			return messages;
+		}
+
 		if (hasAcceptedRepresentations && publishDate && !dateIsAfterToday(publishDate)) {
 			//K. Representation period closed & Representations have been submitted and there is at least 1 accepted & Representations publish date is in the past
 			return [];

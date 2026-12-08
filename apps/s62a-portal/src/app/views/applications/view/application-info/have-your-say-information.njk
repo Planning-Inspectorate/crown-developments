@@ -43,7 +43,8 @@
         }) }}
         
     {% elif haveYourSayStatus === 'notOpenDatesSet' %}
-        <p class="govuk-body">You can use this service to have your say on this application when the consultation period opens from: {{ s62aFields.representationsPeriodStartDateTime }} - {{ s62aFields.representationsPeriodEndDateTime }}.</p>
+        <p class="govuk-body">You can use this service to have your say on this application when the consultation period opens from:</p>
+        <p class="govuk-body">{{ s62aFields.representationsPeriodStartDateTime }} - {{ s62aFields.representationsPeriodEndDateTime }}.</p>
         <p class="govuk-body">We'll ask for your personal details and your comments about this application.</p>
         
     {% elif haveYourSayStatus === 'notOpenDatesNotSet' %}
