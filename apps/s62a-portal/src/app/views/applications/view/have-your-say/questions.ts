@@ -67,7 +67,7 @@ const hasAttachmentsOverrides = {
 		{ text: 'Yes, I have attachments to upload first', value: BOOLEAN_OPTIONS.YES },
 		{ text: 'No, I do not have attachments to upload', value: BOOLEAN_OPTIONS.NO }
 	],
-	validators: [new RequiredValidator('Select yes if there are any attachments')]
+	validators: [new RequiredValidator('Select yes if you have attachments to upload first')]
 };
 
 /**
