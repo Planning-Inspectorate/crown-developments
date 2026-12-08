@@ -1,5 +1,5 @@
 import type { Schemas } from '@planning-inspectorate/data-model';
-import type { Prisma } from '@pins/crowndev-database/src/client/client.ts';
+import type { RepresentationOdwPayload } from '@pins/crowndev-lib/odw/representation-include.ts';
 import {
 	REPRESENTATION_STATUS,
 	REPRESENTATION_SUBMITTED_FOR,
@@ -12,17 +12,6 @@ import {
 import { CASE_TYPE } from '@pins/crowndev-lib/odw/odw-publisher.ts';
 
 type CaseworkRepresentation = Schemas.CaseworkRepresentationSchema;
-
-export const representationOdwInclude = {
-	Application: { select: { reference: true } },
-	SubmittedByContact: true,
-	RepresentedContact: true,
-	Attachments: true
-} as const satisfies Prisma.RepresentationInclude;
-
-export type RepresentationOdwPayload = Prisma.RepresentationGetPayload<{
-	include: typeof representationOdwInclude;
-}>;
 
 export function mapRepresentationToOdwSchema(representation: RepresentationOdwPayload): CaseworkRepresentation {
 	return {
@@ -60,8 +49,8 @@ export function mapRepresentationToOdwSchema(representation: RepresentationOdwPa
 }
 
 function mapContact(
-	contact: NonNullable<RepresentationOdwPayload['SubmittedByContact']>
-): NonNullable<CaseworkRepresentation['submittedByContact']>[number] {
+	contact: NonNullable<RepresentationOdwPayload['RepresentedContact']>
+): NonNullable<CaseworkRepresentation['representedContact']>[number] {
 	const preference = contact.contactPreferenceId;
 
 	if (preference !== null && preference !== CONTACT_PREFERENCE_ID.EMAIL && preference !== CONTACT_PREFERENCE_ID.POST) {

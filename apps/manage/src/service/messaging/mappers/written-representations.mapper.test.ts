@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert';
 import { mapRepresentationToOdwSchema } from './written-representations.mapper.ts';
-import type { RepresentationOdwPayload } from './written-representations.mapper.ts';
+import type { RepresentationOdwPayload } from '@pins/crowndev-lib/odw/representation-include.ts';
 import {
 	RECEIVED_METHOD,
 	RECEIVED_METHOD_ID,
@@ -71,6 +71,7 @@ function buildContact(
 		orgName: 'Example organisation',
 		jobTitleOrRole: 'Agent',
 		addressId: null,
+		Address: null,
 		...overrides
 	};
 }
