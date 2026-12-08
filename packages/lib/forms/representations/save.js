@@ -11,6 +11,7 @@ import { deleteRepresentationAttachmentsFolder, moveAttachmentsToCaseFolder } fr
 import { getSubmittedForId } from '../../util/questions.ts';
 import { getAnswers } from '../../util/answers.ts';
 import { getStringParam } from '../../util/params.ts';
+import { representationOdwInclude } from '../../odw/representation-include.ts';
 
 /**
  * Save representation to the database
@@ -25,12 +26,12 @@ import { getStringParam } from '../../util/params.ts';
  * @param {function} [opts.moveAttachmentsFn] - optional function to move attachments to case folder for testing
  * @param {function} [opts.deleteRepresentationFolderFn] - optional function to delete representation folder for testing
  * @param {function} [opts.notificationFn] - optional function to send a notification after saving
- * @param {function} [opts.publishFn] - optional function called with the saved representation to publish it
+ * @param {(representation: import('../../odw/representation-include.ts').RepresentationOdwPayload, id: string, applicationReference: string) => Promise<void>} [opts.afterSaveFn] - called after the representation transaction commits
  * @param {import('express').Request} req
  * @param {import('express').Response} res
  */
-export async function saveRepresentation(opts, req, res) {
-	const {
+export async function saveRepresentation(
+	{
 		service,
 		journeyId,
 		checkYourAnswersUrl,
@@ -40,9 +41,11 @@ export async function saveRepresentation(opts, req, res) {
 		moveAttachmentsFn = moveAttachmentsToCaseFolder,
 		deleteRepresentationFolderFn = deleteRepresentationAttachmentsFolder,
 		notificationFn = null,
-		publishFn = null
-	} = opts;
-
+		afterSaveFn = null
+	},
+	req,
+	res
+) {
 	const { db, logger, appName } = service;
 
 	const idKey = 'id' in req.params ? 'id' : 'applicationId';
@@ -77,24 +80,24 @@ export async function saveRepresentation(opts, req, res) {
 	try {
 		savedRepresentation = await db.$transaction(async ($tx) => {
 			representationReference = await uniqueReferenceFn($tx);
+			const data = viewModelToRepresentationCreateInput(answers, representationReference, id);
+			if (hasAttachments) {
+				data.Attachments = {
+					createMany: {
+						data: representationAttachments.map((attachment) => ({
+							itemId: attachment.itemId,
+							fileName: attachment.fileName,
+							statusId: REPRESENTATION_STATUS_ID.AWAITING_REVIEW
+						}))
+					}
+				};
+			}
 			logger.info({ representationReference }, 'adding a new representation');
 			const representationResponse = await $tx.representation.create({
-				data: viewModelToRepresentationCreateInput(answers, representationReference, id)
+				data,
+				...(afterSaveFn && { include: representationOdwInclude })
 			});
 			logger.info({ representationReference }, 'added a new representation');
-
-			if (hasAttachments) {
-				logger.info({ representationReference }, 'adding representation attachments');
-				await $tx.representationDocument.createMany({
-					data: representationAttachments.map((attachment) => ({
-						representationId: representationResponse.id,
-						itemId: attachment.itemId,
-						fileName: attachment.fileName,
-						statusId: REPRESENTATION_STATUS_ID.AWAITING_REVIEW
-					}))
-				});
-				logger.info({ representationReference }, 'added representation attachments');
-			}
 			return representationResponse;
 		});
 	} catch (error) {
@@ -106,8 +109,8 @@ export async function saveRepresentation(opts, req, res) {
 		});
 	}
 
-	if (publishFn && representationReference) {
-		await publishFn(savedRepresentation);
+	if (afterSaveFn) {
+		await afterSaveFn(savedRepresentation, id, applicationReference);
 	}
 	if (notificationFn) {
 		await notificationFn(service, answers, id, representationReference);

@@ -461,9 +461,6 @@ describe('have your say', () => {
 						id: 'representation-1'
 					})),
 					count: mock.fn(() => 0)
-				},
-				representationDocument: {
-					createMany: mock.fn()
 				}
 			};
 			const uniqueReferenceFn = mock.fn(() => 'AAAAA-BBBBB');
@@ -479,7 +476,15 @@ describe('have your say', () => {
 			);
 
 			await saveHaveYourSayController(mockReq, mockRes);
-			assert.strictEqual(mockDb.representationDocument.createMany.mock.callCount(), 1);
+			assert.deepStrictEqual(mockDb.representation.create.mock.calls[0].arguments[0].data.Attachments.createMany.data, [
+				{ itemId: 'file-1', fileName: 'file1.pdf', statusId: 'awaiting-review' },
+				{ itemId: 'file-2', fileName: 'file2.pdf', statusId: 'awaiting-review' }
+			]);
+			assert.strictEqual(moveAttachmentsFn.mock.callCount(), 1);
+			assert.deepStrictEqual(
+				moveAttachmentsFn.mock.calls[0].arguments[0].representationAttachments,
+				answers.myselfAttachments
+			);
 		});
 		it('should save representation attachments metadata and move files when the representation has attachments when submittedFor is on-behalf-of', async () => {
 			const mockReq = {
@@ -525,9 +530,6 @@ describe('have your say', () => {
 						id: 'representation-1'
 					})),
 					count: mock.fn(() => 0)
-				},
-				representationDocument: {
-					createMany: mock.fn()
 				}
 			};
 			const uniqueReferenceFn = mock.fn(() => 'AAAAA-BBBBB');
@@ -543,7 +545,15 @@ describe('have your say', () => {
 			);
 
 			await saveHaveYourSayController(mockReq, mockRes);
-			assert.strictEqual(mockDb.representationDocument.createMany.mock.callCount(), 1);
+			assert.deepStrictEqual(mockDb.representation.create.mock.calls[0].arguments[0].data.Attachments.createMany.data, [
+				{ itemId: 'file-1', fileName: 'file1.pdf', statusId: 'awaiting-review' },
+				{ itemId: 'file-2', fileName: 'file2.pdf', statusId: 'awaiting-review' }
+			]);
+			assert.strictEqual(moveAttachmentsFn.mock.callCount(), 1);
+			assert.deepStrictEqual(
+				moveAttachmentsFn.mock.calls[0].arguments[0].representationAttachments,
+				answers.submitterAttachments
+			);
 		});
 	});
 	describe('viewHaveYourSaySuccessPage', () => {
