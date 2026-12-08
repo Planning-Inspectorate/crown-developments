@@ -94,6 +94,9 @@
 							}, searchValue) }}
 						{% endif %}
 					</form>
+					{% if hasSearch and representations|length > 0 and representationMessages|length < 1 %}
+						<p class="govuk-body"><a href="{{ clearSearchUrl }}" class="govuk-link govuk-link--no-visited-state">Clear search</a></p>
+					{% endif %}
 					{# only show on mobile #}
 					<div class="pins-visible-until-tablet">
 						<form id="search-filter-form-mobile" method="GET">
@@ -113,8 +116,7 @@
 								{{ query.label }}: {{ query.displayName }}</button>
 						{% endfor %}
 						{% if representations|length > 0 %}
-							<p class="govuk-body"><a href="{{ clearQueryUrl }}" class="govuk-link govuk-link--no-visited-state">Clear
-									search and filters</a></p>
+							<p class="govuk-body"><a href="{{ clearFilterUrl }}" class="govuk-link govuk-link--no-visited-state">Clear filters</a></p>
 						{% endif %}
 						<hr class="govuk-section-break govuk-section-break--m govuk-section-break--visible">
 					{% endif %}
