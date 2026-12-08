@@ -15,7 +15,7 @@ import {
 import { mapNotes } from '@pins/crowndev-lib/case-notes/controller.ts';
 import { getQuestions } from './questions.ts';
 import { createJourney, JOURNEY_ID } from './journey.ts';
-import { getEntraGroupMembers } from '@pins/crowndev-lib/util/entra-groups.ts';
+import { buildUserDisplayNameMap, getEntraGroupMembers } from '@pins/crowndev-lib/util/entra-groups.ts';
 import { isUnsafeObjectKey, clearSessionData, readSessionData } from '@pins/crowndev-lib/util/session.ts';
 import { caseReferenceToFolderName } from '@pins/crowndev-lib/util/sharepoint-path.js';
 import { maybeGetLinkedCaseLink } from '@pins/crowndev-lib/util/linked-case.ts';
@@ -34,6 +34,7 @@ import { combineSessionAndDbData } from '@pins/crowndev-lib/util/merge-data.ts';
 import { CASE_DATA_MODEL } from '@pins/crowndev-lib/util/types.ts';
 import type { AsyncRequestHandlerWithLocals } from '@planning-inspectorate/core/util';
 import type { CaseViewLocals } from './locals.ts';
+import { isDefined } from '@pins/crowndev-lib/util/boolean.ts';
 
 /**
  * Get the HTML for a banner to show if the case is in an invalid state, e.g. missing required information.
@@ -309,7 +310,16 @@ export function buildGetJourneyMiddleware(
 
 		if (service.isCaseNotesLive) {
 			const readMoreHref = `/cases/${id}/case-notes`;
-			const mappedNotes = mapNotes(crownDevelopment.Notes ?? [], groupMembers, readMoreHref);
+			const rawNotes = crownDevelopment.Notes ?? [];
+			const userIds = rawNotes.map((note) => note.userId).filter(isDefined);
+
+			const userMap = await buildUserDisplayNameMap(groupMembers, userIds, {
+				logger,
+				initClient: getEntraClient,
+				session: req.session
+			});
+
+			const mappedNotes = mapNotes(rawNotes, userMap, readMoreHref);
 			res.locals.caseNotes = mappedNotes.caseNotes;
 			res.locals.allCaseNotesCount = crownDevelopment._count?.Notes ?? 0;
 		}
