@@ -4,7 +4,7 @@ import { REPRESENTATION_SUBMITTED_FOR_ID } from '@pins/crowndev-database/src/see
 import { assertRenders404Page } from '@pins/crowndev-lib/testing/custom-asserts.js';
 import type { FilterQueryItem, FilterSection } from '@pins/crowndev-lib/filters/filter-types.ts';
 import type { ErrorSummaryItem } from '@pins/crowndev-lib/util/types.ts';
-import { buildWrittenRepresentationsPage } from './controller.ts';
+import { buildWrittenRepresentationsPage, getFilterQueryKeys } from './controller.ts';
 import type { RepresentationWithContacts, WrittenRepresentationsCaseFields } from './view-model.ts';
 
 const applicationId = 'cfe3dc29-1f63-45e6-81dd-da8183842bf8';
@@ -37,6 +37,8 @@ type PageOptions = {
 	totalAcceptedRepresentations: number;
 	totalRepresentations: number;
 	displayApplicationUpdates: boolean;
+	filters: FilterSection[];
+	filterQueries: FilterQueryItem[];
 	hasQueries: boolean;
 	hasSearch: boolean;
 	representationsArePublished: boolean;
@@ -49,6 +51,8 @@ function createPageHandler(overrides: Partial<PageOptions> = {}) {
 		totalAcceptedRepresentations: 1,
 		totalRepresentations: 1,
 		displayApplicationUpdates: false,
+		filters: [],
+		filterQueries: [],
 		hasQueries: false,
 		hasSearch: false,
 		representationsArePublished: true,
@@ -63,12 +67,12 @@ function createPageHandler(overrides: Partial<PageOptions> = {}) {
 		{},
 		options.displayApplicationUpdates,
 		false,
-		[],
+		options.filters,
 		[],
 		false,
 		options.hasQueries,
 		options.hasSearch,
-		[],
+		options.filterQueries,
 		null,
 		[],
 		true,
@@ -118,6 +122,63 @@ describe('buildWrittenRepresentationsPage', () => {
 		assert.strictEqual(locals.containsDistressingContent, false);
 	});
 
+	it('builds clearSearchUrl and clearFilterUrl independently while resetting page to 1', async () => {
+		const filters = [
+			{ title: 'Submitted by', name: 'submittedBy', type: 'checkboxes', options: { items: [] } },
+			{
+				title: 'Date submitted',
+				type: 'date-input',
+				dateInputs: [{ idPrefix: 'submittedDateFrom' }, { idPrefix: 'submittedDateTo' }]
+			}
+		] as unknown as FilterSection[];
+		const filterQueries = [
+			{ id: 'individual', label: 'Submitted by', displayName: 'Individual', queryKeys: ['submittedBy', 'extraKey'] }
+		] as FilterQueryItem[];
+
+		const req = createRequest({
+			searchCriteria: 'example',
+			submittedBy: 'individual',
+			extraKey: 'val',
+			'submittedDateFrom-day': '01',
+			'submittedDateFrom-month': '02',
+			'submittedDateFrom-year': '2025',
+			formType: 'mobile',
+			itemsPerPage: '50',
+			page: '3'
+		});
+		const res = { render: mock.fn() };
+
+		await createPageHandler({
+			filters,
+			filterQueries,
+			hasSearch: true,
+			hasQueries: true
+		})(req, res);
+
+		const [, locals] = res.render.mock.calls[0].arguments;
+
+		const clearSearch = new URL(locals.clearSearchUrl, 'http://localhost');
+		assert.strictEqual(clearSearch.pathname, req.baseUrl);
+		assert.deepStrictEqual(Object.fromEntries(clearSearch.searchParams.entries()), {
+			submittedBy: 'individual',
+			extraKey: 'val',
+			'submittedDateFrom-day': '01',
+			'submittedDateFrom-month': '02',
+			'submittedDateFrom-year': '2025',
+			formType: 'mobile',
+			itemsPerPage: '50',
+			page: '1'
+		});
+
+		const clearFilter = new URL(locals.clearFilterUrl, 'http://localhost');
+		assert.strictEqual(clearFilter.pathname, req.baseUrl);
+		assert.deepStrictEqual(Object.fromEntries(clearFilter.searchParams.entries()), {
+			searchCriteria: 'example',
+			itemsPerPage: '50',
+			page: '1'
+		});
+	});
+
 	it('includes application updates and written representations links when enabled and published', async (context) => {
 		context.mock.timers.enable({ apis: ['Date'], now: new Date('2025-03-15T03:24:00.000Z') });
 		const res = { render: mock.fn() };
@@ -161,7 +222,21 @@ describe('buildWrittenRepresentationsPage', () => {
 		assert.deepStrictEqual(locals.representationMessages, []);
 	});
 
-	it('shows empty-state copy when no representations are available and there is no search', async (context) => {
+	it('suppresses empty-state copy when active filters return no results', async () => {
+		const res = { render: mock.fn() };
+
+		await createPageHandler({
+			representations: [],
+			totalAcceptedRepresentations: 0,
+			totalRepresentations: 0,
+			hasQueries: true
+		})(createRequest({ submittedBy: 'individual' }), res);
+
+		const [, locals] = res.render.mock.calls[0].arguments;
+		assert.deepStrictEqual(locals.representationMessages, []);
+	});
+
+	it('shows empty-state copy when no representations are available and there is no search or filter', async (context) => {
 		context.mock.timers.enable({ apis: ['Date'], now: new Date('2025-03-15T03:24:00.000Z') });
 		const res = { render: mock.fn() };
 
@@ -236,7 +311,7 @@ describe('buildWrittenRepresentationsPage', () => {
 			[],
 			[],
 			false,
-			false,
+			true,
 			true,
 			[],
 			null,
@@ -253,5 +328,34 @@ describe('buildWrittenRepresentationsPage', () => {
 		assert.strictEqual(locals.representationsArePublished, false);
 		assert.strictEqual(locals.paginationParams.totalItems, 0);
 		assert.ok(locals.representationMessages.length > 0);
+	});
+});
+
+describe('getFilterQueryKeys', () => {
+	it('always includes formType when filters and filterQueries are empty', () => {
+		assert.deepStrictEqual(getFilterQueryKeys([], []), ['formType']);
+	});
+
+	it('extracts and deduplicates named filters, date-input part keys, and filterQuery keys', () => {
+		const filters = [
+			{ title: 'Category', name: 'category', type: 'checkboxes', options: { items: [] } },
+			{
+				title: 'Date submitted',
+				type: 'date-input',
+				dateInputs: [{ idPrefix: 'submittedDateFrom' }, {}]
+			}
+		] as unknown as FilterSection[];
+		const filterQueries = [
+			{ id: '1', label: 'Category', displayName: 'Cat 1', queryKeys: ['category', 'extraQueryKey'] }
+		] as FilterQueryItem[];
+
+		assert.deepStrictEqual(getFilterQueryKeys(filters, filterQueries), [
+			'formType',
+			'category',
+			'submittedDateFrom-day',
+			'submittedDateFrom-month',
+			'submittedDateFrom-year',
+			'extraQueryKey'
+		]);
 	});
 });
