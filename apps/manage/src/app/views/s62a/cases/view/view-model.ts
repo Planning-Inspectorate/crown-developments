@@ -1,5 +1,5 @@
 import type { Prisma } from '@pins/crowndev-database/src/client/client.ts';
-import { ORGANISATION_ROLES_ID } from '@pins/crowndev-database/src/seed/data-static.ts';
+import { APPLICATION_SUB_TYPE_ID, ORGANISATION_ROLES_ID } from '@pins/crowndev-database/src/seed/data-static.ts';
 import {
 	ADDITIONAL_CONTACT_ROLE_IDS,
 	APPLICANT_TYPE_ID,
@@ -9,6 +9,7 @@ import {
 import { addressToViewModel } from '@pins/crowndev-lib/util/address.ts';
 import type { YesNo } from '@pins/crowndev-lib/util/types.ts';
 import { type Address, booleanToYesNoValue } from '@planning-inspectorate/dynamic-forms';
+import { getConnectedCase } from '../util/linked-case-fields.ts';
 import type {
 	AdditionalContactAnswer,
 	AgentContactAnswer,
@@ -225,6 +226,7 @@ export interface S62aCaseViewModel {
 	specialismId?: string | null;
 	inspectorBandId?: string | null;
 	subTypeId?: string | null;
+	connectedApplication?: string;
 	siteIsVisibleFromPublicLand?: YesNo;
 	likelyIssues?: string | null;
 	representationsPeriod?: {
@@ -494,7 +496,8 @@ export function s62aCaseToViewModel(dbCase: S62aCaseDbModel): S62aCaseViewModel 
 		id: dbCase.id,
 		reference: dbCase.reference,
 		historicalReference: dbCase.historicalReference,
-		developmentDescription: dbCase.description,
+		// Only empty on the LBC case of a connected application, which reads it from its parent
+		developmentDescription: dbCase.description ?? '',
 		publishedToLegacyGovUk: dbCase.publishedToLegacyGovUk === true,
 		typeId: dbCase.typeId,
 		lpaId: dbCase.lpaId,
@@ -509,6 +512,11 @@ export function s62aCaseToViewModel(dbCase: S62aCaseDbModel): S62aCaseViewModel 
 
 	for (const field of [...RELATION_ID_FIELDS, ...DIRECT_UNMAPPED_FIELDS, ...INTEGER_STRING_FIELDS]) {
 		assignNullableDirectField(viewModel, dbCase, field);
+	}
+
+	const connectedCase = getConnectedCase(dbCase);
+	if (connectedCase) {
+		viewModel.connectedApplication = connectedCase.reference;
 	}
 
 	// A PINS-linked case has no free-text reference; show the linked case's own
@@ -857,6 +865,14 @@ export function s62aCaseToViewModel(dbCase: S62aCaseDbModel): S62aCaseViewModel 
 	const fees = dbCase.S62aFees;
 	viewModel.isApplicationFeeComplete =
 		fees?.hasApplicationFee === false || (fees?.hasApplicationFee === true && fees.applicationFee !== null);
+
+	// The LBC case of a connected application never has a fee, whatever is stored, so it shows as 'N/A'
+	if (dbCase.subTypeId === APPLICATION_SUB_TYPE_ID.LISTED_BUILDING_CONSENT) {
+		viewModel.hasApplicationFee = booleanToYesNoValue(false);
+		delete viewModel.applicationFee;
+		delete viewModel.applicationFeeReceivedDate;
+		viewModel.isApplicationFeeComplete = true;
+	}
 
 	return viewModel;
 }

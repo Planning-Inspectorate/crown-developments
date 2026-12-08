@@ -165,9 +165,9 @@ export function s62aCaseToRawViewModel(s62aCase: S62aCaseWithRelations): S62aCas
 
 		// About this application
 		applicationType: s62aCase.Type?.displayName,
-		lpaName: s62aCase.Lpa?.name,
+		lpaName: s62aCase.Lpa?.name ?? '',
 		applicants: formatApplicants(s62aCase),
-		description: s62aCase.description,
+		description: s62aCase.description ?? '',
 		secondaryLpaName: s62aCase.SecondaryLpa?.name || undefined,
 		procedure: s62aCase.Procedure?.displayName || undefined,
 		applicationStatus:

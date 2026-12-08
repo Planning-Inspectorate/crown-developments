@@ -17,6 +17,7 @@ import {
 	USE_CLASS_ID,
 	USE_CLASS_SUBTYPE_ID
 } from '@pins/crowndev-database/src/seed/s62a/data-static.ts';
+import { APPLICATION_SUB_TYPE_ID } from '@pins/crowndev-database/src/seed/data-static.ts';
 import { areaFieldName, s62aCaseToViewModel, type S62aCaseDbModel } from './view-model.ts';
 import { Prisma } from '@pins/crowndev-database/src/client/client.ts';
 
@@ -1212,6 +1213,93 @@ describe('s62aCaseToViewModel', () => {
 
 			assert.strictEqual(result.preApplicationReference, 'COUNCIL-REF-1');
 			assert.strictEqual(result.preApplicationCaseId, undefined);
+		});
+	});
+
+	describe('Connected Application Mapping', () => {
+		const baseCase = {
+			id: 'case-1',
+			reference: 'S62A/2026/0000001',
+			description: 'A description',
+			expectedSubmissionDate: mockDate
+		};
+
+		it('shows the LBC case reference on the planning permission case', () => {
+			const result = s62aCaseToViewModel({
+				...baseCase,
+				ParentCase: null,
+				ChildCases: [{ id: 'case-2', reference: 'S62A/2026/0000001/LBC' }]
+			} as unknown as S62aCaseDbModel);
+
+			assert.strictEqual(result.connectedApplication, 'S62A/2026/0000001/LBC');
+		});
+
+		it('shows the planning permission case reference on the LBC case', () => {
+			const result = s62aCaseToViewModel({
+				...baseCase,
+				id: 'case-2',
+				reference: 'S62A/2026/0000001/LBC',
+				linkedParentId: 'case-1',
+				ParentCase: { id: 'case-1', reference: 'S62A/2026/0000001' },
+				ChildCases: []
+			} as unknown as S62aCaseDbModel);
+
+			assert.strictEqual(result.connectedApplication, 'S62A/2026/0000001');
+		});
+
+		it('leaves the connected application empty for a case that is not connected', () => {
+			const result = s62aCaseToViewModel({
+				...baseCase,
+				ParentCase: null,
+				ChildCases: []
+			} as unknown as S62aCaseDbModel);
+
+			assert.strictEqual(result.connectedApplication, undefined);
+		});
+
+		it('always answers No to the fee on the LBC case, even with no fee saved', () => {
+			const result = s62aCaseToViewModel({
+				...baseCase,
+				subTypeId: APPLICATION_SUB_TYPE_ID.LISTED_BUILDING_CONSENT,
+				S62aFees: null
+			} as unknown as S62aCaseDbModel);
+
+			assert.strictEqual(result.hasApplicationFee, 'no');
+			assert.strictEqual(result.isApplicationFeeComplete, true);
+		});
+
+		it('ignores a fee saved against the LBC case', () => {
+			const result = s62aCaseToViewModel({
+				...baseCase,
+				subTypeId: APPLICATION_SUB_TYPE_ID.LISTED_BUILDING_CONSENT,
+				S62aFees: {
+					hasApplicationFee: true,
+					applicationFee: createMockDecimal(1000),
+					applicationFeeReceivedDate: mockDate
+				}
+			} as unknown as S62aCaseDbModel);
+
+			assert.strictEqual(result.hasApplicationFee, 'no');
+			assert.strictEqual(result.applicationFee, undefined);
+			assert.strictEqual(result.applicationFeeReceivedDate, undefined);
+			assert.strictEqual(result.isApplicationFeeComplete, true);
+		});
+
+		it('keeps the fee on the planning permission case', () => {
+			const result = s62aCaseToViewModel({
+				...baseCase,
+				subTypeId: APPLICATION_SUB_TYPE_ID.PLANNING_PERMISSION,
+				S62aFees: { hasApplicationFee: null }
+			} as unknown as S62aCaseDbModel);
+
+			assert.strictEqual(result.hasApplicationFee, undefined);
+			assert.strictEqual(result.isApplicationFeeComplete, false);
+		});
+
+		it('maps a missing description to an empty string', () => {
+			const result = s62aCaseToViewModel({ ...baseCase, description: null } as unknown as S62aCaseDbModel);
+
+			assert.strictEqual(result.developmentDescription, '');
 		});
 	});
 
