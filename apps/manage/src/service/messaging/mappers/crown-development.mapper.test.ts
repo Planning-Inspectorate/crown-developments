@@ -355,6 +355,10 @@ describe('crown-development.mapper', () => {
 				const result = map();
 				assert.deepStrictEqual(result.siteAddress, [
 					{
+						caseId: 'AAAAAAAA-1234-1234-1234-AAAAAAAAAAAA',
+						caseReference: 'CROWN/2026/0000001',
+						caseType: CASE_TYPE.crown,
+						addressType: 'site',
 						addressId: 'CCCCCCCC-1234-1234-1234-CCCCCCCCCCCC',
 						line1: '1 High Street',
 						line2: 'Flat 2',
@@ -434,7 +438,7 @@ describe('crown-development.mapper', () => {
 
 			describe('procedureId', () => {
 				const procedures = [
-					{ id: APPLICATION_PROCEDURE_ID.WRITTEN_REPS, expected: 'Written Representations' },
+					{ id: APPLICATION_PROCEDURE_ID.WRITTEN_REPS, expected: 'Written representations' },
 					{ id: APPLICATION_PROCEDURE_ID.HEARING, expected: 'Hearing' },
 					{ id: APPLICATION_PROCEDURE_ID.INQUIRY, expected: 'Inquiry' }
 				];
@@ -476,6 +480,10 @@ describe('crown-development.mapper', () => {
 						organisationName: 'Ministry of Example',
 						organisationAddress: [
 							{
+								caseId: 'AAAAAAAA-1234-1234-1234-AAAAAAAAAAAA',
+								caseReference: 'CROWN/2026/0000001',
+								caseType: CASE_TYPE.crown,
+								addressType: 'organisation',
 								addressId: 'EEEEEEEE-1234-1234-1234-EEEEEEEEEEEE',
 								line1: '1 High Street',
 								line2: 'Flat 2',

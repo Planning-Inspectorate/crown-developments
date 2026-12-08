@@ -9,9 +9,9 @@ import {
 	APPLICATION_STAGE,
 	CATEGORIES,
 	APPLICATION_DECISION_OUTCOME,
-	APPLICATION_PROCEDURE,
-	APPLICATION_PROCEDURE_ID
+	APPLICATION_PROCEDURE
 } from '@pins/crowndev-database/src/seed/data-static.ts';
+import { mapAddressToOdwSchema, type Address } from '@pins/crowndev-lib/odw/mappers/address.mapper.ts';
 import { CASE_TYPE } from '@pins/crowndev-lib/odw/odw-publisher.ts';
 import { mapToCoordinatesString } from '@pins/crowndev-lib/util/site-coordinates.ts';
 
@@ -62,47 +62,85 @@ export type CrownDevelopmentOdwPayload = Prisma.CrownDevelopmentGetPayload<{
 }>;
 
 type OrganisationPayload = CrownDevelopmentOdwPayload['Organisations'][number];
-type AddressPayload = Prisma.AddressGetPayload<{ select: typeof addressSelect }>;
 
-// TODO: this mapper is growing quite a lot, maybe break it into type of data to make it more readable?
-export function mapCrownDevelopmentToOdwSchema(
-	update: CrownDevelopmentOdwPayload
-): Schemas.CrownDevelopmentApplication {
+// Use the shared ODW address shape instead of the data-model package's merged Address interface.
+// TODO switch back to Schemas.Address once the data-model package resolves this.
+type OrganisationOdwSchema = Omit<Schemas.Organisation, 'organisationAddress'> & {
+	organisationAddress: Address[] | null;
+};
+type CrownDevelopmentOdwSchema = Omit<Schemas.CrownDevelopmentApplication, 'siteAddress' | 'organisations'> & {
+	siteAddress: Address[] | null;
+	organisations: OrganisationOdwSchema[];
+};
+
+export function mapCrownDevelopmentToOdwSchema(update: CrownDevelopmentOdwPayload): CrownDevelopmentOdwSchema {
+	return {
+		...mapCoreCaseDetails(update),
+		...mapParties(update),
+		...mapSiteDetails(update),
+		...mapApplicationProgress(update),
+		...mapApplicationClassification(update),
+		...mapCaseTeam(update),
+		...mapApplicationCategory(update),
+		...mapEnvironmentalDetails(update),
+		...mapProcedureAndEvent(update),
+		...mapFeesAndCosts(update)
+	};
+}
+
+function mapCoreCaseDetails(update: CrownDevelopmentOdwPayload) {
 	return {
 		id: update.id,
 		reference: update.reference,
 		createdDate: update.createdDate.toISOString(),
-		type: formatType(update.typeId),
-		hasAgent: update.hasAgent,
+		type: formatIdToDisplayName(update.typeId, APPLICATION_TYPES, 'typeId'),
 		caseType: CASE_TYPE.crown,
 		updatedDate: update.updatedDate?.toISOString() ?? null,
-		subType: formatSubType(update.subTypeId),
+		subType: formatNullableIdToDisplayName(update.subTypeId, APPLICATION_SUB_TYPES, 'subTypeId'),
 		linkedParentId: update.linkedParentId,
-		description: update.description,
+		description: update.description
+	} satisfies Partial<CrownDevelopmentOdwSchema>;
+}
+
+function mapParties(update: CrownDevelopmentOdwPayload) {
+	const context = toCaseContext(update);
+	return {
+		hasAgent: update.hasAgent,
 		primaryLPACode: update.Lpa.pinsCode ?? undefined, // Should always be set but a pinsCode might not exist
-		secondaryLPACode: update.SecondaryLpa?.pinsCode ?? null, // TODO:
-		organisations: update.Organisations.map(mapOrganisations),
-		siteAddress: update.SiteAddress ? [mapAddress(update.SiteAddress)] : null,
+		secondaryLPACode: update.SecondaryLpa?.pinsCode ?? null,
+		organisations: update.Organisations.map((org) => mapOrganisations(org, context))
+	} satisfies Partial<CrownDevelopmentOdwSchema>;
+}
+
+function mapSiteDetails(update: CrownDevelopmentOdwPayload) {
+	return {
+		siteAddress: update.SiteAddress
+			? [mapAddressToOdwSchema({ ...toCaseContext(update), address: update.SiteAddress, addressType: 'site' })]
+			: null,
 		siteEasting: update.siteEasting !== null ? mapToCoordinatesString(update.siteEasting) : null,
 		siteNorthing: update.siteNorthing !== null ? mapToCoordinatesString(update.siteNorthing) : null,
 		siteArea: update.siteArea?.toNumber() ?? null,
-		expectedDateOfSubmission: update.expectedDateOfSubmission?.toISOString() ?? null,
-		applicationStatus: update.statusId ? formatStatus(update.statusId) : undefined,
-		applicationStage: formatStage(update.stageId), // TODO: Review Hearing stage as it doesn't match in ODW (unsure if that is intended)
-		nationallyImportant: update.nationallyImportant,
-		nationallyImportantConfirmationDate: update.nationallyImportantConfirmationDate?.toISOString() ?? null,
-		notNationallyImportantEmailSent: update.notNationallyImportantEmailSent, // TODO: I don't think email flags need to be sent to ODW, might be worth removing?
-		containsDistressingContent: update.containsDistressingContent,
-		lpaReference: update.lpaReference,
-		category: formatCategory(update.categoryId),
 		isGreenBelt: update.isGreenBelt,
-		healthAndSafetyIssue: update.healthAndSafetyIssue, // TODO: type discrepancy here - should it be a string because it contains details or does ODW only care if it has issues
+		siteIsVisibleFromPublicLand: update.siteIsVisibleFromPublicLand,
+		siteVisitDate: update.siteVisitDate?.toISOString() ?? null
+	} satisfies Partial<CrownDevelopmentOdwSchema>;
+}
+
+function mapApplicationProgress(update: CrownDevelopmentOdwPayload) {
+	return {
+		expectedDateOfSubmission: update.expectedDateOfSubmission?.toISOString() ?? null,
+		applicationStatus: update.statusId
+			? formatIdToDisplayName(update.statusId, APPLICATION_STATUS, 'statusId')
+			: undefined,
+		applicationStage: formatNullableIdToDisplayName(update.stageId, APPLICATION_STAGE, 'stageId'),
+		notNationallyImportantEmailSent: update.notNationallyImportantEmailSent,
+		lpaReference: update.lpaReference,
 		applicationReceivedDate: update.applicationReceivedDate?.toISOString() ?? null,
-		applicationReceivedDateEmailSent: update.applicationReceivedDateEmailSent, // TODO: I don't think email flags need to be sent to ODW, might be worth removing?
+		applicationReceivedDateEmailSent: update.applicationReceivedDateEmailSent,
 		applicationAcceptedDate: update.applicationAcceptedDate?.toISOString() ?? null,
 		lpaQuestionnaireSentDate: update.lpaQuestionnaireSentDate?.toISOString() ?? null,
 		lpaQuestionnaireReceivedDate: update.lpaQuestionnaireReceivedDate?.toISOString() ?? null,
-		lpaQuestionnaireReceivedEmailSent: update.lpaQuestionnaireReceivedEmailSent, // TODO: I don't think email flags need to be sent to ODW, might be worth removing?
+		lpaQuestionnaireReceivedEmailSent: update.lpaQuestionnaireReceivedEmailSent,
 		publishDate: update.publishDate?.toISOString() ?? null,
 		pressNoticeDate: update.pressNoticeDate?.toISOString() ?? null,
 		neighboursNotifiedByLpaDate: update.neighboursNotifiedByLpaDate?.toISOString() ?? null,
@@ -114,25 +152,59 @@ export function mapCrownDevelopmentToOdwSchema(
 		withdrawnDate: update.withdrawnDate?.toISOString() ?? null,
 		decisionDate: update.decisionDate?.toISOString() ?? null,
 		originalDecisionDate: update.originalDecisionDate?.toISOString() ?? null,
-		decisionOutcome: formatDecisionOutcome(update.decisionOutcomeId),
+		decisionOutcome: formatNullableIdToDisplayName(
+			update.decisionOutcomeId,
+			APPLICATION_DECISION_OUTCOME,
+			'decisionOutcomeId'
+		),
 		turnedAwayDate: update.turnedAwayDate?.toISOString() ?? null,
 		representationsPublishDate: update.representationsPublishDate?.toISOString() ?? null,
 		representationsPeriodStartDate: update.representationsPeriodStartDate?.toISOString() ?? null,
-		representationsPeriodEndDate: update.representationsPeriodEndDate?.toISOString() ?? null,
+		representationsPeriodEndDate: update.representationsPeriodEndDate?.toISOString() ?? null
+	} satisfies Partial<CrownDevelopmentOdwSchema>;
+}
+
+function mapApplicationClassification(update: CrownDevelopmentOdwPayload) {
+	return {
+		nationallyImportant: update.nationallyImportant,
+		nationallyImportantConfirmationDate: update.nationallyImportantConfirmationDate?.toISOString() ?? null,
+		containsDistressingContent: update.containsDistressingContent,
+		category: formatNullableIdToDisplayName(update.categoryId, CATEGORIES, 'categoryId'),
+		healthAndSafetyIssue: update.healthAndSafetyIssue
+	} satisfies Partial<CrownDevelopmentOdwSchema>;
+}
+
+function mapCaseTeam(update: CrownDevelopmentOdwPayload) {
+	return {
 		// TODO: CROWN-1806 - Manage list to change our approach
 		inspector1Id: update.inspector1Id,
 		inspector2Id: update.inspector2Id,
 		inspector3Id: update.inspector3Id,
 		assessorInspectorId: update.assessorInspectorId,
-
 		caseOfficerId: update.caseOfficerId,
-		planningOfficerId: update.planningOfficerId,
+		planningOfficerId: update.planningOfficerId
+	} satisfies Partial<CrownDevelopmentOdwSchema>;
+}
+
+function mapApplicationCategory(update: CrownDevelopmentOdwPayload) {
+	return {
+		environmentalImpactAssessment: update.environmentalImpactAssessment,
+		developmentPlan: update.developmentPlan,
+		rightOfWay: update.rightOfWay
+	} satisfies Partial<CrownDevelopmentOdwSchema>;
+}
+
+function mapEnvironmentalDetails(update: CrownDevelopmentOdwPayload) {
+	return {
 		eiaScreening: update.eiaScreening,
 		eiaScreeningOutcome: formatEiaScreeningOutcome(update.eiaScreeningOutcome),
-		environmentalStatementReceivedDate: update.environmentalStatementReceivedDate?.toISOString() ?? null,
-		environmentalImpactAssessment: update.environmentalImpactAssessment,
-		siteIsVisibleFromPublicLand: update.siteIsVisibleFromPublicLand,
-		procedure: formatProcedure(update.procedureId), // see formatter
+		environmentalStatementReceivedDate: update.environmentalStatementReceivedDate?.toISOString() ?? null
+	} satisfies Partial<CrownDevelopmentOdwSchema>;
+}
+
+function mapProcedureAndEvent(update: CrownDevelopmentOdwPayload) {
+	return {
+		procedure: formatNullableIdToDisplayName(update.procedureId, APPLICATION_PROCEDURE, 'procedureId'),
 		procedureNotificationDate: update.procedureNotificationDate?.toISOString() ?? null,
 		eventDate: update.Event?.date?.toISOString() ?? null,
 		eventPrepDuration: update.Event?.prepDuration?.toNumber() ?? null,
@@ -144,85 +216,56 @@ export function mapCrownDevelopmentToOdwSchema(
 		eventStatementsDate: update.Event?.statementsDate?.toISOString() ?? null,
 		eventCaseManagementConferenceDate: update.Event?.caseManagementConferenceDate?.toISOString() ?? null,
 		eventPreMeetingDate: update.Event?.preMeetingDate?.toISOString() ?? null,
-		eventProofsOfEvidenceDate: update.Event?.proofsOfEvidenceDate?.toISOString() ?? null,
+		eventProofsOfEvidenceDate: update.Event?.proofsOfEvidenceDate?.toISOString() ?? null
+	} satisfies Partial<CrownDevelopmentOdwSchema>;
+}
+
+function mapFeesAndCosts(update: CrownDevelopmentOdwPayload) {
+	return {
 		hasApplicationFee: update.hasApplicationFee,
 		applicationFee: update.applicationFee?.toNumber() ?? null,
 		applicationFeeReceivedDate: update.applicationFeeReceivedDate?.toISOString() ?? null,
 		eligibleForFeeRefund: update.eligibleForFeeRefund,
 		applicationFeeRefundAmount: update.applicationFeeRefundAmount?.toNumber() ?? null,
 		applicationFeeRefundDate: update.applicationFeeRefundDate?.toISOString() ?? null,
-		siteVisitDate: update.siteVisitDate?.toISOString() ?? null,
 		cilLiable: update.cilLiable,
 		cilAmount: update.cilAmount?.toNumber() ?? null,
 		bngExempt: update.bngExempt,
 		hasCostsApplications: update.hasCostsApplications,
-		costsApplicationsComment: update.costsApplicationsComment,
-		developmentPlan: update.developmentPlan, // TODO: Probably don't need this as it is only used for emails
-		rightOfWay: update.rightOfWay // TODO: see above
-	};
+		costsApplicationsComment: update.costsApplicationsComment
+	} satisfies Partial<CrownDevelopmentOdwSchema>;
 }
 
-// TODO: I considered making a generic id to display name function
-//  but I think some of them need to be dealt with differently (see nulls etc)
-//  could make 2 (nullable vs non-nullable) TBC
-function formatType(typeId: CrownDevelopmentOdwPayload['typeId']) {
-	const type = APPLICATION_TYPES.find((t) => t.id === typeId);
-	if (!type) {
-		throw new Error(`Unknown typeId: ${typeId}`);
+/**
+ * Convert
+ */
+function formatIdToDisplayName<T extends readonly { id: string; displayName: string }[]>(
+	id: string,
+	values: T,
+	fieldName: string
+): T[number]['displayName'] {
+	const value = values.find((item) => item.id === id);
+	if (!value) {
+		throw new Error(`Unknown ${fieldName}: ${id}`);
 	}
-	return type.displayName;
+	return value.displayName;
 }
 
-function formatSubType(subTypeId: CrownDevelopmentOdwPayload['subTypeId']) {
-	if (subTypeId === null) {
+/**
+ *
+ * @param id
+ * @param values
+ * @param fieldName
+ */
+function formatNullableIdToDisplayName<T extends readonly { id: string; displayName: string }[]>(
+	id: string | null,
+	values: T,
+	fieldName: string
+): T[number]['displayName'] | null {
+	if (id === null) {
 		return null;
 	}
-	const subtype = APPLICATION_SUB_TYPES.find((st) => st.id === subTypeId);
-	if (!subtype) {
-		throw new Error(`Unknown subTypeId: ${subTypeId}`);
-	}
-	return subtype.displayName;
-}
-
-function formatStatus(statusId: CrownDevelopmentOdwPayload['statusId']) {
-	const status = APPLICATION_STATUS.find((s) => s.id === statusId);
-	if (!status) {
-		throw new Error(`Unknown statusId: ${statusId}`);
-	}
-	return status.displayName;
-}
-
-function formatStage(stageId: CrownDevelopmentOdwPayload['stageId']) {
-	if (stageId === null) {
-		return null;
-	}
-	const stage = APPLICATION_STAGE.find((s) => s.id === stageId);
-	if (!stage) {
-		throw new Error(`Unknown stageId: ${stageId}`);
-	}
-	return stage.displayName;
-}
-
-function formatCategory(categoryId: CrownDevelopmentOdwPayload['categoryId']) {
-	if (categoryId === null) {
-		return null;
-	}
-	const category = CATEGORIES.find((c) => c.id === categoryId);
-	if (!category) {
-		throw new Error(`Unknown categoryId: ${categoryId}`);
-	}
-	return category.displayName;
-}
-
-function formatDecisionOutcome(decisionOutcomeId: CrownDevelopmentOdwPayload['decisionOutcomeId']) {
-	if (decisionOutcomeId === null) {
-		return null;
-	}
-	const decisionOutcome = APPLICATION_DECISION_OUTCOME.find((d) => d.id === decisionOutcomeId);
-	if (!decisionOutcome) {
-		throw new Error(`Unknown decisionOutcomeId: ${decisionOutcomeId}`);
-	}
-	return decisionOutcome.displayName;
+	return formatIdToDisplayName(id, values, fieldName);
 }
 
 function formatEiaScreeningOutcome(eiaScreeningOutcome: CrownDevelopmentOdwPayload['eiaScreeningOutcome']) {
@@ -232,13 +275,15 @@ function formatEiaScreeningOutcome(eiaScreeningOutcome: CrownDevelopmentOdwPaylo
 	return eiaScreeningOutcome;
 }
 
-function mapOrganisations(update: OrganisationPayload): Schemas.Organisation {
+function mapOrganisations(update: OrganisationPayload, context: CaseContext): OrganisationOdwSchema {
 	const { Organisation: org } = update;
 	return {
 		contactRoleType: toContactRoleType(update.role),
 		organisationId: update.organisationId,
 		organisationName: org.name ?? null,
-		organisationAddress: org.Address ? [mapAddress(org.Address)] : null,
+		organisationAddress: org.Address
+			? [mapAddressToOdwSchema({ ...context, address: org.Address, addressType: 'organisation' })]
+			: null,
 		contacts: org.OrganisationToContact.map(({ Contact: c }) => ({
 			contactId: c.id,
 			contactPreference: toContactPreference(c.contactPreferenceId),
@@ -248,36 +293,14 @@ function mapOrganisations(update: OrganisationPayload): Schemas.Organisation {
 	};
 }
 
-function formatProcedure(procedureId: CrownDevelopmentOdwPayload['procedureId']) {
-	if (procedureId == null) {
-		return null;
-	}
-	const procedure = APPLICATION_PROCEDURE.find((p) => p.id === procedureId);
-	if (!procedure) {
-		throw new Error(`Unknown procedureId: ${procedureId}`);
-	}
-	//TODO: Written representations (crown) vs Written Representations (ODW)
-	// We should probably consider drift if we change the way things are displayed in the UI
-	// This will mean that we have multiple versions in ODW unless we handle them
-	if (procedure.id === APPLICATION_PROCEDURE_ID.WRITTEN_REPS) {
-		return 'Written Representations';
-	}
-	return procedure.displayName;
+interface CaseContext {
+	caseId: string;
+	caseReference: string;
+	caseType: typeof CASE_TYPE.crown;
 }
 
-// TODO: There is a mismatch between Address definitions in the schema.
-//  This covers the required as defined in the applications-crowndev-application schema
-//  But Address.schema asks for further info
-//  NOTE: might be Schemas.CrownDevelopmentApplication['Address']
-function mapAddress(address: AddressPayload): Schemas.Address {
-	return {
-		addressId: address.id,
-		line1: address.line1,
-		line2: address.line2,
-		townCity: address.townCity,
-		county: address.county,
-		postcode: address.postcode
-	};
+function toCaseContext(update: CrownDevelopmentOdwPayload): CaseContext {
+	return { caseId: update.id, caseReference: update.reference, caseType: CASE_TYPE.crown };
 }
 
 function toContactRoleType(role: string): Schemas.Organisation['contactRoleType'] {
