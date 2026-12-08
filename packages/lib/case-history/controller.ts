@@ -1,7 +1,12 @@
 import { notFoundHandler } from '../middleware/errors.ts';
 import type { AsyncRequestHandler } from '@planning-inspectorate/core/util';
 import { wrapPrismaError } from '@planning-inspectorate/core/util';
-import { type EntraGroupIds, getEntraGroupMembers } from '../util/entra-groups.ts';
+import {
+	buildUserDisplayNameMap,
+	type EntraGroupIds,
+	getEntraGroupMembers,
+	getUserDisplayName
+} from '../util/entra-groups.ts';
 import { createCaseHistoryViewModel } from './view-model.ts';
 import { getPaginationParams, createPaginationParams } from '../views/pagination/pagination-utils.ts';
 import { getStringParam } from '../util/params.ts';
@@ -15,6 +20,7 @@ import type { PrismaClient } from '@pins/crowndev-database/src/client/client.ts'
 import { CASE_MODELS, type CaseDataModel } from '../util/types.ts';
 import type { AuditTemplates } from '../audit/actions.ts';
 import { SYSTEM_USER_ID } from '../audit/user.ts';
+import { isDefined } from '../util/boolean.ts';
 
 export interface CaseHistoryService {
 	db: PrismaClient;
@@ -80,12 +86,17 @@ export function buildViewCaseHistory(
 			groupIds
 		});
 
-		const allMembers = Object.values(groupMembers).flat();
-		const userMap = new Map(allMembers.map((member) => [member.id, member.displayName]));
+		const userIds = events.map((event) => event.userId).filter(isDefined);
+
+		const userMap = await buildUserDisplayNameMap(groupMembers, userIds, {
+			logger,
+			initClient: getEntraClient,
+			session: req.session
+		});
 
 		const eventsWithUserNames = events.map((event) => ({
 			...event,
-			userName: event.userId === SYSTEM_USER_ID ? 'System' : (userMap.get(event.userId ?? '') ?? 'Unknown User')
+			userName: event.userId === SYSTEM_USER_ID ? 'System' : getUserDisplayName(userMap, event.userId)
 		}));
 
 		const rows = createCaseHistoryViewModel(eventsWithUserNames, templates);

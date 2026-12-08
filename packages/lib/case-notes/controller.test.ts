@@ -13,20 +13,30 @@ import {
 import type { CaseNotesService } from './index.ts';
 import type { EntraGroupMembers } from '@pins/crowndev-lib/util/entra-groups.ts';
 
-const mockGroupMembers: EntraGroupMembers = {
-	caseOfficers: [{ id: 'user-1', displayName: 'Case Officer One' }],
-	inspectors: [{ id: 'user-2', displayName: 'Inspector Two' }]
-};
+import type { UserMap } from '@pins/crowndev-lib/util/entra-groups.ts';
+
+const mockUserMap: UserMap = new Map([
+	['aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Case Officer One'],
+	['bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'Inspector Two']
+]);
 
 describe('mapNotes', () => {
 	it('should map notes, sort by newest first, and resolve user names', () => {
 		const unmappedNotes = [
-			{ comment: 'Older note', createdAt: new Date('2023-01-01T10:00:00Z'), userId: 'user-1' },
-			{ comment: 'Newer note', createdAt: new Date('2023-01-02T10:00:00Z'), userId: 'user-2' },
+			{
+				comment: 'Older note',
+				createdAt: new Date('2023-01-01T10:00:00Z'),
+				userId: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
+			},
+			{
+				comment: 'Newer note',
+				createdAt: new Date('2023-01-02T10:00:00Z'),
+				userId: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'
+			},
 			{ comment: 'Unknown user note', createdAt: new Date('2023-01-01T15:00:00Z'), userId: 'user-999' }
 		];
 
-		const result = mapNotes(unmappedNotes, mockGroupMembers, 'case-1');
+		const result = mapNotes(unmappedNotes, mockUserMap, 'case-1');
 
 		assert.strictEqual(result.caseNotes.length, 3);
 
@@ -45,7 +55,7 @@ describe('mapNotes', () => {
 		const unmappedNotes = [{ comment: longComment, createdAt: new Date(), userId: 'user-1' }];
 
 		const caseId = '3299ed0f-1b40-446d-9089-c1b02e2f9835';
-		const result = mapNotes(unmappedNotes, mockGroupMembers, `/cases/${caseId}/case-notes`);
+		const result = mapNotes(unmappedNotes, mockUserMap, `/cases/${caseId}/case-notes`);
 
 		assert.ok(result.caseNotes[0].truncatedCommentText.includes('Read more'));
 		assert.ok(

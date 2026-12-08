@@ -3,7 +3,11 @@ import type { AsyncRequestHandler } from '@planning-inspectorate/core/util';
 import type { Prisma, PrismaClient } from '@pins/crowndev-database/src/client/client.ts';
 import type { Logger } from 'pino';
 import { notFoundHandler } from '@pins/crowndev-lib/middleware/errors.ts';
-import { getEntraGroupMembers } from '@pins/crowndev-lib/util/entra-groups.ts';
+import {
+	buildUserDisplayNameMap,
+	getEntraGroupMembers,
+	getUserDisplayName
+} from '@pins/crowndev-lib/util/entra-groups.ts';
 import { AUDIT_ACTIONS } from '@pins/crowndev-lib/audit/index.ts';
 import { formatDateForDisplay, nl2br } from '@planning-inspectorate/dynamic-forms';
 import escape from 'escape-html';
@@ -13,7 +17,7 @@ import {
 	truncateComment,
 	truncatedReadMoreCommentLink
 } from '@pins/crowndev-lib/util/questions.ts';
-import type { EntraGroupMembers } from '@pins/crowndev-lib/util/entra-groups.ts';
+import type { UserMap } from '@pins/crowndev-lib/util/entra-groups.ts';
 import { getStringParam } from '@pins/crowndev-lib/util/params.ts';
 import { getBaseUrl } from '../util/uuid.ts';
 import type { CaseDataModel } from '../util/types.ts';
@@ -24,6 +28,7 @@ import type { ErrorSummaryItem } from '@pins/crowndev-lib/util/types.ts';
 import { popSessionData } from '../util/session.ts';
 import path from 'node:path';
 import { isAuditEnabled } from '../audit/record.ts';
+import { isDefined } from '../util/boolean.ts';
 
 /** Notes as queried for mapping — no relations; author is a plain Entra ID string. */
 type NoteForMapping = Pick<Prisma.ApplicationNoteGetPayload<object>, 'comment' | 'createdAt' | 'userId'>;
@@ -43,27 +48,21 @@ export interface ApplicationNote {
  * Author names are resolved from all Entra group members, mirroring how CROWN resolves `updatedById` for last-modified-by.
  * Falls back to the raw Entra ID, then 'Unknown'.
  */
-export const mapNotes = (unmappedNotes: NoteForMapping[], groupMembers: EntraGroupMembers, readMoreHref: string) => {
+export const mapNotes = (unmappedNotes: NoteForMapping[], userMap: UserMap, readMoreHref: string) => {
 	// Sort newest first (defensive — queries already order by createdAt desc).
 	const notes = [...unmappedNotes].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
 
-	const members = Object.values(groupMembers).flat();
-
 	return {
-		caseNotes: notes.map((note) => {
-			const user = members.find((member) => member.id === note.userId);
-
-			return {
-				date: formatDateForDisplay(note.createdAt, { format: 'd MMMM yyyy' }),
-				dayOfWeek: formatDateForDisplay(note.createdAt, { format: 'EEEE' }),
-				time: formatDateForDisplay(note.createdAt, { format: 'h:mmaaa' }),
-				commentText: nl2br(escape(note.comment)),
-				truncatedCommentText:
-					nl2br(escape(truncateComment(note.comment, CASE_NOTE_MAX_LENGTH))) +
-					(shouldTruncateComment(note.comment, CASE_NOTE_MAX_LENGTH) ? truncatedReadMoreCommentLink(readMoreHref) : ''),
-				userName: user?.displayName || 'Unknown user' // We should never have no user as there is always an id, however for migrated cases this is unknown.
-			};
-		})
+		caseNotes: notes.map((note) => ({
+			date: formatDateForDisplay(note.createdAt, { format: 'd MMMM yyyy' }),
+			dayOfWeek: formatDateForDisplay(note.createdAt, { format: 'EEEE' }),
+			time: formatDateForDisplay(note.createdAt, { format: 'h:mmaaa' }),
+			commentText: nl2br(escape(note.comment)),
+			truncatedCommentText:
+				nl2br(escape(truncateComment(note.comment, CASE_NOTE_MAX_LENGTH))) +
+				(shouldTruncateComment(note.comment, CASE_NOTE_MAX_LENGTH) ? truncatedReadMoreCommentLink(readMoreHref) : ''),
+			userName: getUserDisplayName(userMap, note.userId)
+		}))
 	};
 };
 
@@ -241,12 +240,20 @@ export function buildFetchCaseNotesMiddleware(
 			}
 		}
 
+		const userIds = rawNotes.map((note) => note.userId).filter(isDefined);
+
+		const userMap = await buildUserDisplayNameMap(groupMembers, userIds, {
+			logger,
+			initClient: getEntraClient,
+			session: req.session
+		});
+
 		const readMoreHref =
 			dataModel === 'crown' ? `/cases/${caseRow.id}/case-notes` : `/s62a/cases/${caseRow.id}/case-notes`;
 
 		let notes;
 		try {
-			notes = mapNotes(rawNotes, groupMembers, readMoreHref);
+			notes = mapNotes(rawNotes, userMap, readMoreHref);
 		} catch (error: unknown) {
 			logger.error({ error, id }, 'Failed to map case notes');
 			if (next) {
@@ -339,6 +346,14 @@ export function buildViewCaseNotes(service: CaseNotesService, dataModel: CaseDat
 			groupIds
 		});
 
+		const userIds = caseRow.Notes.map((note) => note.userId).filter(isDefined);
+
+		const userMap = await buildUserDisplayNameMap(groupMembers, userIds, {
+			logger,
+			initClient: getEntraClient,
+			session: req.session
+		});
+
 		let readMoreHref: string;
 
 		if (dataModel === 'crown') {
@@ -349,7 +364,7 @@ export function buildViewCaseNotes(service: CaseNotesService, dataModel: CaseDat
 
 		let notes: ReturnType<typeof mapNotes>;
 		try {
-			notes = mapNotes(caseRow.Notes, groupMembers, readMoreHref);
+			notes = mapNotes(caseRow.Notes, userMap, readMoreHref);
 		} catch (error: unknown) {
 			logger.error({ error, id }, 'Failed to map case notes');
 			return;
@@ -404,7 +419,15 @@ export function buildViewAddCaseNotes(service: CaseNotesService, dataModel: Case
 			groupIds
 		});
 
-		const notes = mapNotes(caseRow.Notes, groupMembers, caseRow.id);
+		const userIds = caseRow.Notes.map((note) => note.userId).filter(isDefined);
+
+		const userMap = await buildUserDisplayNameMap(groupMembers, userIds, {
+			logger,
+			initClient: getEntraClient,
+			session: req.session
+		});
+
+		const notes = mapNotes(caseRow.Notes, userMap, caseRow.id);
 
 		const currentPath = req.originalUrl.split('?')[0];
 		const parentPath = path.posix.dirname(currentPath);

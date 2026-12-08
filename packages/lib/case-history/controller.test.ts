@@ -64,8 +64,8 @@ describe('buildViewCaseHistory', () => {
 			logger: mockLogger,
 			getEntraClient: () => ({
 				listAllGroupMembers: async () => [
-					{ id: 'user-1', displayName: 'Jane Smith' },
-					{ id: 'user-2', displayName: 'John Doe' }
+					{ id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', displayName: 'Jane Smith' },
+					{ id: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', displayName: 'John Doe' }
 				]
 			}),
 			authConfig: { groups: { applicationAccess: 'group-1' } },
@@ -184,7 +184,7 @@ describe('buildViewCaseHistory', () => {
 					{
 						id: 'evt-1',
 						action: 'CASE_CREATED',
-						userId: 'user-1',
+						userId: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
 						createdAt: new Date('2026-02-11T14:31:00Z'),
 						metadata: { reference: 'REF-001' }
 					}
@@ -276,7 +276,7 @@ describe('buildViewCaseHistory', () => {
 
 			const [, viewData] = renderArgs(res.render.mock.calls[0]);
 			const rows = viewData.rows as Array<{ user: string }>;
-			assert.strictEqual(rows[0].user, 'Unknown User');
+			assert.strictEqual(rows[0].user, 'Unknown user');
 		});
 	});
 
