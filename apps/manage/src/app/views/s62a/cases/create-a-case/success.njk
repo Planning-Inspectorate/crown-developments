@@ -1,6 +1,37 @@
 {% extends "views/layouts/main.njk" %}
+{% from "govuk/components/panel/macro.njk" import govukPanel %}
 {% from "success/success.njk" import successWithNextSteps %}
 
 {% block pageContent %}
-	{{ successWithNextSteps(reference, caseStatus, caseListUrl, caseDetailsUrl) }}
+	{% if lbcCase %}
+		{# Connected application: a planning permission case and an LBC case #}
+		<div class="govuk-grid-row">
+			<div class="govuk-grid-column-two-thirds">
+				{{ govukPanel({
+					titleText: "Cases created",
+					html: "Case reference numbers<br><strong>" + reference + "</strong><br><strong>" + lbcCase.reference + "</strong>"
+				}) }}
+
+				<h2 class="govuk-heading-m">What happens next</h2>
+
+				<p class="govuk-body">
+					You can now manage these connected applications in your case list. Their status is <strong>{{ caseStatus }}</strong>.
+				</p>
+
+				<ul class="govuk-list govuk-list--bullet">
+					<li>
+						<a href="{{ caseListUrl }}" class="govuk-link">Return to your case list</a>
+					</li>
+					<li>
+						<a href="{{ caseDetailsUrl }}" class="govuk-link">View the details for {{ reference }}</a>
+					</li>
+					<li>
+						<a href="{{ lbcCase.caseDetailsUrl }}" class="govuk-link">View the details for {{ lbcCase.reference }}</a>
+					</li>
+				</ul>
+			</div>
+		</div>
+	{% else %}
+		{{ successWithNextSteps(reference, caseStatus, caseListUrl, caseDetailsUrl) }}
+	{% endif %}
 {% endblock %}

@@ -404,3 +404,37 @@ function pickDates(data: object, ownership: LinkedFieldOwnership): DatesUpsertDa
 	}
 	return picked;
 }
+
+/**
+ * Keeps only the fields of a new case that the LBC case of a connected application stores
+ * itself. Shared fields are left out: they're created on the parent (planning permission) case.
+ *
+ * Throws for a field with no rule, so new fields can't be created on the wrong case.
+ */
+export function pickOwnFieldsForConnectedCase(createInput: Prisma.S62aCaseCreateInput): Prisma.S62aCaseCreateInput {
+	const own: Record<string, unknown> = {};
+
+	for (const [field, value] of Object.entries(createInput)) {
+		if (value === undefined) {
+			continue;
+		}
+		const ownership = caseFieldOwnership(field);
+		if (ownership === OWN) {
+			own[field] = value;
+		} else if (ownership === SPLIT && field === DATES_RELATION) {
+			const datesCreate = value as Prisma.S62aDatesCreateNestedOneWithoutS62aCaseInput;
+			const operations = Object.keys(datesCreate);
+			if (operations.length !== 1 || !datesCreate.create) {
+				throw new Error(`Unsupported S62aDates create for a connected application: ${operations.join(', ')}`);
+			}
+			const ownDates = pickDates(datesCreate.create, OWN);
+			if (Object.keys(ownDates).length > 0) {
+				own[field] = { create: ownDates };
+			}
+		} else if (ownership !== SHARED) {
+			throw new Error(`No connected application rule for S62aCase field '${field}'`);
+		}
+	}
+
+	return own as Prisma.S62aCaseCreateInput;
+}

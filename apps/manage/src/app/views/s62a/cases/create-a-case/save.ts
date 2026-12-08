@@ -22,6 +22,11 @@ import { getAnswers } from '@pins/crowndev-lib/util/answers.ts';
 import type { S62aCreateCaseLocals } from './locals.ts';
 import { S62aManageNotificationService } from '../util/notification-service.ts';
 import { sendS62aNotificationAndUpdateFlag } from '@pins/crowndev-lib/util/notification-wrapper.ts';
+import {
+	isConnectedApplication,
+	toConnectedLbcCreateInput,
+	toConnectedPlanningCreateInput
+} from './connected-application.ts';
 
 type TransactionClient = Omit<PrismaClient, '$connect' | '$disconnect' | '$on' | '$transaction' | '$extends'>;
 
@@ -31,24 +36,27 @@ export function buildSaveController(service: ManageService): AsyncRequestHandler
 	const notificationService = new S62aManageNotificationService(s62aNotifyClient, logger);
 	return async (req, res) => {
 		const answers = getAnswers<S62aCreateCaseAnswers>(res);
+		// A planning permission case and an LBC case, linked together
+		const isConnected = isConnectedApplication(answers);
 
-		const { id, status, reference } = await db.$transaction(async ($tx) => {
-			async function createCase(caseRef: string, extraData: Partial<Prisma.S62aCaseCreateInput> = {}) {
-				if (
-					answers.applicationPhase === PRE_APPLICATION_OR_APPLICATION_ID.APPLICATION &&
-					answers.preApplicationAdviceId === PRE_APPLICATION_ADVICE_ID.PINS
-				) {
-					if (!answers.preApplicationCaseId) {
-						throw new Error('Pre-application case is required when advice was given by PINS');
-					}
-					if (!(await isPreApplicationCaseLinkable($tx, answers.preApplicationCaseId))) {
-						throw new Error('Selected pre-application case is withdrawn or already linked to an application');
-					}
+		const { id, status, reference, lbcCase } = await db.$transaction(async ($tx) => {
+			if (
+				answers.applicationPhase === PRE_APPLICATION_OR_APPLICATION_ID.APPLICATION &&
+				answers.preApplicationAdviceId === PRE_APPLICATION_ADVICE_ID.PINS
+			) {
+				if (!answers.preApplicationCaseId) {
+					throw new Error('Pre-application case is required when advice was given by PINS');
 				}
+				if (!(await isPreApplicationCaseLinkable($tx, answers.preApplicationCaseId))) {
+					throw new Error('Selected pre-application case is withdrawn or already linked to an application');
+				}
+			}
 
-				const input = toCreateInput(answers, caseRef);
-
-				Object.assign(input, extraData);
+			async function createCase(
+				caseRef: string,
+				toInput: (input: Prisma.S62aCaseCreateInput) => Prisma.S62aCaseCreateInput = (input) => input
+			) {
+				const input = toInput(toCreateInput(answers, caseRef));
 
 				logger.info({ reference: caseRef }, 'creating a new s62a case');
 				const created = await $tx.s62aCase.create({ data: input });
@@ -81,30 +89,40 @@ export function buildSaveController(service: ManageService): AsyncRequestHandler
 
 			const generatedRef = await generateS62aReference($tx, answers.applicationPhase);
 
-			const created = await createCase(generatedRef);
+			const created = await createCase(generatedRef, isConnected ? toConnectedPlanningCreateInput : undefined);
+
+			let lbcCase: { id: string; reference: string } | undefined;
+			if (isConnected) {
+				const lbcReference = `${generatedRef}/LBC`;
+				const createdLbc = await createCase(lbcReference, (input) => toConnectedLbcCreateInput(input, created.id));
+				lbcCase = { id: createdLbc.id, reference: lbcReference };
+			}
 
 			return {
 				id: created.id,
 				status: created.s62aStatusId,
-				reference: generatedRef
+				reference: generatedRef,
+				lbcCase
 			};
 		});
 
-		// Recorded once the case has been committed, so a failed create is never recorded
+		// Recorded once the case has been committed, so a failed create is never recorded.
+		// Each case of a connected application has its own history.
+		const userId = getAuditUserId(req.session?.account?.localAccountId);
+		const createdCases = lbcCase ? [{ id, reference }, lbcCase] : [{ id, reference }];
 		await recordAuditSafely({
 			service,
 			dataModel: CASE_DATA_MODEL.S62A,
-			entries: [
-				{
-					caseId: id,
-					userId: getAuditUserId(req.session?.account?.localAccountId),
-					action: SHARED_AUDIT_ACTIONS.CASE_CREATED,
-					metadata: { reference }
-				}
-			],
+			entries: createdCases.map((createdCase) => ({
+				caseId: createdCase.id,
+				userId,
+				action: SHARED_AUDIT_ACTIONS.CASE_CREATED,
+				metadata: { reference: createdCase.reference }
+			})),
 			logContext: { caseId: id }
 		});
 
+		// Sent once, for the planning permission case of a connected application
 		const emailPromise = notificationService.processAcknowledgementPreNotification(answers, reference, {
 			major: service.s62aMajorContactEmail,
 			nonMajor: service.s62aNonMajorContactEmail
@@ -125,7 +143,8 @@ export function buildSaveController(service: ManageService): AsyncRequestHandler
 			replaceWith: {
 				id,
 				status: sentenceCase(status ?? S62A_STATUS_ID.NEW),
-				reference
+				reference,
+				...(lbcCase ? { lbcId: lbcCase.id, lbcReference: lbcCase.reference } : {})
 			}
 		});
 
@@ -215,13 +234,40 @@ export function buildSuccessController(): RequestHandler {
 			throw new Error('Case ID or reference missing');
 		}
 
+		const lbcCase = getLbcCaseFromSession(data);
+
 		clearDataFromSession({ req, journeyId: JOURNEY_ID });
 
 		res.render('views/s62a/cases/create-a-case/success.njk', {
 			reference: data.reference,
 			caseStatus: data.status,
 			caseListUrl: '/s62a/cases',
-			caseDetailsUrl: `/s62a/cases/${data.id}`
+			caseDetailsUrl: `/s62a/cases/${data.id}`,
+			// The LBC case of a connected application, created alongside it
+			lbcCase: lbcCase && {
+				reference: lbcCase.reference,
+				caseDetailsUrl: `/s62a/cases/${lbcCase.id}`
+			}
 		});
 	};
+}
+
+/**
+ * The LBC case saved to the session when a connected application was created.
+ */
+function getLbcCaseFromSession(data: object): { id: string; reference: string } | undefined {
+	if (!('lbcId' in data) && !('lbcReference' in data)) {
+		return undefined;
+	}
+	if (
+		!('lbcId' in data) ||
+		!('lbcReference' in data) ||
+		typeof data.lbcId !== 'string' ||
+		!data.lbcId ||
+		typeof data.lbcReference !== 'string' ||
+		!data.lbcReference
+	) {
+		throw new Error('Connected application LBC case ID or reference missing');
+	}
+	return { id: data.lbcId, reference: data.lbcReference };
 }

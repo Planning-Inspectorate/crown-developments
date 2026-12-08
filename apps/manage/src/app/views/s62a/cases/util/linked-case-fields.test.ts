@@ -7,6 +7,7 @@ import {
 	getConnectedCase,
 	isConnectedLbcCase,
 	mergeSharedFieldsFromParent,
+	pickOwnFieldsForConnectedCase,
 	splitUpdateForConnectedCase
 } from './linked-case-fields.ts';
 
@@ -314,6 +315,86 @@ describe('s62a linked case', () => {
 			assert.throws(
 				() => splitUpdateForConnectedCase({ S62aDates: { delete: true } }),
 				/Unsupported S62aDates update for a connected application: delete/
+			);
+		});
+	});
+
+	describe('pickOwnFieldsForConnectedCase', () => {
+		it('should keep only the fields the LBC case stores itself', () => {
+			const own = pickOwnFieldsForConnectedCase({
+				reference: 'S62A/2026/0000001/LBC',
+				description: 'Shared description',
+				hasAgent: true,
+				Type: { connect: { id: 'planning-permission-and-listed-building-consent' } },
+				Lpa: { connect: { id: 'lpa-1' } },
+				ApplicationPhase: { connect: { id: 'application' } },
+				S62aStatus: { connect: { id: 'new' } },
+				expectedSubmissionDate: new Date('2026-03-01'),
+				SiteAddress: { create: { line1: '1 Street' } },
+				S62aToApplicants: { create: [] }
+			});
+
+			assert.deepStrictEqual(own, {
+				reference: 'S62A/2026/0000001/LBC',
+				Type: { connect: { id: 'planning-permission-and-listed-building-consent' } },
+				ApplicationPhase: { connect: { id: 'application' } },
+				S62aStatus: { connect: { id: 'new' } },
+				expectedSubmissionDate: new Date('2026-03-01')
+			});
+		});
+
+		it('should keep the own dates and drop the shared ones', () => {
+			const own = pickOwnFieldsForConnectedCase({
+				reference: 'S62A/2026/0000001/LBC',
+				Type: { connect: { id: 'type' } },
+				S62aDates: {
+					create: {
+						notificationReceivedDate: new Date('2026-01-01'),
+						applicationReceivedDate: new Date('2026-01-02')
+					}
+				}
+			});
+
+			assert.deepStrictEqual(own.S62aDates, { create: { notificationReceivedDate: new Date('2026-01-01') } });
+		});
+
+		it('should leave out dates when none are the LBC case own', () => {
+			const own = pickOwnFieldsForConnectedCase({
+				reference: 'S62A/2026/0000001/LBC',
+				Type: { connect: { id: 'type' } },
+				S62aDates: { create: { applicationReceivedDate: new Date('2026-01-02') } }
+			});
+
+			assert.strictEqual(own.S62aDates, undefined);
+		});
+
+		it('should skip undefined values', () => {
+			const own = pickOwnFieldsForConnectedCase({
+				reference: 'S62A/2026/0000001/LBC',
+				Type: { connect: { id: 'type' } },
+				siteEasting: undefined,
+				lpaReference: undefined
+			});
+
+			assert.deepStrictEqual(own, { reference: 'S62A/2026/0000001/LBC', Type: { connect: { id: 'type' } } });
+		});
+
+		it('should throw for a field with no rule', () => {
+			assert.throws(
+				() => pickOwnFieldsForConnectedCase({ reference: 'R', notAField: 'value' } as never),
+				/No connected application rule for S62aCase field 'notAField'/
+			);
+		});
+
+		it('should throw for a dates create that is not a plain create', () => {
+			assert.throws(
+				() =>
+					pickOwnFieldsForConnectedCase({
+						reference: 'R',
+						Type: { connect: { id: 'type' } },
+						S62aDates: { connect: { id: 'dates-1' } }
+					}),
+				/Unsupported S62aDates create for a connected application: connect/
 			);
 		});
 	});

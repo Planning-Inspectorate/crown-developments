@@ -15,6 +15,9 @@ import { buildSaveController, buildSuccessController } from './save.ts';
 import type { ManageService } from '#service';
 import { removeApplicantContactsWhenOrganisationRemoved } from '@pins/crowndev-lib/util/session.ts';
 import { buildGetJourneyMiddleware } from './controller.ts';
+import { getCheckYourAnswersWarning } from './connected-application.ts';
+import { getAnswers } from '@pins/crowndev-lib/util/answers.ts';
+import type { S62aCreateCaseAnswers } from './s62a-case-mapper.ts';
 
 export function createRoutes(service: ManageService) {
 	const router = createRouter({ mergeParams: true });
@@ -47,7 +50,11 @@ export function createRoutes(service: ManageService) {
 		buildSave(saveDataToSession)
 	);
 
-	router.get('/check-your-answers', getJourneyResponse, getCheckJourney, (req, res) => list(req, res, '', {}));
+	router.get('/check-your-answers', getJourneyResponse, getCheckJourney, (req, res) =>
+		list(req, res, '', {
+			summaryWarningMessage: getCheckYourAnswersWarning(getAnswers<S62aCreateCaseAnswers>(res))
+		})
+	);
 
 	router.post('/check-your-answers', getJourneyResponse, getCheckJourney, asyncHandler(saveController));
 
