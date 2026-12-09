@@ -94,7 +94,7 @@
 							}, searchValue) }}
 						</form>
 
-						{% if searchValue %}
+						{% if searchValue and documents | length > 0 %}
 							<p class="govuk-body">
 								<a href="{{ clearQueryUrl | default(clearSearchUrl) }}" class="govuk-link govuk-link--no-visited-state">
 									Clear search
@@ -122,15 +122,20 @@
 									× {{ query.label }}: {{ query.displayName }}
 								</button>
 							{% endfor %}
-							<p class="govuk-body govuk-!-margin-top-2">
-								<a href="{{ clearQueryUrl | default(clearFilterUrl) }}" class="govuk-link govuk-link--no-visited-state">
-									Clear filters
-								</a>
-							</p>
+							{% if documents | length > 0 %}
+								<p class="govuk-body govuk-!-margin-top-2">
+									<a href="{{ clearQueryUrl | default(clearFilterUrl) }}" class="govuk-link govuk-link--no-visited-state">
+										Clear filters
+									</a>
+								</p>
+							{% endif %}
 						{% endif %}
 
 						{% if documents | length == 0 %}
 							<p class="govuk-body">No results were found.</p>
+							<p class="govuk-body">
+								<a href="{{ baseUrl }}" class="govuk-link govuk-link--no-visited-state">Clear search and filters</a> to view all documents.
+							</p>
 						{% else %}
 							<div id="pagination" class="govuk-body">
 								<p class="govuk-body">

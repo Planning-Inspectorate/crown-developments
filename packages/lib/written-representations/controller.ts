@@ -10,7 +10,7 @@ import {
 	type RepresentationWithContacts,
 	type WrittenRepresentationsCaseFields
 } from './view-model.ts';
-import { createPaginationParams } from '@pins/crowndev-lib/views/pagination/pagination-utils.ts';
+import { buildUrlWithParams, createPaginationParams } from '@pins/crowndev-lib/views/pagination/pagination-utils.ts';
 import type { FilterQueryItem, FilterSection } from '@pins/crowndev-lib/filters/filter-types.ts';
 import type { ErrorSummaryItem } from '@pins/crowndev-lib/util/types.ts';
 
@@ -68,13 +68,21 @@ export function buildWrittenRepresentationsPage(
 		const reps = !!totalRepresentations;
 
 		const representationMessages =
-			representationsArePublished && (hasSearch || representations.length > 0)
+			representationsArePublished && (hasSearch || hasQueries || representations.length > 0)
 				? []
 				: getRepresentationMessages(caseFields, acceptedReps, reps);
 
 		const paginationParams = createPaginationParams(
 			req,
 			representationsArePublished ? totalAcceptedRepresentations : 0
+		);
+
+		const clearSearchUrl = buildUrlWithParams(req.baseUrl, req.query, { page: '1' }, ['searchCriteria']);
+		const clearFilterUrl = buildUrlWithParams(
+			req.baseUrl,
+			req.query,
+			{ page: '1' },
+			getFilterQueryKeys(filters, filterQueries)
 		);
 
 		res.render('./view.njk', {
@@ -94,7 +102,8 @@ export function buildWrittenRepresentationsPage(
 			currentUrl: req.originalUrl,
 			caseFields,
 			queryParams: req.query,
-			clearQueryUrl: req.baseUrl,
+			clearSearchUrl,
+			clearFilterUrl,
 			searchValue: req.query?.searchCriteria || '',
 			searchRepsLabel: searchRepsLabel,
 			filters,
@@ -110,4 +119,32 @@ export function buildWrittenRepresentationsPage(
 		});
 		return Promise.resolve();
 	};
+}
+
+export function getFilterQueryKeys(filters: FilterSection[], filterQueries: FilterQueryItem[]): string[] {
+	const keys = new Set<string>(['formType']);
+
+	for (const filter of filters) {
+		if (filter.type === 'date-input') {
+			for (const dateInput of filter.dateInputs) {
+				if (dateInput.idPrefix) {
+					keys.add(`${dateInput.idPrefix}-day`);
+					keys.add(`${dateInput.idPrefix}-month`);
+					keys.add(`${dateInput.idPrefix}-year`);
+				}
+			}
+		} else if ('name' in filter && filter.name) {
+			keys.add(filter.name);
+		}
+	}
+
+	for (const query of filterQueries) {
+		if (query.queryKeys) {
+			for (const key of query.queryKeys) {
+				keys.add(key);
+			}
+		}
+	}
+
+	return Array.from(keys);
 }
