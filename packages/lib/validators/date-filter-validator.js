@@ -2,6 +2,10 @@ import { DateValidator } from '@planning-inspectorate/dynamic-forms';
 import { formatInTimeZone } from 'date-fns-tz';
 import { enGB } from 'date-fns/locale/en-GB';
 
+export const FROM_BEFORE_TO_ERROR = 'The from date must be before the to date';
+export const TO_AFTER_FROM_ERROR = 'The to date must be after the from date';
+export const CONSOLIDATED_RANGE_ERROR = 'The from date must be before the to date';
+
 /**
  * Validate date and return an error message object if not valid.
  * @param {string | undefined | null} day
@@ -90,10 +94,10 @@ export function validateDate(day = '', month = '', year = '', title, compareDate
 
 	// Range validation: compareType can be 'before' or 'after'
 	if (compareType === 'before' && thisDate > compareDate) {
-		return { text: 'The From date must be before the entered To date' };
+		return { text: FROM_BEFORE_TO_ERROR };
 	}
 	if (compareType === 'after' && thisDate < compareDate) {
-		return { text: 'The To date must be after the entered From date' };
+		return { text: TO_AFTER_FROM_ERROR };
 	}
 
 	// No errors

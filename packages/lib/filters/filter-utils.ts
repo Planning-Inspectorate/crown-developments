@@ -48,7 +48,8 @@ interface BuildDateFilterOptions {
 	fromPrefix: string;
 	toPrefix: string;
 	queryFilters: QueryFilters;
-	hintText?: string;
+	hintTextFrom?: string;
+	hintTextTo?: string;
 }
 
 /**
@@ -57,7 +58,15 @@ interface BuildDateFilterOptions {
  * @returns A DateFilter section with validation and error handling
  */
 export function buildDateFilterSection(options: BuildDateFilterOptions): DateFilter {
-	const { title, name, fromPrefix, toPrefix, queryFilters, hintText = 'For example, 5 7 2022' } = options;
+	const {
+		title,
+		name,
+		fromPrefix,
+		toPrefix,
+		queryFilters,
+		hintTextFrom = 'For example, 5 7 2022',
+		hintTextTo = 'For example, 27 3 2023'
+	} = options;
 
 	const fromValues = extractDateParts(queryFilters, fromPrefix);
 	const toValues = extractDateParts(queryFilters, toPrefix);
@@ -74,7 +83,7 @@ export function buildDateFilterSection(options: BuildDateFilterOptions): DateFil
 				dateFilter({
 					id: fromPrefix,
 					title: 'From',
-					hint: { text: hintText },
+					hint: { text: hintTextFrom },
 					values: fromValues,
 					compareDate: toDate,
 					compareType: 'before'
@@ -85,7 +94,7 @@ export function buildDateFilterSection(options: BuildDateFilterOptions): DateFil
 				dateFilter({
 					id: toPrefix,
 					title: 'To',
-					hint: { text: hintText },
+					hint: { text: hintTextTo },
 					values: toValues,
 					compareDate: fromDate,
 					compareType: 'after'

@@ -72,7 +72,7 @@ describe('dateFilter range validation', () => {
 		});
 		assert.notStrictEqual(result.errorMessage, undefined);
 		assert.ok(result.errorMessage);
-		assert.match(result.errorMessage.text, /before the entered To date/);
+		assert.match(result.errorMessage.text, /before the to date/);
 	});
 
 	it('should not error for same from/to date', () => {
@@ -131,6 +131,6 @@ describe('dateFilter range validation', () => {
 		});
 		assert.notStrictEqual(result.errorMessage, undefined);
 		assert.ok(result.errorMessage);
-		assert.match(result.errorMessage.text, /after the entered From date/);
+		assert.match(result.errorMessage.text, /after the from date/);
 	});
 });

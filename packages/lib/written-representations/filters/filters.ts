@@ -148,7 +148,8 @@ export function buildFilters(
 		fromPrefix: 'submittedDateFrom',
 		toPrefix: 'submittedDateTo',
 		queryFilters,
-		hintText: 'For example, 5 7 2022'
+		hintTextFrom: 'For example, 5 7 2022',
+		hintTextTo: 'For example, 27 3 2023'
 	});
 
 	return [submittedBySection, attachmentsSection, dateSubmissionsSection];
