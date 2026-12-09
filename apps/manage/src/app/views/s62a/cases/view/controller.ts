@@ -22,7 +22,7 @@ import {
 import { s62aCaseToViewModel, type S62aCaseViewModel } from './view-model.ts';
 import { isUnsafeObjectKey } from '@pins/crowndev-lib/util/session.ts';
 import { BannerBuilder } from '@pins/crowndev-lib/views/banner/banner-builder.ts';
-import { S62A_VIEW_SELECT_INCLUDE } from './constants.ts';
+import { findS62aCaseForView } from '../util/connected-application.ts';
 import { combineSessionAndDbData } from '@pins/crowndev-lib/util/merge-data.ts';
 import { getEntraGroupMembers } from '@pins/crowndev-lib/util/entra-groups.ts';
 import {
@@ -115,10 +115,7 @@ export function buildGetJourneyMiddleware(service: ManageService, isQuestionView
 
 		logger.info({ id }, 'view S62A case');
 
-		const s62aCase = await db.s62aCase.findUnique({
-			include: S62A_VIEW_SELECT_INCLUDE,
-			where: { id }
-		});
+		const s62aCase = await findS62aCaseForView(db, id);
 
 		if (s62aCase === null) {
 			return notFoundHandler(req, res);

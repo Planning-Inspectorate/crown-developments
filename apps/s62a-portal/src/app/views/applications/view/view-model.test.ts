@@ -33,6 +33,20 @@ describe('s62aCaseToViewModel', () => {
 		assert.deepStrictEqual(result.documents, []);
 	});
 
+	it('should map a missing LPA and description to empty strings', () => {
+		const mockCase = {
+			id: 's62a-lbc',
+			reference: 'REF-001/LBC',
+			description: null,
+			Lpa: null
+		} as unknown as S62aCaseWithRelations;
+
+		const result = s62aCaseToViewModel(mockCase);
+
+		assert.strictEqual(result.lpaName, '');
+		assert.strictEqual(result.description, '');
+	});
+
 	it('should not set applicationStatus if withdrawnDate is not present in S62aDates', () => {
 		const mockCase = {
 			id: 's62a-2',

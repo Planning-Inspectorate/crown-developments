@@ -1,0 +1,27 @@
+BEGIN TRY
+
+BEGIN TRAN;
+
+-- AlterTable
+ALTER TABLE [dbo].[S62aCase] ALTER COLUMN [description] NVARCHAR(2000) NULL;
+ALTER TABLE [dbo].[S62aCase] ALTER COLUMN [lpaId] UNIQUEIDENTIFIER NULL;
+ALTER TABLE [dbo].[S62aCase] ADD [linkedParentId] UNIQUEIDENTIFIER;
+
+-- CreateIndex
+CREATE NONCLUSTERED INDEX [S62aCase_linkedParentId_idx] ON [dbo].[S62aCase]([linkedParentId]);
+
+-- AddForeignKey
+ALTER TABLE [dbo].[S62aCase] ADD CONSTRAINT [S62aCase_linkedParentId_fkey] FOREIGN KEY ([linkedParentId]) REFERENCES [dbo].[S62aCase]([id]) ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+COMMIT TRAN;
+
+END TRY
+BEGIN CATCH
+
+IF @@TRANCOUNT > 0
+BEGIN
+    ROLLBACK TRAN;
+END;
+THROW
+
+END CATCH

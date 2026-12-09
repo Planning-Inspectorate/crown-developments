@@ -3,6 +3,7 @@ import assert from 'node:assert';
 import { createJourney, JOURNEY_ID } from './journey.ts';
 import type { Question, JourneyResponse } from '@planning-inspectorate/dynamic-forms';
 import type { Request } from 'express';
+import { APPLICATION_TYPE_ID } from '@pins/crowndev-database/src/seed/data-static.ts';
 
 describe('s62a case details journey', () => {
 	it('should error if used with the wrong router structure', () => {
@@ -71,6 +72,7 @@ describe('s62a case details journey', () => {
 					'likelyIssues',
 					'applicationType',
 					'applicationSubType',
+					'connectedApplication',
 					'applicationClassification',
 					'applicationPhase',
 					'specialism',
@@ -397,4 +399,53 @@ describe('site visit rows', () => {
 			});
 		});
 	}
+});
+
+describe('connected application rows', () => {
+	const mockReq = {
+		params: { id: 'case-123', tab: 'overview' },
+		baseUrl: '/s62a/cases/case-123/overview'
+	} as unknown as Request;
+
+	const getOverviewQuestions = () => {
+		// Field names match the question names, so answers are keyed by question name here
+		const mockQuestions = new Proxy(
+			{},
+			{
+				get: (_target, prop) => ({ fieldName: prop })
+			}
+		) as unknown as Record<string, Question>;
+		const journey = createJourney(mockQuestions, {} as JourneyResponse, mockReq);
+		const overviewSection = journey.sections.find((section) => section.segment === 'overview');
+		assert.ok(overviewSection, 'overview section should exist');
+		return overviewSection.questions;
+	};
+
+	const responseWith = (answers: Record<string, unknown>) => ({ answers }) as unknown as JourneyResponse;
+	const LBC_TYPE = APPLICATION_TYPE_ID.PLANNING_AND_LISTED_BUILDING_CONSENT;
+
+	it('should show the application type, sub type and connected application rows for either connected case', () => {
+		const questions = getOverviewQuestions();
+		const find = (fieldName: string) => questions.find((q) => q.fieldName === fieldName);
+
+		for (const connectedApplication of ['S62A/2026/0000001/LBC', 'S62A/2026/0000001']) {
+			const response = responseWith({ applicationType: LBC_TYPE, connectedApplication });
+			assert.strictEqual(find('applicationType')?.shouldDisplay(response), true);
+			assert.strictEqual(find('applicationSubType')?.shouldDisplay(response), true);
+			assert.strictEqual(find('connectedApplication')?.shouldDisplay(response), true);
+		}
+	});
+
+	it('should show the connected application row straight after the sub type', () => {
+		const questions = getOverviewQuestions();
+		const subTypeIndex = questions.findIndex((q) => q.fieldName === 'applicationSubType');
+		assert.strictEqual(questions[subTypeIndex + 1].fieldName, 'connectedApplication');
+	});
+
+	it('should not show the sub type or connected application rows for a case that is not connected', () => {
+		const questions = getOverviewQuestions();
+		const response = responseWith({ applicationType: APPLICATION_TYPE_ID.PLANNING_PERMISSION });
+		assert.strictEqual(questions.find((q) => q.fieldName === 'applicationSubType')?.shouldDisplay(response), false);
+		assert.strictEqual(questions.find((q) => q.fieldName === 'connectedApplication')?.shouldDisplay(response), false);
+	});
 });

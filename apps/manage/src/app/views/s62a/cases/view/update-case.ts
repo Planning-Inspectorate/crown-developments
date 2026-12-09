@@ -7,7 +7,7 @@ import { S62aCaseUpdateMapper, type UpdateCaseAnswers } from './s62a-update-case
 import { addSessionData } from '@pins/crowndev-lib/util/session.ts';
 import { s62aCaseToViewModel, type S62aCaseViewModel } from './view-model.ts';
 import { notFoundHandler } from '@pins/crowndev-lib/middleware/errors.ts';
-import { S62A_VIEW_SELECT_INCLUDE } from './constants.ts';
+import { findS62aCaseForView, writeS62aCaseUpdate } from '../util/connected-application.ts';
 import type { AuditService } from '@pins/crowndev-lib/audit/index.ts';
 import { resolveCaseUpdateAudits } from '@pins/crowndev-lib/audit/resolvers/index.ts';
 import { getAuditUserId } from '@pins/crowndev-lib/audit/user.ts';
@@ -78,10 +78,8 @@ export function buildS62aUpdateCase(service: ManageService, clearAnswer = false)
 		let clearedSiteVisitAnswers: Record<string, unknown> = {};
 
 		try {
-			const s62aCase = await db.s62aCase.findUnique({
-				include: S62A_VIEW_SELECT_INCLUDE,
-				where: { id }
-			});
+			// Includes the shared fields of a connected application
+			const s62aCase = await findS62aCaseForView(db, id);
 
 			if (s62aCase === null) {
 				return notFoundHandler(req, res);
@@ -109,13 +107,8 @@ export function buildS62aUpdateCase(service: ManageService, clearAnswer = false)
 			}
 
 			await db.$transaction(async ($tx) => {
-				await $tx.s62aCase.update({
-					where: { id },
-					data: {
-						...updateInput,
-						updatedDate: new Date()
-					}
-				});
+				// Shared fields of a connected LBC case are saved to its parent
+				await writeS62aCaseUpdate($tx, s62aCase, updateInput);
 
 				// The advice answer decides whether the case has a pre-application advice folder:
 				// Yes creates or restores it, No soft-deletes it.
