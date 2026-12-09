@@ -13,13 +13,13 @@ describe('validateDate', () => {
 	it('returns error when from date is after to date', () => {
 		const toDate = parseDateFromParts('8', '12', '2025');
 		const errorMessage = validateDate('9', '12', '2025', 'From', toDate, 'before');
-		assert.match(errorMessage.text, /before the entered To date/);
+		assert.match(errorMessage.text, /before the to date/);
 	});
 
 	it('returns error when to date is before from date', () => {
 		const fromDate = parseDateFromParts('9', '12', '2025');
 		const errorMessage = validateDate('8', '12', '2025', 'To', fromDate, 'after');
-		assert.match(errorMessage.text, /after the entered From date/);
+		assert.match(errorMessage.text, /after the from date/);
 	});
 
 	it('returns no error for valid from/to date range', () => {
