@@ -604,28 +604,28 @@ describe('view-model', () => {
 	describe('mapNotes', () => {
 		function callMapNotes(
 			notes: Record<string, unknown>[],
-			groupMembers: unknown,
+			userMap: Parameters<typeof mapNotes>[1],
 			caseId = ''
 		): ReturnType<typeof mapNotes> {
-			return mapNotes(
-				notes as unknown as Parameters<typeof mapNotes>[0],
-				groupMembers as Parameters<typeof mapNotes>[1],
-				caseId
-			);
+			return mapNotes(notes as unknown as Parameters<typeof mapNotes>[0], userMap, caseId);
 		}
-		const emptyGroupMembers = { caseOfficers: [], inspectors: [] };
+		const emptyUserMap: Parameters<typeof mapNotes>[1] = new Map();
 
-		it('should resolve author display name from group members, falling back to Unknown user', () => {
+		it('should resolve author display name from userMap, falling back when not found', () => {
 			const notes = [
-				{ comment: 'first note', createdAt: new Date('2025-03-03T09:00:00Z'), userId: 'entra-officer' },
+				{
+					comment: 'first note',
+					createdAt: new Date('2025-03-03T09:00:00Z'),
+					userId: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
+				},
 				{ comment: 'second note', createdAt: new Date('2025-03-02T09:00:00Z'), userId: 'not-in-any-group' }
 			];
-			const groupMembers = {
-				caseOfficers: [{ id: 'entra-officer', displayName: 'Olive Officer' }],
-				inspectors: [{ id: 'entra-inspector', displayName: 'Ian Inspector' }]
-			};
+			const userMap: Parameters<typeof mapNotes>[1] = new Map([
+				['aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Olive Officer'],
+				['entra-inspector', 'Ian Inspector']
+			]);
 
-			const result = callMapNotes(notes, groupMembers);
+			const result = callMapNotes(notes, userMap);
 
 			assert.strictEqual(result.caseNotes[0].userName, 'Olive Officer');
 			assert.strictEqual(result.caseNotes[1].userName, 'Unknown user');
@@ -637,7 +637,7 @@ describe('view-model', () => {
 				{ comment: '<script>alert(1)</script>\nsecond line', createdAt: new Date('2025-05-01T00:00:00Z'), userId: 'u1' }
 			];
 
-			const result = callMapNotes(notes, emptyGroupMembers);
+			const result = callMapNotes(notes, emptyUserMap);
 
 			assert.strictEqual(result.caseNotes[0].commentText.startsWith('&lt;script&gt;'), true);
 			assert.strictEqual(result.caseNotes[0].commentText.includes('<script>'), false);
@@ -648,7 +648,7 @@ describe('view-model', () => {
 		it('should not add a read-more link when the comment is within the limit', () => {
 			const notes = [{ comment: 'a short note', createdAt: new Date('2025-05-01T00:00:00Z'), userId: 'u1' }];
 
-			const result = callMapNotes(notes, emptyGroupMembers);
+			const result = callMapNotes(notes, emptyUserMap);
 
 			assert.strictEqual(result.caseNotes[0].truncatedCommentText, 'a short note');
 			assert.strictEqual(result.caseNotes[0].truncatedCommentText.includes('Read more'), false);
@@ -660,7 +660,7 @@ describe('view-model', () => {
 
 			const caseRowId = '3299ed0f-1b40-446d-9089-c1b02e2f9835';
 			const readMoreUrl = `/cases/${caseRowId}/case-notes`;
-			const result = callMapNotes(notes, emptyGroupMembers, readMoreUrl);
+			const result = callMapNotes(notes, emptyUserMap, readMoreUrl);
 			const output = result.caseNotes[0].truncatedCommentText;
 
 			assert.strictEqual(output.startsWith('a'.repeat(CASE_NOTE_MAX_LENGTH)), true);
@@ -674,7 +674,7 @@ describe('view-model', () => {
 
 			const caseRowId = '3299ed0f-1b40-446d-9089-c1b02e2f9835';
 			const readMoreUrl = `/cases/${caseRowId}/case-notes`;
-			const result = callMapNotes(notes, emptyGroupMembers, readMoreUrl);
+			const result = callMapNotes(notes, emptyUserMap, readMoreUrl);
 			const output = result.caseNotes[0].truncatedCommentText;
 
 			assert.strictEqual(output.includes('&lt;script&gt;'), true);
