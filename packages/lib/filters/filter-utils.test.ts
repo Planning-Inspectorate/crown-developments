@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert';
-import { sanitiseQueryToStringArray, getFilterQueryItems, hasQueries } from './filter-utils.ts';
-import type { FilterSection } from './filter-types.ts';
+import { buildDateFilterSection, getFilterQueryItems, hasQueries, sanitiseQueryToStringArray } from './filter-utils.ts';
+import type { FilterSection, QueryFilters } from './filter-types.ts';
 
 describe('filter-utils', () => {
 	describe('sanitiseQueryToStringArray', () => {
@@ -43,6 +43,168 @@ describe('filter-utils', () => {
 
 		it('returns array of strings for array of strings', () => {
 			assert.deepStrictEqual(sanitiseQueryToStringArray(['a', 'b', 'c']), ['a', 'b', 'c']);
+		});
+	});
+
+	describe('buildDateFilterSection', () => {
+		it('builds a closed date filter section with default hints when query filters are empty', () => {
+			const result = buildDateFilterSection({
+				title: 'Date published',
+				name: 'publishedDate',
+				fromPrefix: 'publishedDateFrom',
+				toPrefix: 'publishedDateTo',
+				queryFilters: {}
+			});
+
+			assert.strictEqual(result.title, 'Date published');
+			assert.strictEqual(result.type, 'date-input');
+			assert.strictEqual(result.name, 'publishedDate');
+			assert.strictEqual(result.open, false);
+			assert.strictEqual(result.hasErrors, false);
+			assert.strictEqual(result.dateInputs.length, 2);
+
+			assert.strictEqual(result.dateInputs[0].id, 'publishedDateFrom');
+			assert.strictEqual(result.dateInputs[0].title, 'From');
+			assert.deepStrictEqual(result.dateInputs[0].hint, { text: 'For example, 5 7 2022' });
+			assert.deepStrictEqual(result.dateInputs[0].value, {
+				day: undefined,
+				month: undefined,
+				year: undefined
+			});
+
+			assert.strictEqual(result.dateInputs[1].id, 'publishedDateTo');
+			assert.strictEqual(result.dateInputs[1].title, 'To');
+			assert.deepStrictEqual(result.dateInputs[1].hint, { text: 'For example, 27 3 2023' });
+			assert.deepStrictEqual(result.dateInputs[1].value, {
+				day: undefined,
+				month: undefined,
+				year: undefined
+			});
+		});
+
+		it('uses custom hintTextFrom and hintTextTo when provided', () => {
+			const result = buildDateFilterSection({
+				title: 'Decision date',
+				name: 'decisionDate',
+				fromPrefix: 'decisionDateFrom',
+				toPrefix: 'decisionDateTo',
+				queryFilters: {},
+				hintTextFrom: 'For example, 1 1 2024',
+				hintTextTo: 'For example, 31 12 2024'
+			});
+
+			assert.deepStrictEqual(result.dateInputs[0].hint, { text: 'For example, 1 1 2024' });
+			assert.deepStrictEqual(result.dateInputs[1].hint, { text: 'For example, 31 12 2024' });
+		});
+
+		it('populates values and sets open to true without errors for valid date ranges', () => {
+			const queryFilters: QueryFilters = {
+				'publishedDateFrom-day': '01',
+				'publishedDateFrom-month': '02',
+				'publishedDateFrom-year': '2025',
+				'publishedDateTo-day': '10',
+				'publishedDateTo-month': '02',
+				'publishedDateTo-year': '2025'
+			};
+
+			const result = buildDateFilterSection({
+				title: 'Date published',
+				name: 'publishedDate',
+				fromPrefix: 'publishedDateFrom',
+				toPrefix: 'publishedDateTo',
+				queryFilters
+			});
+
+			assert.strictEqual(result.open, true);
+			assert.strictEqual(result.hasErrors, false);
+			assert.deepStrictEqual(result.dateInputs[0].value, {
+				day: '01',
+				month: '02',
+				year: '2025'
+			});
+			assert.deepStrictEqual(result.dateInputs[1].value, {
+				day: '10',
+				month: '02',
+				year: '2025'
+			});
+		});
+
+		it('sets open to true and hasErrors to true when a date is partially entered', () => {
+			const result = buildDateFilterSection({
+				title: 'Date published',
+				name: 'publishedDate',
+				fromPrefix: 'publishedDateFrom',
+				toPrefix: 'publishedDateTo',
+				queryFilters: {
+					'publishedDateFrom-year': '2025'
+				}
+			});
+
+			assert.strictEqual(result.open, true);
+			assert.strictEqual(result.hasErrors, true);
+			assert.ok(result.dateInputs[0].errorMessage?.text);
+			assert.strictEqual(result.dateInputs[1].errorMessage, undefined);
+		});
+
+		it('sets hasErrors to true when a date is invalid', () => {
+			const result = buildDateFilterSection({
+				title: 'Date published',
+				name: 'publishedDate',
+				fromPrefix: 'publishedDateFrom',
+				toPrefix: 'publishedDateTo',
+				queryFilters: {
+					'publishedDateFrom-day': '31',
+					'publishedDateFrom-month': '02',
+					'publishedDateFrom-year': '2025'
+				}
+			});
+
+			assert.strictEqual(result.open, true);
+			assert.strictEqual(result.hasErrors, true);
+			assert.ok(result.dateInputs[0].errorMessage?.text);
+		});
+
+		it('sets hasErrors to true when From date is after To date', () => {
+			const result = buildDateFilterSection({
+				title: 'Date published',
+				name: 'publishedDate',
+				fromPrefix: 'publishedDateFrom',
+				toPrefix: 'publishedDateTo',
+				queryFilters: {
+					'publishedDateFrom-day': '15',
+					'publishedDateFrom-month': '03',
+					'publishedDateFrom-year': '2025',
+					'publishedDateTo-day': '01',
+					'publishedDateTo-month': '03',
+					'publishedDateTo-year': '2025'
+				}
+			});
+
+			assert.strictEqual(result.open, true);
+			assert.strictEqual(result.hasErrors, true);
+			assert.ok(result.dateInputs[0].errorMessage?.text || result.dateInputs[1].errorMessage?.text);
+		});
+
+		it('ignores array query filter values when extracting date parts', () => {
+			const result = buildDateFilterSection({
+				title: 'Date published',
+				name: 'publishedDate',
+				fromPrefix: 'publishedDateFrom',
+				toPrefix: 'publishedDateTo',
+				queryFilters: {
+					'publishedDateFrom-day': ['01', '02'],
+					'publishedDateFrom-month': ['03'],
+					'publishedDateFrom-year': ['2025']
+				}
+			});
+
+			assert.strictEqual(result.open, false);
+			assert.strictEqual(result.hasErrors, false);
+			assert.deepStrictEqual(result.dateInputs[0].value, {
+				day: undefined,
+				month: undefined,
+				year: undefined
+			});
 		});
 	});
 
