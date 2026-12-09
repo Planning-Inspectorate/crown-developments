@@ -542,6 +542,67 @@ describe('buildS62aUpdateCase', () => {
 		});
 	});
 
+	describe('connected application LBC case', () => {
+		const parentRecord = {
+			id: 'parent-123',
+			reference: 'S62A/2026/0000001',
+			description: 'Shared description',
+			linkedParentId: null,
+			S62aDates: { id: 'parent-dates', applicationValidDate: new Date('2026-01-05T00:00:00.000Z') }
+		};
+		const lbcRecord = {
+			id: 'case-123',
+			reference: 'S62A/2026/0000001/LBC',
+			description: null,
+			linkedParentId: 'parent-123',
+			S62aDates: null
+		};
+
+		const save = (answers: Record<string, unknown>) =>
+			buildS62aUpdateCase(mockService)({
+				req: mockReq,
+				res: mockRes,
+				data: { answers }
+			} as unknown as SaveParams);
+
+		const updateFor = (id: string) => mockDbUpdateCalls.find((call) => call.where.id === id);
+
+		beforeEach(() => {
+			const records: Record<string, unknown> = { 'parent-123': parentRecord, 'case-123': lbcRecord };
+			(mockService.db.s62aCase as any).findUnique = async (args: { where: { id: string } }) => {
+				mockDbSelectCalls.push(args);
+				return records[args.where.id] ?? null;
+			};
+		});
+
+		it('saves a shared field to the planning permission case', async () => {
+			await save({ developmentDescription: 'An updated description' });
+
+			assert.strictEqual(mockDbUpdateCalls.length, 2);
+			assert.strictEqual(updateFor('parent-123').data.description, 'An updated description');
+			assert.strictEqual(updateFor('case-123').data.description, undefined);
+			assert.ok(updateFor('case-123').data.updatedDate instanceof Date, 'the LBC case is still marked as updated');
+		});
+
+		it('saves its own field to the LBC case only', async () => {
+			await save({ lpaReference: 'LPA/LBC' });
+
+			assert.strictEqual(mockDbUpdateCalls.length, 1);
+			assert.strictEqual(updateFor('case-123').data.lpaReference, 'LPA/LBC');
+		});
+
+		it('saves the valid date to the LBC case and the shared target publish date it sets to the parent', async () => {
+			await save({ applicationValidDate: new Date('2026-02-02T00:00:00.000Z') });
+
+			const ownDates = updateFor('case-123').data.S62aDates.upsert.update;
+			const sharedDates = updateFor('parent-123').data.S62aDates.upsert.update;
+			assert.deepStrictEqual(ownDates.applicationValidDate, new Date('2026-02-02T00:00:00.000Z'));
+			assert.strictEqual(ownDates.targetPublishDate, undefined);
+			assert.ok(sharedDates.targetPublishDate instanceof Date);
+			assert.strictEqual(sharedDates.applicationValidDate, undefined);
+		});
+	});
+
 	describe('site visit type change', () => {
 		let auditEntries: Array<{ action: string; metadata?: Record<string, unknown> }>;
 

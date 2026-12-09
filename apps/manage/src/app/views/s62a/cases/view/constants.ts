@@ -122,5 +122,12 @@ export const S62A_VIEW_SELECT_INCLUDE = {
 	Reader: true,
 	PreApplicationCase: {
 		select: { id: true, reference: true }
+	},
+	// The other case of a connected application (planning permission + LBC)
+	ParentCase: {
+		select: { id: true, reference: true }
+	},
+	ChildCases: {
+		select: { id: true, reference: true }
 	}
 } as const satisfies Prisma.S62aCaseInclude;

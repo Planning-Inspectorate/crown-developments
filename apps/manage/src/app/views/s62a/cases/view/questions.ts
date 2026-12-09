@@ -1,6 +1,7 @@
 import {
 	APPLICATION_PROCEDURE,
 	APPLICATION_PROCEDURE_ID,
+	APPLICATION_SUB_TYPE_ID,
 	APPLICATION_SUB_TYPES,
 	APPLICATION_TYPE_ID,
 	APPLICATION_TYPES
@@ -144,6 +145,8 @@ export function getQuestions(
 	}: QuestionOverrides
 ) {
 	const isLbcCase = answers?.typeId === APPLICATION_TYPE_ID.PLANNING_AND_LISTED_BUILDING_CONSENT;
+	// The LBC half of a connected application, which has no fee
+	const isLbcSubTypeCase = answers?.subTypeId === APPLICATION_SUB_TYPE_ID.LISTED_BUILDING_CONSENT;
 	const applicationTypesNotLBC = APPLICATION_TYPES.filter(
 		(type) => type.id !== APPLICATION_TYPE_ID.PLANNING_AND_LISTED_BUILDING_CONSENT
 	);
@@ -283,7 +286,16 @@ export function getQuestions(
 			fieldName: 'subTypeId',
 			url: '',
 			validators: [],
-			options: APPLICATION_SUB_TYPES,
+			options: APPLICATION_SUB_TYPES.map((t) => ({ text: t.displayName, value: t.id })),
+			editable: false
+		},
+		connectedApplication: {
+			type: COMPONENT_TYPES.SINGLE_LINE_INPUT,
+			title: 'Connected application',
+			question: 'not editable',
+			fieldName: 'connectedApplication',
+			url: '',
+			validators: [],
 			editable: false
 		},
 		applicationClassification: {
@@ -1319,7 +1331,9 @@ export function getQuestions(
 			url: 'fee-amount',
 			feeAmountInputFieldName: 'applicationFee',
 			feeAmountQuestion: 'For example, £1000.00',
-			validators: [new FeeAmountValidator()]
+			validators: [new FeeAmountValidator()],
+			// The LBC case has no fee: the view model always answers No, which shows as 'N/A'
+			editable: !isLbcSubTypeCase
 		},
 		applicationFeeReceivedDate: {
 			type: COMPONENT_TYPES.DATE,

@@ -168,17 +168,28 @@ model S62aCase {
   historicalReference String?   @db.NVarChar(50)
   createdDate         DateTime  @default(now())
   updatedDate         DateTime?
-  description         String    @db.NVarChar(2000)
+  /// Shared with a connected LBC case: only set on the planning permission case, and NULL on the LBC case.
+  /// A CHECK constraint requires it on every case that is not an LBC case.
+  description         String?   @db.NVarChar(2000)
   likelyIssues        String?   @db.NVarChar(1000)
 
   /// Migration specific fields
   publishedToLegacyGovUk Boolean? @default(false)
 
   /// Main fields to do with case definitions (e.g. type and status)
-  typeId             String
-  Type               ApplicationType       @relation(fields: [typeId], references: [id])
-  subTypeId          String?
-  SubType            ApplicationSubType?   @relation(fields: [subTypeId], references: [id])
+  typeId    String
+  Type      ApplicationType     @relation(fields: [typeId], references: [id])
+  subTypeId String?
+  SubType   ApplicationSubType? @relation(fields: [subTypeId], references: [id])
+
+  /// Connected application (planning permission + LBC). Set on the LBC case only, pointing at the
+  /// planning permission case. Shared fields are stored once, on the planning permission case, and the
+  /// LBC case reads them from there. See S62A_LINKED_CASE_FIELDS for which fields are shared.
+  linkedParentId String?    @db.UniqueIdentifier
+  ParentCase     S62aCase?  @relation("S62aConnectedApplication", fields: [linkedParentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  /// Back-relation required by Prisma. The app allows at most one LBC case per planning permission case.
+  ChildCases     S62aCase[] @relation("S62aConnectedApplication")
+
   classificationId   String?
   Classification     S62aClassification?   @relation(fields: [classificationId], references: [id])
   applicationPhaseId String?
@@ -201,8 +212,9 @@ model S62aCase {
   hasAgent Boolean @default(false)
 
   /// Fields to do with personas linked to case (e.g. LPA, applicant etc.)
-  lpaId                 String            @db.UniqueIdentifier
-  Lpa                   Lpa               @relation("PrimaryLpa", fields: [lpaId], references: [id], onUpdate: NoAction, onDelete: NoAction)
+  /// Shared with a connected LBC case: NULL on the LBC case. A CHECK constraint requires it on every other case.
+  lpaId                 String?           @db.UniqueIdentifier
+  Lpa                   Lpa?              @relation("PrimaryLpa", fields: [lpaId], references: [id], onUpdate: NoAction, onDelete: NoAction)
   lpaContactId          String?           @db.UniqueIdentifier
   LpaContact            Contact?          @relation("PrimaryLpaContact", fields: [lpaContactId], references: [id], onUpdate: NoAction, onDelete: NoAction)
   hasSecondaryLpa       Boolean           @default(false)
@@ -321,6 +333,8 @@ model S62aCase {
   interestedPartyDecisionEmailSent        Boolean? @default(false)
   hearingNotificationEmailSent            Boolean? @default(false)
   siteVisitNotificationEmailSent          Boolean? @default(false)
+
+  @@index([linkedParentId])
 }
 
 model S62aVehicleParkingCategory {
