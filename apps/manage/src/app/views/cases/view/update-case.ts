@@ -16,6 +16,7 @@ import {
 } from './linked-case-updates.ts';
 import {
 	CROWN_DEVELOPMENT_PLANNING_INCLUDE,
+	CROWN_DEVELOPMENT_SITE_ADDRESS_INCLUDE,
 	CROWN_DEVELOPMENT_VIEW_INCLUDE,
 	CROWN_DEVELOPMENT_VIEW_INCLUDE_WITHOUT_ORGS,
 	type CrownDevelopmentPayload,
@@ -270,6 +271,11 @@ export function buildUpdateCase(
 		const previousValues: Record<string, unknown> = {};
 		let updateSucceeded = false;
 		let newAddressEvents: AddressOdwInput[] = [];
+		// Only site address and organisation/contact edits can create addresses; skip address
+		// collection entirely when there is no publisher or the edit cannot create one.
+		const hasSiteAddressEdit = Object.hasOwn(toSave, 'siteAddress');
+		const hasOrganisationEdits = hasOrganisationWriteEdits(toSave);
+		const shouldCollectAddressEvents = Boolean(odwPublisher) && (hasSiteAddressEdit || hasOrganisationEdits);
 
 		try {
 			// Build a deterministic write-plan (no shared nested Organisations writes) and execute it
@@ -277,7 +283,7 @@ export function buildUpdateCase(
 			await db.$transaction(async (tx) => {
 				// Only fetch the organisation graph when the edit needs it: organisation/contact writes,
 				// or agent removal (hasAgent -> false), which may cascade organisation/contact deletes.
-				const includeOrganisations = hasOrganisationWriteEdits(toSave) || toSave.hasAgent === false;
+				const includeOrganisations = hasOrganisationEdits || toSave.hasAgent === false;
 				const crownDevelopment = includeOrganisations
 					? await tx.crownDevelopment.findUnique({ where: { id }, include: CROWN_DEVELOPMENT_VIEW_INCLUDE })
 					: await tx.crownDevelopment.findUnique({
@@ -328,7 +334,7 @@ export function buildUpdateCase(
 				const addressBaseline: CrownDevelopment[] = [crownDevelopment];
 
 				const shouldDeleteAgentData = toSave.hasAgent === false && dbViewModel.hasAgent === BOOLEAN_OPTIONS.YES;
-				const needsLinkedOrganisations = hasOrganisationWriteEdits(toSave) || shouldDeleteAgentData;
+				const needsLinkedOrganisations = hasOrganisationEdits || shouldDeleteAgentData;
 				if (caseIds.length > 1 && needsLinkedOrganisations) {
 					// Linked cases may reuse each other's existing addresses, so snapshot their pre-update
 					// addresses to avoid publishing those as newly created.
@@ -338,10 +344,10 @@ export function buildUpdateCase(
 					});
 					crownDevelopmentsForPlanning = linkedCases;
 					addressBaseline.push(...linkedCases);
-				} else if (caseIds.length > 1 && 'siteAddress' in toSave) {
+				} else if (caseIds.length > 1 && hasSiteAddressEdit && shouldCollectAddressEvents) {
 					const linkedCases = await tx.crownDevelopment.findMany({
 						where: { id: { in: caseIds } },
-						include: { SiteAddress: true }
+						include: CROWN_DEVELOPMENT_SITE_ADDRESS_INCLUDE
 					});
 					addressBaseline.push(...linkedCases);
 				}
@@ -377,14 +383,16 @@ export function buildUpdateCase(
 				});
 				await executeCaseUpdateWritePlan(plan, tx);
 
-				const updatedCrownDevelopment = await tx.crownDevelopment.findUnique({
-					where: { id },
-					include: includeOrganisations ? CROWN_DEVELOPMENT_VIEW_INCLUDE : CROWN_DEVELOPMENT_VIEW_INCLUDE_WITHOUT_ORGS
-				});
-				if (!updatedCrownDevelopment) {
-					throw new Error('Crown Development case not found after update');
+				if (shouldCollectAddressEvents) {
+					const updatedCrownDevelopment = await tx.crownDevelopment.findUnique({
+						where: { id },
+						include: hasOrganisationEdits ? CROWN_DEVELOPMENT_PLANNING_INCLUDE : CROWN_DEVELOPMENT_SITE_ADDRESS_INCLUDE
+					});
+					if (!updatedCrownDevelopment) {
+						throw new Error('Crown Development case not found after update');
+					}
+					newAddressEvents = collectNewCrownAddressEvents(addressBaseline, [updatedCrownDevelopment]);
 				}
-				newAddressEvents = collectNewCrownAddressEvents(addressBaseline, [updatedCrownDevelopment]);
 			});
 			updateSucceeded = true;
 		} catch (error) {

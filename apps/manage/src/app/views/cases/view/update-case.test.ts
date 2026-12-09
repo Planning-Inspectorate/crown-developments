@@ -997,6 +997,70 @@ describe('case details', () => {
 
 			assert.strictEqual(publish.mock.callCount(), 0);
 		});
+
+		it('should refetch only the site address relation after a site address edit', async () => {
+			const { save, mockDb } = makeNewSharedSiteAddressSave();
+
+			await save();
+
+			const findUniqueCalls = mockDb.crownDevelopment.findUnique.mock.calls as any[];
+			assert.strictEqual(findUniqueCalls.length, 2);
+			assert.deepStrictEqual(findUniqueCalls[1].arguments[0], {
+				where: { id: 'parent-case-id' },
+				include: { SiteAddress: true }
+			});
+		});
+
+		it('should not refetch the case for ODW address events on a scalar-only edit', async () => {
+			const before = {
+				id: 'case-id',
+				reference: 'CROWN/2026/0000001',
+				siteAddressId: null,
+				SiteAddress: null,
+				ChildrenCrownDevelopment: []
+			};
+			const odw = buildOdwUpdateCase({ before, after: before, db: { crownDevelopment: {} } });
+
+			await odw.updateCase(
+				makeSaveParams(buildMockReq({ params: { id: before.id } }), buildMockRes(), {
+					answers: { lpaReference: 'LPA-123' }
+				})
+			);
+
+			assert.strictEqual(odw.mockDb.crownDevelopment.findUnique.mock.callCount(), 1);
+			assertNothingPublished(odw);
+		});
+
+		it('should not refetch the case for address events when no ODW publisher is configured', async () => {
+			const address = makeAddress('new-address-1');
+			const before = {
+				id: 'case-id',
+				reference: 'CROWN/2026/0000001',
+				siteAddressId: null,
+				SiteAddress: null,
+				ChildrenCrownDevelopment: []
+			};
+			const mockDb = {
+				$transaction: mock.fn(),
+				address: { create: mock.fn(() => address) },
+				crownDevelopment: {
+					findUnique: mock.fn(() => before),
+					update: mock.fn(() => ({}))
+				}
+			};
+			makeTransactionInteractive(mockDb);
+			const updateCase = buildUpdateCase({ db: mockDb, logger: mockLogger(), isAuditLive: false });
+
+			await updateCase(
+				makeSaveParams(buildMockReq({ params: { id: before.id } }), buildMockRes({ siteAddressId: null }), {
+					answers: siteAddressAnswers(address)
+				})
+			);
+
+			assert.strictEqual(mockDb.crownDevelopment.findUnique.mock.callCount(), 1);
+			assert.strictEqual(mockDb.crownDevelopment.update.mock.callCount(), 1);
+		});
+
 		it('should update site address normally for a single case without linked cases', async () => {
 			const logger = mockLogger();
 			const mockDb = {

@@ -77,6 +77,13 @@ export const CROWN_DEVELOPMENT_PLANNING_INCLUDE = {
 	}
 } as const satisfies Prisma.CrownDevelopmentInclude;
 
+/**
+ * Only the site address relation, used when collecting newly created site addresses for ODW publishing.
+ */
+export const CROWN_DEVELOPMENT_SITE_ADDRESS_INCLUDE = {
+	SiteAddress: true
+} as const satisfies Prisma.CrownDevelopmentInclude;
+
 export type CrownDevelopmentPlanningPayload = Prisma.CrownDevelopmentGetPayload<{
 	include: typeof CROWN_DEVELOPMENT_PLANNING_INCLUDE;
 }>;
