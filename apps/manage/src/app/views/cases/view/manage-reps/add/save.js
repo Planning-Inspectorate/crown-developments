@@ -9,6 +9,7 @@ import {
 	moveAttachmentsToCaseFolder
 } from '@pins/crowndev-lib/util/handle-attachments.js';
 import { getStringParam } from '@pins/crowndev-lib/util/params.ts';
+import { createContactAddressEvent, publishAddressCreates } from '@pins/crowndev-lib/odw/address-events.ts';
 
 /**
  * Render add representation success page
@@ -61,11 +62,12 @@ export function buildSaveRepresentationController(
 	deleteRepresentationFolderFn = deleteRepresentationAttachmentsFolder
 ) {
 	return async (req, res) => {
+		const id = getStringParam(req.params, 'id');
 		const applicationReference = await getApplicationReference(service.db, req, res);
 		if (!applicationReference) {
 			return; // notFoundHandler will have been called in getApplicationReference
 		}
-		const { db, logger, notifyClient, getSharePointDrive } = service;
+		const { db, logger, notifyClient, getSharePointDrive, odwPublisher } = service;
 		const sharePointDrive = getSharePointDrive(req.session);
 		await saveRepresentation(
 			{
@@ -76,7 +78,17 @@ export function buildSaveRepresentationController(
 				applicationReference,
 				uniqueReferenceFn,
 				moveAttachmentsFn,
-				deleteRepresentationFolderFn // not used in this context
+				deleteRepresentationFolderFn, // not used in this context
+				afterSaveFn: async (_service, representation) => {
+					const event = createContactAddressEvent(
+						representation?.SubmittedByContact?.Address,
+						id,
+						applicationReference
+					);
+					if (event && odwPublisher) {
+						await publishAddressCreates(odwPublisher, [event]);
+					}
+				}
 			},
 			req,
 			res

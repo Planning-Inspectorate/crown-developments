@@ -13,6 +13,7 @@ import {
 } from '@pins/crowndev-lib/util/handle-attachments.js';
 import { REPRESENTATION_STATUS_ID } from '@pins/crowndev-database/src/seed/data-static.ts';
 import { getRepresentationWithdrawalRequestsFolder } from '../withdraw/controller.js';
+import { createContactAddressEvent, publishAddressCreates } from '@pins/crowndev-lib/odw/address-events.ts';
 
 /**
  * @param {import('#service').ManageService} service
@@ -21,7 +22,7 @@ import { getRepresentationWithdrawalRequestsFolder } from '../withdraw/controlle
  * @returns {import('@planning-inspectorate/dynamic-forms/src/controller.js').SaveDataFn}
  */
 export function buildUpdateRepresentation(
-	{ db, logger, getSharePointDrive },
+	{ db, logger, getSharePointDrive, odwPublisher },
 	moveAttachmentsToCaseFolderFn = moveAttachmentsToCaseFolder,
 	deleteRepresentationAttachmentsFolderFn = deleteRepresentationAttachmentsFolder
 ) {
@@ -163,10 +164,12 @@ export function buildUpdateRepresentation(
 		const updateInput = editsToDatabaseUpdates(toSave, fullViewModel);
 		logger.info({ id, representationRef, fields: Object.keys(toSave) }, 'update representation input');
 
+		let representation;
 		try {
-			await db.representation.update({
+			representation = await db.representation.update({
 				where: { reference: representationRef },
-				data: updateInput
+				data: updateInput,
+				include: { SubmittedByContact: { include: { Address: true } } }
 			});
 		} catch (error) {
 			wrapPrismaError({
@@ -175,6 +178,13 @@ export function buildUpdateRepresentation(
 				message: 'updating representation',
 				logParams: { id, representationRef }
 			});
+		}
+		const address = representation?.SubmittedByContact?.Address;
+		if (odwPublisher && address && address.id !== fullViewModel.submittedByAddressId) {
+			const event = createContactAddressEvent(address, id, fullViewModel.applicationReference);
+			if (event) {
+				await publishAddressCreates(odwPublisher, [event]);
+			}
 		}
 		clearSessionData(req, representationRef, req.params.section, 'files');
 		addRepUpdatedSession(req, representationRef);

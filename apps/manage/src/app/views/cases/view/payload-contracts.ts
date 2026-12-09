@@ -64,12 +64,13 @@ export type CrownDevelopmentLinkedCasePayload = Prisma.CrownDevelopmentGetPayloa
 }>;
 
 export const CROWN_DEVELOPMENT_PLANNING_INCLUDE = {
+	SiteAddress: true,
 	Organisations: {
 		include: {
 			Organisation: {
 				include: {
 					Address: true,
-					OrganisationToContact: { include: { Contact: true } }
+					OrganisationToContact: { include: { Contact: { include: { Address: true } } } }
 				}
 			}
 		}

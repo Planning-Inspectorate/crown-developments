@@ -6,7 +6,7 @@ import { mapAddressToOdwSchema } from './address.mapper.ts';
 const SCHEMA_ID = 'address.schema.json';
 
 describe('address.mapper', () => {
-	it('maps a persisted address into the ODW schema shape', async () => {
+	it('should map a persisted address into the ODW schema shape', async () => {
 		const payload = mapAddressToOdwSchema({
 			address: {
 				id: 'AAAAAAAA-1234-1234-1234-AAAAAAAAAAAA',
@@ -44,7 +44,7 @@ describe('address.mapper', () => {
 		assert.strictEqual(validate(payload), true, JSON.stringify(validate.errors));
 	});
 
-	it('maps organization and contact address types', () => {
+	it('should map organization and contact address types', () => {
 		const address = {
 			id: 'AAAAAAAA-1234-1234-1234-AAAAAAAAAAAA',
 			line1: null,
@@ -69,7 +69,7 @@ describe('address.mapper', () => {
 		}
 	});
 
-	it('maps explicit null coordinates to null', () => {
+	it('should map explicit null coordinates to null', () => {
 		const payload = mapAddressToOdwSchema({
 			address: {
 				id: 'AAAAAAAA-1234-1234-1234-AAAAAAAAAAAA',

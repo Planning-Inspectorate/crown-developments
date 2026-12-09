@@ -13,7 +13,7 @@ const address = (id: string) => ({
 });
 
 describe('address-events', () => {
-	it('creates a Crown contact address event for a representation submitter', () => {
+	it('should create a Crown contact address event for a representation submitter', () => {
 		const event = createContactAddressEvent(address('new-contact'), 'case-1', 'CROWN/2026/0000001');
 
 		assert.deepStrictEqual(event, {
@@ -26,7 +26,7 @@ describe('address-events', () => {
 		assert.strictEqual(createContactAddressEvent(undefined, 'case-1', 'CROWN/2026/0000001'), undefined);
 	});
 
-	it('collects only newly persisted Crown site, organisation and contact addresses', () => {
+	it('should collect only newly persisted Crown site, organisation and contact addresses', () => {
 		const existing = {
 			id: 'case-1',
 			reference: 'CROWN/2026/0000001',
@@ -69,7 +69,41 @@ describe('address-events', () => {
 		assert.ok(events.every(({ caseReference }) => caseReference === 'CROWN/2026/0000001'));
 	});
 
-	it('publishes each new address once as a create event', async () => {
+	it('should exclude addresses reused from linked cases and deduplicates genuinely new addresses', () => {
+		const child = { id: 'child', reference: 'CROWN/2026/0000001' };
+		const parent = {
+			id: 'parent',
+			reference: 'CROWN/2026/0000002',
+			SiteAddress: address('existing-site'),
+			Organisations: [
+				{
+					Organisation: {
+						Address: address('existing-organisation'),
+						OrganisationToContact: [{ Contact: { Address: address('existing-contact') } }]
+					}
+				}
+			]
+		};
+		const updated = {
+			...child,
+			SiteAddress: parent.SiteAddress,
+			Organisations: [
+				...parent.Organisations,
+				{ Organisation: { Address: address('new-organisation') } },
+				{ Organisation: { Address: address('new-organisation') } }
+			]
+		};
+
+		const events = collectNewCrownAddressEvents([child, parent], [updated]);
+
+		assert.strictEqual(events.length, 1);
+		assert.strictEqual(events[0].address.id, 'new-organisation');
+		assert.strictEqual(events[0].addressType, 'organisation');
+		assert.strictEqual(events[0].caseId, child.id);
+		assert.strictEqual(events[0].caseReference, child.reference);
+	});
+
+	it('should publish each new address once as a create event', async () => {
 		const publish = mock.fn(async () => {});
 		const event: AddressOdwInput = {
 			address: address('new-site'),

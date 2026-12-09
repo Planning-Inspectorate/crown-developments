@@ -56,7 +56,7 @@ describe('saveRepresentation afterSaveFn', () => {
 		};
 	});
 
-	it('calls and awaits afterSaveFn with the saved representation and context', async () => {
+	it('should call and await afterSaveFn with the saved representation and context', async () => {
 		const events = [];
 		const afterSaveFn = mock.fn(async (...args) => {
 			events.push('afterSave:start');
@@ -76,7 +76,7 @@ describe('saveRepresentation afterSaveFn', () => {
 		assert.strictEqual(redirect.mock.calls[0].arguments[0], '/success');
 	});
 
-	it('does not call afterSaveFn when the journey is incomplete', async () => {
+	it('should not call afterSaveFn when the journey is incomplete', async () => {
 		const afterSaveFn = mock.fn();
 		res.locals.journey.isComplete = () => false;
 
@@ -86,7 +86,7 @@ describe('saveRepresentation afterSaveFn', () => {
 		assert.strictEqual(transaction.mock.callCount(), 0);
 	});
 
-	it('does not call afterSaveFn when saving the representation fails', async () => {
+	it('should not call afterSaveFn when saving the representation fails', async () => {
 		const afterSaveFn = mock.fn();
 		representationCreate.mock.mockImplementationOnce(async () => {
 			throw new Error('Database connection failed');

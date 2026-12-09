@@ -15,12 +15,14 @@ import {
 	executeCaseUpdateWritePlan
 } from './linked-case-updates.ts';
 import {
+	CROWN_DEVELOPMENT_PLANNING_INCLUDE,
 	CROWN_DEVELOPMENT_VIEW_INCLUDE,
 	CROWN_DEVELOPMENT_VIEW_INCLUDE_WITHOUT_ORGS,
-	CROWN_DEVELOPMENT_PLANNING_INCLUDE,
 	type CrownDevelopmentPayload,
 	type CrownDevelopmentPlanningPayload
 } from './payload-contracts.ts';
+import { collectNewCrownAddressEvents, publishAddressCreates } from '@pins/crowndev-lib/odw/address-events.ts';
+import type { AddressOdwInput } from '@pins/crowndev-lib/odw/mappers/address.mapper.ts';
 import { wrapPrismaError } from '@planning-inspectorate/core/util';
 import { APPLICATION_TYPE_ID } from '@pins/crowndev-database/src/seed/data-static.ts';
 import { addSessionData } from '@pins/crowndev-lib/util/session.ts';
@@ -33,7 +35,7 @@ import type {
 	CrownDevelopmentSaveModel
 } from './view-model.ts';
 import type { ErrorSummaryItem } from '@pins/crowndev-lib/util/types.ts';
-import type { Prisma, PrismaClient } from '@pins/crowndev-database/src/client/client.ts';
+import type { CrownDevelopment, Prisma, PrismaClient } from '@pins/crowndev-database/src/client/client.ts';
 import { getStringParam } from '@pins/crowndev-lib/util/params.ts';
 import { type AuditService, type AuditEntry } from '@pins/crowndev-lib/audit/index.ts';
 import { resolveFieldValues, getFieldDisplayName } from '@pins/crowndev-lib/audit/resolvers/index.ts';
@@ -216,7 +218,7 @@ export function buildUpdateCase(
 	clearAnswer: boolean = false
 ): SaveDataFn<{ answers?: CrownDevelopmentSaveModel }, CaseViewLocals> {
 	return async ({ req, res, data }) => {
-		const { db, logger, audit } = service;
+		const { db, logger, audit, odwPublisher } = service;
 		const id = getStringParam(req.params, 'id');
 		const userId = req.session?.account?.localAccountId;
 
@@ -267,6 +269,7 @@ export function buildUpdateCase(
 		// Capture previous values for auditable fields before the update
 		const previousValues: Record<string, unknown> = {};
 		let updateSucceeded = false;
+		let newAddressEvents: AddressOdwInput[] = [];
 
 		try {
 			// Build a deterministic write-plan (no shared nested Organisations writes) and execute it
@@ -322,13 +325,25 @@ export function buildUpdateCase(
 
 				let crownDevelopmentsForPlanning: CrownDevelopmentPlanningPayload[] =
 					'Organisations' in crownDevelopment ? [crownDevelopment as CrownDevelopmentPayload] : [];
+				const addressBaseline: CrownDevelopment[] = [crownDevelopment];
 
 				const shouldDeleteAgentData = toSave.hasAgent === false && dbViewModel.hasAgent === BOOLEAN_OPTIONS.YES;
-				if ((hasOrganisationWriteEdits(toSave) || shouldDeleteAgentData) && caseIds.length > 1) {
-					crownDevelopmentsForPlanning = await tx.crownDevelopment.findMany({
+				const needsLinkedOrganisations = hasOrganisationWriteEdits(toSave) || shouldDeleteAgentData;
+				if (caseIds.length > 1 && needsLinkedOrganisations) {
+					// Linked cases may reuse each other's existing addresses, so snapshot their pre-update
+					// addresses to avoid publishing those as newly created.
+					const linkedCases = await tx.crownDevelopment.findMany({
 						where: { id: { in: caseIds } },
 						include: CROWN_DEVELOPMENT_PLANNING_INCLUDE
 					});
+					crownDevelopmentsForPlanning = linkedCases;
+					addressBaseline.push(...linkedCases);
+				} else if (caseIds.length > 1 && 'siteAddress' in toSave) {
+					const linkedCases = await tx.crownDevelopment.findMany({
+						where: { id: { in: caseIds } },
+						include: { SiteAddress: true }
+					});
+					addressBaseline.push(...linkedCases);
 				}
 
 				let sharedSiteAddressId = null;
@@ -361,6 +376,15 @@ export function buildUpdateCase(
 					sharedSiteAddressId
 				});
 				await executeCaseUpdateWritePlan(plan, tx);
+
+				const updatedCrownDevelopment = await tx.crownDevelopment.findUnique({
+					where: { id },
+					include: includeOrganisations ? CROWN_DEVELOPMENT_VIEW_INCLUDE : CROWN_DEVELOPMENT_VIEW_INCLUDE_WITHOUT_ORGS
+				});
+				if (!updatedCrownDevelopment) {
+					throw new Error('Crown Development case not found after update');
+				}
+				newAddressEvents = collectNewCrownAddressEvents(addressBaseline, [updatedCrownDevelopment]);
 			});
 			updateSucceeded = true;
 		} catch (error) {
@@ -370,6 +394,10 @@ export function buildUpdateCase(
 				message: 'updating case',
 				logParams: { id }
 			});
+		}
+
+		if (updateSucceeded && odwPublisher) {
+			await publishAddressCreates(odwPublisher, newAddressEvents);
 		}
 
 		if (updateSucceeded && service.isAuditLive !== false) {

@@ -77,6 +77,92 @@ describe('written representations', () => {
 			);
 		});
 	});
+	describe('contact address publishing', () => {
+		const applicationId = 'cfe3dc29-1f63-45e6-81dd-da8183842bf8';
+		const address = {
+			id: 'address-1',
+			line1: '1 Example Street',
+			line2: null,
+			townCity: 'Exampleton',
+			county: null,
+			postcode: 'AB1 2CD'
+		};
+
+		function setup({ persistedAddress = address, publisherConfigured = true } = {}) {
+			const timeline = [];
+			const mockReq = { params: { id: applicationId }, session: {} };
+			const mockRes = {
+				redirect: mock.fn(),
+				locals: {
+					journeyResponse: { answers: {} },
+					journey: { isComplete: mock.fn(() => true) }
+				}
+			};
+			const mockDb = {
+				$transaction: mock.fn(async (fn) => {
+					const result = await fn(mockDb);
+					timeline.push('commit');
+					return result;
+				}),
+				representation: {
+					create: mock.fn(async () => ({ SubmittedByContact: { Address: persistedAddress } })),
+					count: mock.fn()
+				},
+				crownDevelopment: {
+					findUnique: mock.fn(() => ({ reference: 'ref-1' }))
+				}
+			};
+			const publish = mock.fn(async () => timeline.push('publish'));
+			const service = {
+				db: mockDb,
+				logger: mockLogger(),
+				getSharePointDrive: mock.fn(() => () => null),
+				...(publisherConfigured && { odwPublisher: { publish } })
+			};
+			const controller = buildSaveRepresentationController(
+				service,
+				mock.fn(() => 'AAAAA-BBBBB'),
+				mock.fn(),
+				mock.fn()
+			);
+			return { controller, mockReq, mockRes, mockDb, publish, timeline };
+		}
+
+		it('should publish the persisted contact address after the representation transaction commits', async () => {
+			const { controller, mockReq, mockRes, mockDb, publish, timeline } = setup();
+			await controller(mockReq, mockRes);
+
+			assert.deepStrictEqual(mockDb.representation.create.mock.calls[0].arguments[0].include, {
+				SubmittedByContact: { include: { Address: true } }
+			});
+			assert.deepStrictEqual(timeline, ['commit', 'publish']);
+			assert.deepStrictEqual(publish.mock.calls[0].arguments, [
+				'address',
+				{
+					address,
+					caseId: mockReq.params.id,
+					caseReference: 'ref-1',
+					caseType: 'Crown Development Application',
+					addressType: 'contact'
+				},
+				'create'
+			]);
+		});
+
+		for (const { description, options } of [
+			{ description: 'there is no persisted contact address', options: { persistedAddress: null } },
+			{ description: 'the ODW publisher is not configured', options: { publisherConfigured: false } }
+		]) {
+			it(`should not publish when ${description}`, async () => {
+				const { controller, mockReq, mockRes, publish, timeline } = setup(options);
+				await controller(mockReq, mockRes);
+
+				assert.strictEqual(publish.mock.callCount(), 0);
+				assert.deepStrictEqual(timeline, ['commit']);
+				assert.strictEqual(mockRes.redirect.mock.callCount(), 1);
+			});
+		}
+	});
 	describe('buildSaveRepresentationController', () => {
 		it('should throw error if id is missing', async () => {
 			const mockReq = { params: {} };
@@ -168,7 +254,18 @@ describe('written representations', () => {
 			const mockDb = {
 				$transaction: mock.fn((fn) => fn(mockDb)),
 				representation: {
-					create: mock.fn(),
+					create: mock.fn(() => ({
+						SubmittedByContact: {
+							Address: {
+								id: 'address-1',
+								line1: '1 Example Street',
+								line2: null,
+								townCity: 'Exampleton',
+								county: null,
+								postcode: 'AB1 2CD'
+							}
+						}
+					})),
 					count: mock.fn()
 				},
 				crownDevelopment: {
