@@ -15,6 +15,7 @@ import {
 } from '@pins/crowndev-lib/util/handle-attachments.js';
 import { loadPublishedApplicationOr404 } from '../../../util/application-util.ts';
 import { getStringParam } from '@pins/crowndev-lib/util/params.ts';
+import { createContactAddressEvent, publishAddressCreates } from '@pins/crowndev-lib/odw/address-events.ts';
 
 /**
  * @param {import('#service').PortalService} service
@@ -46,7 +47,17 @@ export function buildSaveHaveYourSayController(
 				notificationFn: sendAcknowledgementOfRepresentationNotification,
 				moveAttachmentsFn,
 				deleteRepresentationFolderFn,
-				applicationReference: crownDevelopment.reference
+				applicationReference: crownDevelopment.reference,
+				afterSaveFn: async (_service, representation, id, applicationReference) => {
+					const event = createContactAddressEvent(
+						representation?.SubmittedByContact?.Address,
+						id,
+						applicationReference
+					);
+					if (event && service.odwPublisher) {
+						await publishAddressCreates(service.odwPublisher, [event]);
+					}
+				}
 			},
 			req,
 			res

@@ -3,8 +3,168 @@ import { buildSaveHaveYourSayController, viewHaveYourSaySuccessPage, populateNot
 import assert from 'node:assert';
 import { assertRenders404Page } from '@pins/crowndev-lib/testing/custom-asserts.js';
 import { mockLogger } from '@planning-inspectorate/core/testing';
+import { OdwPublisher } from '@pins/crowndev-lib/odw/odw-publisher.ts';
+import { sharedMessageRegistry } from '@pins/crowndev-lib/odw/shared-message-registry.ts';
 
 describe('have your say', () => {
+	describe('contact address publishing', () => {
+		const applicationId = 'cfe3dc29-1f63-45e6-81dd-da8183842bf8';
+		const reference = 'CROWN/2026/0000001';
+		const address = {
+			id: '00000000-0000-4000-8000-000000000001',
+			line1: '1 Example Street',
+			line2: null,
+			townCity: 'Exampleton',
+			county: null,
+			postcode: 'AB1 2CD'
+		};
+
+		function setup({
+			submittedForId = 'myself',
+			hasAddress = true,
+			enabled = true,
+			complete = true,
+			failSave = false,
+			failPublish = false
+		} = {}) {
+			const order = [];
+			const logger = mockLogger();
+			const sendMessage = mock.fn(async () => {
+				order.push('publish');
+				if (failPublish) throw new Error('Service Bus unavailable');
+			});
+			const notifyClient = {
+				sendAcknowledgementOfRepresentation: mock.fn(async () => order.push('notify'))
+			};
+			const db = {
+				crownDevelopment: {
+					findUnique: mock.fn(async () => ({ id: applicationId, reference }))
+				},
+				representation: {
+					create: mock.fn(async () => ({
+						id: 'representation-1',
+						SubmittedByContact: { Address: hasAddress ? address : null }
+					}))
+				},
+				$transaction: mock.fn(async (callback) => {
+					const result = await callback(db);
+					if (failSave) throw new Error('Transaction failed');
+					order.push('commit');
+					return result;
+				})
+			};
+			const prefix = submittedForId === 'myself' ? 'myself' : 'submitter';
+			const answers = {
+				submittedForId,
+				[`${prefix}Email`]: 'submitter@example.com',
+				[`${prefix}ContactPreference`]: hasAddress ? 'post' : 'email',
+				...(hasAddress && {
+					[`${prefix}Address`]: {
+						addressLine1: address.line1,
+						addressLine2: '',
+						townCity: address.townCity,
+						county: '',
+						postcode: address.postcode
+					}
+				})
+			};
+			const req = { params: { applicationId }, session: {} };
+			const res = {
+				locals: {
+					journeyResponse: { answers },
+					journey: { isComplete: () => complete }
+				},
+				redirect: mock.fn()
+			};
+			const controller = buildSaveHaveYourSayController(
+				{
+					db,
+					logger,
+					notifyClient,
+					odwPublisher: new OdwPublisher(enabled ? { sendMessage } : null, logger, sharedMessageRegistry)
+				},
+				async () => 'AAAAA-BBBBB',
+				mock.fn(),
+				mock.fn()
+			);
+			return { controller, req, res, db, sendMessage, notifyClient, logger, order };
+		}
+
+		for (const submittedForId of ['myself', 'on-behalf-of']) {
+			it(`should publish the persisted postal contact address to ODW after commit for ${submittedForId}`, async () => {
+				const { controller, req, res, db, sendMessage, order } = setup({ submittedForId });
+				await controller(req, res);
+
+				assert.deepStrictEqual(db.representation.create.mock.calls[0].arguments[0].include, {
+					SubmittedByContact: { include: { Address: true } }
+				});
+				assert.ok(db.representation.create.mock.calls[0].arguments[0].data.SubmittedByContact.create.Address);
+				assert.strictEqual(sendMessage.mock.callCount(), 1);
+				const [topic, payload, eventType, validate] = sendMessage.mock.calls[0].arguments;
+				assert.strictEqual(topic, 'address');
+				assert.strictEqual(eventType, 'Create');
+				assert.deepStrictEqual(payload, {
+					addressId: address.id,
+					addressType: 'contact',
+					caseReference: reference,
+					caseId: applicationId,
+					caseType: 'Crown Development Application',
+					line1: address.line1,
+					line2: address.line2,
+					townCity: address.townCity,
+					county: address.county,
+					postcode: address.postcode
+				});
+				assert.strictEqual(validate(payload), true, JSON.stringify(validate.errors));
+				assert.deepStrictEqual(order, ['commit', 'publish', 'notify']);
+				assert.strictEqual(
+					res.redirect.mock.calls[0].arguments[0],
+					`/applications/${applicationId}/have-your-say/success`
+				);
+				assert.strictEqual(req.session.representations[applicationId].representationSubmitted, true);
+			});
+		}
+
+		for (const { name, options } of [
+			{ name: 'representation has no address', options: { hasAddress: false } },
+			{ name: 'ODW publisher is not enabled', options: { enabled: false } }
+		]) {
+			it(`should not send an address message when ${name}`, async () => {
+				const { controller, req, res, sendMessage, notifyClient } = setup(options);
+				await controller(req, res);
+				assert.strictEqual(sendMessage.mock.callCount(), 0);
+				assert.strictEqual(notifyClient.sendAcknowledgementOfRepresentation.mock.callCount(), 1);
+				assert.strictEqual(res.redirect.mock.callCount(), 1);
+			});
+		}
+
+		it('should not publish an incomplete journey', async () => {
+			const { controller, req, res, db, sendMessage } = setup({ complete: false });
+			await controller(req, res);
+			assert.strictEqual(db.$transaction.mock.callCount(), 0);
+			assert.strictEqual(sendMessage.mock.callCount(), 0);
+		});
+
+		it('should not publish if the transaction fails to commit', async () => {
+			const { controller, req, res, sendMessage, notifyClient } = setup({ failSave: true });
+			await assert.rejects(() => controller(req, res));
+			assert.strictEqual(sendMessage.mock.callCount(), 0);
+			assert.strictEqual(notifyClient.sendAcknowledgementOfRepresentation.mock.callCount(), 0);
+			assert.strictEqual(res.redirect.mock.callCount(), 0);
+		});
+
+		it('should log a publishing failure without interrupting the saved submission', async () => {
+			const { controller, req, res, logger, notifyClient } = setup({ failPublish: true });
+			await controller(req, res);
+			assert.strictEqual(logger.error.mock.callCount(), 1);
+			assert.strictEqual(notifyClient.sendAcknowledgementOfRepresentation.mock.callCount(), 1);
+			assert.strictEqual(
+				res.redirect.mock.calls[0].arguments[0],
+				`/applications/${applicationId}/have-your-say/success`
+			);
+		});
+	});
+
 	describe('buildSaveHaveYourSayController', () => {
 		it('should throw error if id is missing', () => {
 			const mockReq = { params: {} };
