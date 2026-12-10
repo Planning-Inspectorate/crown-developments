@@ -82,3 +82,21 @@ data "azurerm_private_dns_zone" "storage" {
 
   provider = azurerm.tooling
 }
+
+data "azurerm_virtual_network" "odw" {
+  count               = var.odw_config.disabled ? 0 : 1
+
+  name                = var.odw_config.network_name
+  resource_group_name = var.odw_config.network_resource_group_name
+
+  provider = azurerm.odw
+}
+
+data "azurerm_servicebus_namespace" "odw" {
+  count               = var.odw_config.disabled ? 0 : 1
+  
+  name                = var.odw_config.service_bus_name
+  resource_group_name = var.odw_config.resource_group_name
+
+  provider = azurerm.odw
+}

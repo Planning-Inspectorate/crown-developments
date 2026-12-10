@@ -6,7 +6,7 @@ resource "azurerm_redis_cache" "web" {
   capacity                      = var.apps_config.redis.capacity
   family                        = var.apps_config.redis.family
   sku_name                      = var.apps_config.redis.sku_name
-  public_network_access_enabled = false
+  public_network_access         = "Disabled"
   minimum_tls_version           = "1.2"
 
   tags = merge(
