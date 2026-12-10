@@ -11,7 +11,6 @@ import {
 	buildViewAddCaseNotes
 } from './controller.ts';
 import type { CaseNotesService } from './index.ts';
-import type { EntraGroupMembers } from '@pins/crowndev-lib/util/entra-groups.ts';
 
 import type { UserMap } from '@pins/crowndev-lib/util/entra-groups.ts';
 
@@ -21,19 +20,15 @@ const mockUserMap: UserMap = new Map([
 ]);
 
 describe('mapNotes', () => {
-	it('should map notes, sort by newest first, and resolve user names', () => {
+	it('should map notes, sort by newest first, resolve user names, and set dateSortableValue', () => {
+		const olderDate = new Date('2023-01-01T10:00:00Z');
+		const newerDate = new Date('2023-01-02T10:00:00Z');
+		const middleDate = new Date('2023-01-01T15:00:00Z');
+
 		const unmappedNotes = [
-			{
-				comment: 'Older note',
-				createdAt: new Date('2023-01-01T10:00:00Z'),
-				userId: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
-			},
-			{
-				comment: 'Newer note',
-				createdAt: new Date('2023-01-02T10:00:00Z'),
-				userId: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'
-			},
-			{ comment: 'Unknown user note', createdAt: new Date('2023-01-01T15:00:00Z'), userId: 'user-999' }
+			{ comment: 'Older note', createdAt: olderDate, userId: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' },
+			{ comment: 'Newer note', createdAt: newerDate, userId: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb' },
+			{ comment: 'Unknown user note', createdAt: middleDate, userId: 'user-999' }
 		];
 
 		const result = mapNotes(unmappedNotes, mockUserMap, 'case-1');
@@ -42,21 +37,26 @@ describe('mapNotes', () => {
 
 		assert.strictEqual(result.caseNotes[0].commentText, 'Newer note');
 		assert.strictEqual(result.caseNotes[0].userName, 'Inspector Two');
+		assert.strictEqual(result.caseNotes[0].dateSortableValue, newerDate.getTime());
 
 		assert.strictEqual(result.caseNotes[1].commentText, 'Unknown user note');
 		assert.strictEqual(result.caseNotes[1].userName, 'Unknown user');
+		assert.strictEqual(result.caseNotes[1].dateSortableValue, middleDate.getTime());
 
 		assert.strictEqual(result.caseNotes[2].commentText, 'Older note');
 		assert.strictEqual(result.caseNotes[2].userName, 'Case Officer One');
+		assert.strictEqual(result.caseNotes[2].dateSortableValue, olderDate.getTime());
 	});
 
 	it('should truncate long comments and provide a read more link', () => {
 		const longComment = 'A'.repeat(500);
-		const unmappedNotes = [{ comment: longComment, createdAt: new Date(), userId: 'user-1' }];
+		const createdAt = new Date('2023-01-01T10:00:00Z');
+		const unmappedNotes = [{ comment: longComment, createdAt, userId: 'user-1' }];
 
 		const caseId = '3299ed0f-1b40-446d-9089-c1b02e2f9835';
 		const result = mapNotes(unmappedNotes, mockUserMap, `/cases/${caseId}/case-notes`);
 
+		assert.strictEqual(result.caseNotes[0].dateSortableValue, createdAt.getTime());
 		assert.ok(result.caseNotes[0].truncatedCommentText.includes('Read more'));
 		assert.ok(
 			result.caseNotes[0].truncatedCommentText.includes('/cases/3299ed0f-1b40-446d-9089-c1b02e2f9835/case-notes')
@@ -330,7 +330,7 @@ describe('buildFetchCaseNotesMiddleware', () => {
 		const service = { db: mockDb, logger, getEntraClient: mock.fn(), entraGroupIds: {} } as unknown as CaseNotesService;
 		const handler = buildFetchCaseNotesMiddleware(service, 'crown');
 		const mockReq = { params: { id: 'crown-1' } };
-		const mockRes = { status: () => mockRes, render: () => {} };
+		const mockRes = { status: () => mockRes, render: () => { } };
 
 		await assert.rejects(async () => handler(asReq(mockReq), asRes(mockRes), mock.fn()), { message: 'DB Error' });
 	});
