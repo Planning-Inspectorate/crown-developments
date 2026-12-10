@@ -256,7 +256,10 @@
                 {% set tableRows = (tableRows.push([
                     {
                         html: note.date + "<br>" + note.time,
-                        attributes: { "data-cy": "note-date-" + loop.index0 }
+                        attributes: {
+                            "data-cy": "note-date-" + loop.index0,
+                            "data-sort-value": note.dateSortableValue
+                        }
                     },
                     {
                         html: note.commentText,

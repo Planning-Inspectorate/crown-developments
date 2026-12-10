@@ -57,6 +57,7 @@ export const mapNotes = (unmappedNotes: NoteForMapping[], groupMembers: EntraGro
 				date: formatDateForDisplay(note.createdAt, { format: 'd MMMM yyyy' }),
 				dayOfWeek: formatDateForDisplay(note.createdAt, { format: 'EEEE' }),
 				time: formatDateForDisplay(note.createdAt, { format: 'h:mmaaa' }),
+				dateSortableValue: new Date(note.createdAt).getTime(),
 				commentText: nl2br(escape(note.comment)),
 				truncatedCommentText:
 					nl2br(escape(truncateComment(note.comment, CASE_NOTE_MAX_LENGTH))) +
