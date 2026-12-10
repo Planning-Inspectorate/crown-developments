@@ -61,7 +61,8 @@ export const mapNotes = (unmappedNotes: NoteForMapping[], userMap: UserMap, read
 			truncatedCommentText:
 				nl2br(escape(truncateComment(note.comment, CASE_NOTE_MAX_LENGTH))) +
 				(shouldTruncateComment(note.comment, CASE_NOTE_MAX_LENGTH) ? truncatedReadMoreCommentLink(readMoreHref) : ''),
-			userName: getUserDisplayName(userMap, note.userId)
+			userName: getUserDisplayName(userMap, note.userId),
+			dateSortableValue: new Date(note.createdAt).getTime()
 		}))
 	};
 };
