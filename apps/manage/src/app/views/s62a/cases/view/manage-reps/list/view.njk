@@ -47,6 +47,14 @@
 						classes: "govuk-button"
 					}
 				}, searchValue) }}
+
+				{% if searchValue and reps|length > 0 %}
+					<p class="govuk-body">
+						<a href="{{ baseUrl }}" class="govuk-link govuk-link--no-visited-state">
+							Clear search
+						</a>
+					</p>
+				{% endif %}
 			</div>
 		</div>
 	</form>

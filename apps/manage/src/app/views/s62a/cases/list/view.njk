@@ -33,6 +33,13 @@
 	</div>
 	<div class="govuk-grid-row pins-grid-row--inline">
 		<div id="pagination" class="govuk-body">
+			{% if searchValue and s62aCasesViewModels|length > 0 %}
+				<p class="govuk-body">
+					<a href="/s62a/cases" class="govuk-link govuk-link--no-visited-state">
+						Clear search
+					</a>
+				</p>
+			{% endif %}
 			{% if s62aCasesViewModels|length == 0 %}
 				<p class="govuk-body">No results were found.</p>
 				<p class="govuk-body"><a href="/s62a/cases" class="govuk-link govuk-link--no-visited-state">Clear search</a> to
