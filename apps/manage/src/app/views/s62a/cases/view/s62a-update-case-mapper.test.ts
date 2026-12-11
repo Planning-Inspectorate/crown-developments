@@ -731,6 +731,15 @@ describe('S62aCaseUpdateMapper', () => {
 				}
 			});
 		});
+		it('should disconnect any secondary lpa names when setting boolean value to false', () => {
+			const answers: UpdateCaseAnswers = {
+				hasSecondaryLpa: 'no'
+			};
+			const mapper = new S62aCaseUpdateMapper(answers);
+			const result = mapper.generateUpdateInput();
+			assert.strictEqual(result.hasSecondaryLpa, false);
+			assert.deepStrictEqual(result.SecondaryLpa, { disconnect: true });
+		});
 	});
 
 	describe('Parties (Agents and Applicants) Mapping', () => {
