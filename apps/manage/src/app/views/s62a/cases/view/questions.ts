@@ -293,7 +293,9 @@ export function getQuestions(
 			fieldName: 'classificationId',
 			url: 'classification',
 			validators: [new RequiredValidator('Select whether this is a major or non-major application')],
-			options: MAJOR_OR_NON_MAJORS.map((t) => ({ text: t.displayName, value: t.id }))
+			options: MAJOR_OR_NON_MAJORS.map((t) => ({ text: t.displayName, value: t.id })),
+			// Pre-application cases are always major
+			editable: !isPreApp
 		},
 		applicationPhase: {
 			type: COMPONENT_TYPES.RADIO,

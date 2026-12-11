@@ -4,6 +4,7 @@ import { S62aCaseMapper, type S62aCreateCaseAnswers } from './s62a-case-mapper.t
 import { ORGANISATION_ROLES_ID } from '@pins/crowndev-database/src/seed/data-static.ts';
 import {
 	APPLICANT_TYPE_ID,
+	MAJOR_OR_NON_MAJOR_ID,
 	PRE_APPLICATION_ADVICE_ID,
 	PRE_APPLICATION_OR_APPLICATION_ID,
 	S62A_STATUS_ID,
@@ -24,6 +25,38 @@ describe('S62aCaseMapper', () => {
 			expectedSubmissionDate: '2026-02-01T00:00:00.000Z',
 			hasAgent: 'no'
 		};
+	});
+
+	it(`should always save a pre-application classification as major`, () => {
+		for (const applicationClassification of [undefined, MAJOR_OR_NON_MAJOR_ID.NON_MAJOR, MAJOR_OR_NON_MAJOR_ID.MAJOR]) {
+			const mapper = new S62aCaseMapper(
+				{
+					...baseAnswers,
+					applicationPhase: PRE_APPLICATION_OR_APPLICATION_ID.PRE_APPLICATION,
+					applicationClassification
+				},
+				reference
+			);
+
+			assert.deepStrictEqual(mapper.generateCreateInput().Classification, {
+				connect: { id: MAJOR_OR_NON_MAJOR_ID.MAJOR }
+			});
+		}
+	});
+
+	it('should preserve the selected non-major classification for an application', () => {
+		const mapper = new S62aCaseMapper(
+			{
+				...baseAnswers,
+				applicationPhase: PRE_APPLICATION_OR_APPLICATION_ID.APPLICATION,
+				applicationClassification: MAJOR_OR_NON_MAJOR_ID.NON_MAJOR
+			},
+			reference
+		);
+
+		assert.deepStrictEqual(mapper.generateCreateInput().Classification, {
+			connect: { id: MAJOR_OR_NON_MAJOR_ID.NON_MAJOR }
+		});
 	});
 
 	describe('Validation', () => {
