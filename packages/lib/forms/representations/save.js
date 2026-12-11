@@ -108,7 +108,7 @@ export async function saveRepresentation(
 	}
 
 	if (afterSaveFn) {
-		await afterSaveFn(service, createdRepresentation, id, applicationReference);
+		await afterSaveFn(createdRepresentation, id, applicationReference);
 	}
 	if (notificationFn) {
 		await notificationFn(service, answers, id, representationReference);

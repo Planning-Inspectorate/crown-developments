@@ -79,7 +79,7 @@ export function buildSaveRepresentationController(
 				uniqueReferenceFn,
 				moveAttachmentsFn,
 				deleteRepresentationFolderFn, // not used in this context
-				afterSaveFn: async (_service, representation) => {
+				afterSaveFn: async (representation) => {
 					const event = createContactAddressEvent(
 						representation?.SubmittedByContact?.Address,
 						id,

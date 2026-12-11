@@ -48,7 +48,7 @@ export function buildSaveHaveYourSayController(
 				moveAttachmentsFn,
 				deleteRepresentationFolderFn,
 				applicationReference: crownDevelopment.reference,
-				afterSaveFn: async (_service, representation, id, applicationReference) => {
+				afterSaveFn: async (representation, id, applicationReference) => {
 					const event = createContactAddressEvent(
 						representation?.SubmittedByContact?.Address,
 						id,

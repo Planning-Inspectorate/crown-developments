@@ -62,7 +62,7 @@ describe('saveRepresentation afterSaveFn', () => {
 			events.push('afterSave:start');
 			await Promise.resolve();
 			events.push('afterSave:complete');
-			assert.deepStrictEqual(args, [service, createdRepresentation, id, applicationReference]);
+			assert.deepStrictEqual(args, [createdRepresentation, id, applicationReference]);
 		});
 		const notificationFn = mock.fn(async () => events.push('notification'));
 
