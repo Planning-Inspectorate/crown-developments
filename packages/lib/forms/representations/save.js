@@ -24,6 +24,7 @@ import { getStringParam } from '../../util/params.ts';
  * @param {function} [opts.uniqueReferenceFn] - optional function used for testing
  * @param {function} [opts.moveAttachmentsFn] - optional function to move attachments to case folder for testing
  * @param {function} [opts.notificationFn] - optional function to send a notification after saving
+ * @param {function} [opts.afterSaveFn] - optional function called with the persisted representation after saving
  * @param {import('express').Request} req
  * @param {import('express').Response} res
  */
@@ -37,7 +38,8 @@ export async function saveRepresentation(
 		uniqueReferenceFn = uniqueReference,
 		moveAttachmentsFn = moveAttachmentsToCaseFolder,
 		deleteRepresentationFolderFn = deleteRepresentationAttachmentsFolder,
-		notificationFn = null
+		notificationFn = null,
+		afterSaveFn = null
 	},
 	req,
 	res
@@ -63,6 +65,7 @@ export async function saveRepresentation(
 	}
 
 	let representationReference = '';
+	let createdRepresentation;
 	const submittedForId = getSubmittedForId(answers);
 	const prefix = submittedForId === REPRESENTATION_SUBMITTED_FOR_ID.MYSELF ? 'myself' : 'submitter';
 	const representationAttachments = answers[`${prefix}Attachments`];
@@ -76,8 +79,9 @@ export async function saveRepresentation(
 		await db.$transaction(async ($tx) => {
 			representationReference = await uniqueReferenceFn($tx);
 			logger.info({ representationReference }, 'adding a new representation');
-			const representationResponse = await $tx.representation.create({
-				data: viewModelToRepresentationCreateInput(answers, representationReference, id)
+			createdRepresentation = await $tx.representation.create({
+				data: viewModelToRepresentationCreateInput(answers, representationReference, id),
+				...(afterSaveFn && { include: { SubmittedByContact: { include: { Address: true } } } })
 			});
 			logger.info({ representationReference }, 'added a new representation');
 
@@ -85,7 +89,7 @@ export async function saveRepresentation(
 				logger.info({ representationReference }, 'adding representation attachments');
 				await $tx.representationDocument.createMany({
 					data: representationAttachments.map((attachment) => ({
-						representationId: representationResponse.id,
+						representationId: createdRepresentation.id,
 						itemId: attachment.itemId,
 						fileName: attachment.fileName,
 						statusId: REPRESENTATION_STATUS_ID.AWAITING_REVIEW
@@ -103,6 +107,9 @@ export async function saveRepresentation(
 		});
 	}
 
+	if (afterSaveFn) {
+		await afterSaveFn(createdRepresentation, id, applicationReference);
+	}
 	if (notificationFn) {
 		await notificationFn(service, answers, id, representationReference);
 	}

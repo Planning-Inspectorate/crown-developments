@@ -108,6 +108,65 @@ describe('save', () => {
 			assert.strictEqual(service.logger.warn.mock.callCount(), 2);
 			// todo: integration test to run Prisma's validation?
 		});
+		it('should publish the persisted site address to ODW after case creation commits', async () => {
+			const service = mockService();
+			const timeline = [];
+			const address = {
+				id: 'address-1',
+				line1: '1 Example Street',
+				line2: null,
+				townCity: 'Exampleton',
+				county: null,
+				postcode: 'AB1 2CD'
+			};
+			const publish = mock.fn(async () => timeline.push('published'));
+			service.odwPublisher = { publish };
+			service.db.crownDevelopment.create.mock.mockImplementation(() => ({
+				id: 'case-1',
+				reference: mockReference,
+				SiteAddress: address,
+				siteEasting: null,
+				siteNorthing: null,
+				Organisations: []
+			}));
+			service.db.$transaction = async (callback) => {
+				const result = await callback(service.db);
+				timeline.push('committed');
+				return result;
+			};
+
+			const save = buildSaveController(service);
+			const res = {
+				redirect: mock.fn(),
+				locals: {
+					journeyResponse: {
+						answers: {
+							developmentDescription: 'Project One',
+							typeOfApplication: 'application-type-1',
+							lpaId: 'lpa-1',
+							siteAddress: { addressLine1: '1 Example Street', townCity: 'Exampleton', postcode: 'AB1 2CD' }
+						}
+					}
+				}
+			};
+
+			await save({}, res, mock.fn());
+
+			assert.deepStrictEqual(timeline, ['committed', 'published']);
+			assert.deepStrictEqual(publish.mock.calls[0].arguments, [
+				'address',
+				{
+					address: { ...address },
+					caseId: 'case-1',
+					caseReference: mockReference,
+					caseType: 'Crown Development Application',
+					addressType: 'site',
+					easting: null,
+					northing: null
+				},
+				'create'
+			]);
+		});
 		it('should call create with a valid payload', async () => {
 			const service = mockService();
 			const { db } = service;

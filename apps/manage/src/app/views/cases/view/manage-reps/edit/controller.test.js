@@ -11,6 +11,147 @@ import { Prisma } from '@pins/crowndev-database/src/client/client.ts';
 
 describe('controller', () => {
 	describe('buildUpdateRepresentation', () => {
+		for (const addressField of ['myselfAddress', 'submitterAddress']) {
+			it(`should publish a persisted address to ODW first added through ${addressField}`, async () => {
+				const address = {
+					id: 'address-1',
+					line1: '1 Test Street',
+					line2: null,
+					townCity: 'Test Town',
+					county: null,
+					postcode: 'TE1 1ST'
+				};
+				const db = {
+					representation: {
+						update: mock.fn(async () => ({ SubmittedByContact: { Address: address } }))
+					}
+				};
+				const odwPublisher = { publish: mock.fn() };
+				const updateRep = buildUpdateRepresentation({
+					db,
+					logger: mockLogger(),
+					getSharePointDrive: mock.fn(),
+					odwPublisher
+				});
+				const req = { params: { id: 'case-1', representationRef: 'ref-1' }, session: {} };
+				const res = {
+					locals: {
+						originalAnswers: {
+							submittedByContactId: 'contact-1',
+							submittedByAddressId: null,
+							applicationReference: 'CROWN-2025-0000001'
+						}
+					}
+				};
+				await updateRep({
+					req,
+					res,
+					data: { answers: { [addressField]: { addressLine1: '1 Test Street', postcode: 'TE1 1ST' } } }
+				});
+
+				assert.deepStrictEqual(db.representation.update.mock.calls[0].arguments[0].include, {
+					SubmittedByContact: { include: { Address: true } }
+				});
+				assert.ok(db.representation.update.mock.calls[0].arguments[0].data.SubmittedByContact.update.Address.upsert);
+				assert.strictEqual(odwPublisher.publish.mock.callCount(), 1);
+				assert.deepStrictEqual(odwPublisher.publish.mock.calls[0].arguments, [
+					'address',
+					{
+						address,
+						caseId: 'case-1',
+						caseReference: 'CROWN-2025-0000001',
+						caseType: 'Crown Development Application',
+						addressType: 'contact'
+					},
+					'create'
+				]);
+				assert.strictEqual(req.session.representations['ref-1'].representationUpdated, true);
+			});
+		}
+
+		for (const { name, originalId, address, publisherEnabled, shouldPublish } of [
+			{
+				name: 'a different persisted address ID',
+				originalId: 'address-old',
+				address: { id: 'address-new' },
+				publisherEnabled: true,
+				shouldPublish: true
+			},
+			{
+				name: 'an unchanged persisted address ID',
+				originalId: 'address-1',
+				address: { id: 'address-1' },
+				publisherEnabled: true,
+				shouldPublish: false
+			},
+			{
+				name: 'no persisted address',
+				originalId: null,
+				address: null,
+				publisherEnabled: true,
+				shouldPublish: false
+			},
+			{
+				name: 'no configured publisher',
+				originalId: null,
+				address: { id: 'address-new' },
+				publisherEnabled: false,
+				shouldPublish: false
+			}
+		]) {
+			it(`should ${shouldPublish ? '' : 'not '}publish to ODW with ${name}`, async () => {
+				const odwPublisher = { publish: mock.fn() };
+				const updateRep = buildUpdateRepresentation({
+					db: { representation: { update: mock.fn(async () => ({ SubmittedByContact: { Address: address } })) } },
+					logger: mockLogger(),
+					getSharePointDrive: mock.fn(),
+					odwPublisher: publisherEnabled ? odwPublisher : undefined
+				});
+				await updateRep({
+					req: { params: { id: 'case-1', representationRef: 'ref-1' }, session: {} },
+					res: {
+						locals: {
+							originalAnswers: {
+								submittedByAddressId: originalId,
+								applicationReference: 'CROWN-2025-0000001'
+							}
+						}
+					},
+					data: { answers: { myselfAddress: { addressLine1: 'Updated address' } } }
+				});
+				assert.strictEqual(odwPublisher.publish.mock.callCount(), shouldPublish ? 1 : 0);
+			});
+		}
+
+		it('should propagate publication failures without marking the edit successful', async () => {
+			const error = new Error('Publication failed');
+			const updateRep = buildUpdateRepresentation({
+				db: {
+					representation: {
+						update: mock.fn(async () => ({ SubmittedByContact: { Address: { id: 'address-new' } } }))
+					}
+				},
+				logger: mockLogger(),
+				getSharePointDrive: mock.fn(),
+				odwPublisher: {
+					publish: mock.fn(async () => {
+						throw error;
+					})
+				}
+			});
+			const req = { params: { id: 'case-1', representationRef: 'ref-1' }, session: {} };
+			await assert.rejects(
+				() =>
+					updateRep({
+						req,
+						res: { locals: { originalAnswers: { applicationReference: 'CROWN-2025-0000001' } } },
+						data: { answers: { myselfAddress: { addressLine1: 'New address' } } }
+					}),
+				error
+			);
+			assert.strictEqual(req.session.representations, undefined);
+		});
+
 		it('should throw if no params', async () => {
 			const mockDb = {
 				representation: { update: mock.fn() }
@@ -22,16 +163,23 @@ describe('controller', () => {
 			await assert.rejects(() => updateRep({ req: mockReq, res: mockRes, data: {} }), /must be a single string value/);
 		});
 		it('should do nothing if no edits', async () => {
+			const odwPublisher = { publish: mock.fn() };
 			const mockDb = {
 				representation: { update: mock.fn() }
 			};
 			const mockSharePoint = mock.fn();
 			const logger = mockLogger();
-			const updateRep = buildUpdateRepresentation({ db: mockDb, logger, getSharePointDrive: () => mockSharePoint });
+			const updateRep = buildUpdateRepresentation({
+				db: mockDb,
+				logger,
+				getSharePointDrive: () => mockSharePoint,
+				odwPublisher
+			});
 			const mockReq = { params: { id: 'case-1', representationRef: 'ref-1' } };
 			const mockRes = { locals: {} };
 			await assert.doesNotReject(() => updateRep({ req: mockReq, res: mockRes, data: {} }));
 			assert.strictEqual(mockDb.representation.update.mock.callCount(), 0);
+			assert.strictEqual(odwPublisher.publish.mock.callCount(), 0);
 			assert.strictEqual(logger.info.mock.callCount(), 1);
 			assert.strictEqual(logger.info.mock.calls[0].arguments[1], 'no representation updates to apply');
 		});
@@ -524,6 +672,7 @@ describe('controller', () => {
 			);
 		});
 		it('should handle prisma errors when updating representation', async () => {
+			const odwPublisher = { publish: mock.fn() };
 			const mockDb = {
 				representation: {
 					update: mock.fn(() => {
@@ -538,7 +687,7 @@ describe('controller', () => {
 			const moveAttachmentsToCaseFolderFn = mock.fn();
 
 			const updateRep = buildUpdateRepresentation(
-				{ db: mockDb, logger, getSharePointDrive: () => mockSharePoint },
+				{ db: mockDb, logger, getSharePointDrive: () => mockSharePoint, odwPublisher },
 				moveAttachmentsToCaseFolderFn
 			);
 
@@ -573,6 +722,7 @@ describe('controller', () => {
 					return true;
 				}
 			);
+			assert.strictEqual(odwPublisher.publish.mock.callCount(), 0);
 		});
 	});
 });

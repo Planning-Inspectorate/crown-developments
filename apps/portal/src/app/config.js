@@ -38,6 +38,8 @@ export function loadConfig() {
 		LOG_LEVEL,
 		PORT,
 		NODE_ENV,
+		ODW_SERVICE_BUS_DISABLED,
+		ODW_SERVICE_BUS_ENDPOINT,
 		REDIS_CONNECTION_STRING,
 		SESSION_SECRETS,
 		SHAREPOINT_DISABLED,
@@ -87,6 +89,11 @@ export function loadConfig() {
 				throw new Error(k + ' must be a non-empty string');
 			}
 		}
+	}
+
+	const odwServiceBusDisabled = ODW_SERVICE_BUS_DISABLED === 'true';
+	if (!odwServiceBusDisabled && !ODW_SERVICE_BUS_ENDPOINT) {
+		throw new Error('ODW_SERVICE_BUS_ENDPOINT must be a non-empty string');
 	}
 
 	if (!SQL_CONNECTION_STRING) {
@@ -151,6 +158,12 @@ export function loadConfig() {
 		sharePoint: {
 			disabled: sharePointDisabled,
 			driveId: SHAREPOINT_DRIVE_ID
+		},
+		serviceBus: {
+			odw: {
+				isLive: !odwServiceBusDisabled,
+				namespace: ODW_SERVICE_BUS_ENDPOINT
+			}
 		}
 	};
 
