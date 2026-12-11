@@ -5,6 +5,7 @@ import {
 	SITE_AREA_UNIT_ID,
 	APPLICANT_TYPE_ID,
 	PRE_APPLICATION_ADVICE_ID,
+	PRE_APPLICATION_OR_APPLICATION_ID,
 	OUTCOME_TYPE_ID,
 	DECISION_OUTCOME_ID,
 	SITE_VISIT_TYPE_ID,
@@ -197,26 +198,114 @@ describe('S62aCaseUpdateMapper', () => {
 
 		it('connects optional lookup fields when a value is provided', () => {
 			const answers: UpdateCaseAnswers = {
-				applicationPhaseId: 'phase-1'
+				specialismId: 'specialism-1'
 			};
 			const mapper = new S62aCaseUpdateMapper(answers);
 
 			const result = mapper.generateUpdateInput();
 
-			assert.deepStrictEqual(result.ApplicationPhase, { connect: { id: 'phase-1' } });
+			assert.deepStrictEqual(result.Specialism, { connect: { id: 'specialism-1' } });
 		});
 
 		it('disconnects optional lookup fields when an empty string or null is provided', () => {
 			const answers: UpdateCaseAnswers = {
-				applicationPhaseId: '',
-				classificationId: null
+				specialismId: '',
+				inspectorBandId: null
 			};
 			const mapper = new S62aCaseUpdateMapper(answers);
 
 			const result = mapper.generateUpdateInput();
 
-			assert.deepStrictEqual(result.ApplicationPhase, { disconnect: true });
-			assert.deepStrictEqual(result.Classification, { disconnect: true });
+			assert.deepStrictEqual(result.Specialism, { disconnect: true });
+			assert.deepStrictEqual(result.InspectorBand, { disconnect: true });
+		});
+	});
+
+	describe('Application phase', () => {
+		const expectedError = { message: 'Cannot update S62aCase: the application phase cannot be changed' };
+
+		it('should throw when the application phase is changed', () => {
+			const existingCase = {
+				applicationPhaseId: PRE_APPLICATION_OR_APPLICATION_ID.APPLICATION
+			} as S62aCaseViewModel;
+
+			for (const applicationPhaseId of [PRE_APPLICATION_OR_APPLICATION_ID.PRE_APPLICATION, null, '']) {
+				const mapper = new S62aCaseUpdateMapper({ applicationPhaseId }, existingCase);
+
+				assert.throws(() => mapper.generateUpdateInput(), expectedError);
+			}
+		});
+
+		it('should throw when the application phase is set without an existing case', () => {
+			const mapper = new S62aCaseUpdateMapper({
+				applicationPhaseId: PRE_APPLICATION_OR_APPLICATION_ID.APPLICATION
+			});
+
+			assert.throws(() => mapper.generateUpdateInput(), expectedError);
+		});
+
+		it('should not update the application phase when it is unchanged', () => {
+			const existingCase = {
+				applicationPhaseId: PRE_APPLICATION_OR_APPLICATION_ID.APPLICATION
+			} as S62aCaseViewModel;
+			const mapper = new S62aCaseUpdateMapper(
+				{ applicationPhaseId: PRE_APPLICATION_OR_APPLICATION_ID.APPLICATION },
+				existingCase
+			);
+
+			assert.strictEqual(mapper.generateUpdateInput().ApplicationPhase, undefined);
+		});
+	});
+
+	describe('Classification', () => {
+		const preApplicationCase = {
+			applicationPhaseId: PRE_APPLICATION_OR_APPLICATION_ID.PRE_APPLICATION
+		} as S62aCaseViewModel;
+		const applicationCase = {
+			applicationPhaseId: PRE_APPLICATION_OR_APPLICATION_ID.APPLICATION
+		} as S62aCaseViewModel;
+		const requiredError = { message: 'Cannot update S62aCase: a classification is required' };
+		const preApplicationError = { message: 'Cannot update S62aCase: a pre-application must be classified as major' };
+
+		it('should throw when the classification is cleared', () => {
+			for (const existingCase of [applicationCase, preApplicationCase, undefined]) {
+				for (const classificationId of [null, '']) {
+					const mapper = new S62aCaseUpdateMapper({ classificationId }, existingCase);
+
+					assert.throws(() => mapper.generateUpdateInput(), requiredError);
+				}
+			}
+		});
+
+		it(`should throw when a pre-application classification is set to non-major`, () => {
+			const mapper = new S62aCaseUpdateMapper(
+				{ classificationId: MAJOR_OR_NON_MAJOR_ID.NON_MAJOR },
+				preApplicationCase
+			);
+
+			assert.throws(() => mapper.generateUpdateInput(), preApplicationError);
+		});
+
+		it('should allow a pre-application classification to be set to major', () => {
+			const mapper = new S62aCaseUpdateMapper({ classificationId: MAJOR_OR_NON_MAJOR_ID.MAJOR }, preApplicationCase);
+
+			assert.deepStrictEqual(mapper.generateUpdateInput().Classification, {
+				connect: { id: MAJOR_OR_NON_MAJOR_ID.MAJOR }
+			});
+		});
+
+		it('should not check classification when a pre-application update does not include it', () => {
+			const mapper = new S62aCaseUpdateMapper({ developmentDescription: 'Updated' }, preApplicationCase);
+
+			assert.strictEqual(mapper.generateUpdateInput().Classification, undefined);
+		});
+
+		it('should allow an application classification to be set to major or non-major', () => {
+			for (const classificationId of [MAJOR_OR_NON_MAJOR_ID.MAJOR, MAJOR_OR_NON_MAJOR_ID.NON_MAJOR]) {
+				const mapper = new S62aCaseUpdateMapper({ classificationId }, applicationCase);
+
+				assert.deepStrictEqual(mapper.generateUpdateInput().Classification, { connect: { id: classificationId } });
+			}
 		});
 	});
 
