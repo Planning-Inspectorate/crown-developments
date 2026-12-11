@@ -2,6 +2,7 @@ import { Prisma } from '@pins/crowndev-database/src/client/client.ts';
 import { ORGANISATION_ROLES_ID } from '@pins/crowndev-database/src/seed/data-static.ts';
 import {
 	APPLICANT_TYPE_ID,
+	MAJOR_OR_NON_MAJOR_ID,
 	PRE_APPLICATION_ADVICE_ID,
 	PRE_APPLICATION_OR_APPLICATION_ID,
 	S62A_STATUS_ID,
@@ -158,8 +159,13 @@ export class S62aCaseMapper {
 	}
 
 	private mapLookups(input: Prisma.S62aCaseCreateInput): void {
-		if (this.answers.applicationClassification) {
-			input.Classification = { connect: { id: this.answers.applicationClassification } };
+		// Pre-applications default to major, as they are always major applications
+		const classificationId =
+			this.answers.applicationPhase === PRE_APPLICATION_OR_APPLICATION_ID.PRE_APPLICATION
+				? MAJOR_OR_NON_MAJOR_ID.MAJOR
+				: this.answers.applicationClassification;
+		if (classificationId) {
+			input.Classification = { connect: { id: classificationId } };
 		}
 
 		if (this.answers.applicationPhase) {
