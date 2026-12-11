@@ -2,10 +2,12 @@ import { type AuditData, GovNotifyClient, type NotifyConfig } from '../gov-notif
 import type { Logger } from 'pino';
 import type { RetryConfig } from '../../util/retry.ts';
 import { toText } from '../../util/string.ts';
+import { PRE_APPLICATION_OR_APPLICATION_ID } from '@pins/crowndev-database/src/seed/s62a/data-static.ts';
 
 export interface TemplateIds {
 	test?: string; // Once we start adding proper templates we can remove this
 	acknowledgePreNotification?: string;
+	acknowledgePreNotificationPreApplication?: string;
 	acknowledgeRepresentationReceived?: string;
 	acknowledgePreApplication?: string;
 	applicantDecision?: string;
@@ -237,19 +239,32 @@ export class S62aGovNotifyClient extends GovNotifyClient {
 	 */
 	async sendAcknowledgePreNotification(
 		notificationData: ContactNotificationType,
-		sharedData: { reference: string; s62aEmail: string }
+		sharedData: { reference: string; s62aEmail: string; applicationPhase: string }
 	): Promise<Omit<AuditData, 'email'>> {
-		if (!this.templateIds.acknowledgePreNotification) {
+		const applicationNotificationId = this.templateIds.acknowledgePreNotification;
+		const preApplicationNotificationId = this.templateIds.acknowledgePreNotificationPreApplication;
+
+		if (!applicationNotificationId) {
 			this.logger.warn('acknowledge pre notification template not enabled. ignoring request.');
 			throw new Error('Acknowledge pre-notification template not enabled.');
 		}
+
+		if (!preApplicationNotificationId) {
+			this.logger.warn('acknowledge pre notification pre-app template not enabled. ignoring request.');
+			throw new Error('Acknowledge pre-notification pre-app template not enabled.');
+		}
+
+		const templateId =
+			sharedData.applicationPhase === PRE_APPLICATION_OR_APPLICATION_ID.APPLICATION
+				? applicationNotificationId
+				: preApplicationNotificationId;
 
 		const fullName = [toText(notificationData.firstName), toText(notificationData.lastName)]
 			.filter(Boolean)
 			.join(' ')
 			.trim();
 
-		return this.sendEmailWithAudit(this.templateIds.acknowledgePreNotification, notificationData.email, {
+		return this.sendEmailWithAudit(templateId, notificationData.email, {
 			personalisation: {
 				applicantName: fullName,
 				caseReference: sharedData.reference,
@@ -264,7 +279,7 @@ export class S62aGovNotifyClient extends GovNotifyClient {
 	 */
 	async sendAcknowledgePreNotificationToMany(
 		notificationData: ContactNotificationType[],
-		sharedData: { reference: string; s62aEmail: string }
+		sharedData: { reference: string; s62aEmail: string; applicationPhase: string }
 	): Promise<AuditData[]> {
 		return this.sendToManyWithAudit(
 			notificationData.map((d) => d.email),

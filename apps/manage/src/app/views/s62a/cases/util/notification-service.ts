@@ -129,12 +129,13 @@ export class S62aManageNotificationService {
 	 * or when the date is added for the first time on update.
 	 */
 	public async processAcknowledgementPreNotification(
-		answers: S62aCreateCaseAnswers,
+		answers: S62aCreateCaseAnswers | UpdateCaseAnswers,
 		reference: string,
 		emails: {
 			major?: string;
 			nonMajor?: string;
-		}
+		},
+		isFromCreateCase: boolean
 	): Promise<{ wasSent: boolean; auditData?: AuditData[] }> {
 		if (!answers.notificationReceivedDate) {
 			return { wasSent: false };
@@ -151,17 +152,26 @@ export class S62aManageNotificationService {
 			return { wasSent: false };
 		}
 
-		const s62aEmail = getS62aContactEmail(answers.applicationClassification, emails);
+		const classification =
+			(this.isCreateCase(answers, isFromCreateCase) ? answers.applicationClassification : answers.classificationId) ||
+			MAJOR_OR_NON_MAJOR_ID.MAJOR;
+
+		const s62aEmail = getS62aContactEmail(classification, emails);
 
 		if (!s62aEmail) {
 			this.logger.warn({ reference }, `No return email address configured ${reference}`);
 			return { wasSent: false };
 		}
 
+		const applicationPhase =
+			(this.isCreateCase(answers, isFromCreateCase) ? answers.applicationPhase : answers.applicationPhaseId) ||
+			PRE_APPLICATION_OR_APPLICATION_ID.APPLICATION;
+
 		try {
 			const auditData = await this.notifyClient.sendAcknowledgePreNotificationToMany(notificationContacts, {
 				reference,
-				s62aEmail
+				s62aEmail,
+				applicationPhase
 			});
 
 			this.logger.info({ reference }, 'Acknowledgement pre-notification emails dispatched successfully');
@@ -934,5 +944,16 @@ export class S62aManageNotificationService {
 		return answers.siteAddress
 			? formatAddress(answers.siteAddress)
 			: 'Easting: ' + answers.siteEasting + ', Northing: ' + answers.siteNorthing;
+	}
+
+	/**
+	 * Some functions can be called from create-a-case and update-case, so we need to check if the answers
+	 * provided are of the relevant type.
+	 */
+	private isCreateCase(
+		_answers: UpdateCaseAnswers | S62aCreateCaseAnswers,
+		isFromCreateCase: boolean
+	): _answers is S62aCreateCaseAnswers {
+		return isFromCreateCase;
 	}
 }

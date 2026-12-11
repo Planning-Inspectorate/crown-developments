@@ -87,6 +87,7 @@ variable "apps_config" {
       templates = object({
         test_template_id                        = string
         pre_ack_template_id                     = string
+        pre_ack_pre_app_template_id             = string
         ack_rep_template_id                     = string
         ack_pre_app_template_id                 = string
         app_decision_template_id                = string
