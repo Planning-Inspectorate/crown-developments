@@ -100,6 +100,7 @@ module "app_manage" {
     S62A_GOV_NOTIFY_REPRESENTATIONS_TOKEN                   = local.key_vault_refs["s62a-gov-notify-representations-token"]
     S62A_GOV_NOTIFY_TEST_TEMPLATE_ID                        = var.apps_config.s62a_gov_notify.templates.test_template_id
     S62A_GOV_NOTIFY_PRE_ACK_TEMPLATE_ID                     = var.apps_config.s62a_gov_notify.templates.pre_ack_template_id
+    S62A_GOV_NOTIFY_PRE_ACK_PRE_APP_TEMPLATE_ID             = var.apps_config.s62a_gov_notify.templates.pre_ack_pre_app_template_id
     S62A_GOV_NOTIFY_ACK_PRE_APP_TEMPLATE_ID                 = var.apps_config.s62a_gov_notify.templates.ack_pre_app_template_id
     S62A_GOV_NOTIFY_APP_DECISION_TEMPLATE_ID                = var.apps_config.s62a_gov_notify.templates.app_decision_template_id
     S62A_GOV_NOTIFY_LPA_DECISION_TEMPLATE_ID                = var.apps_config.s62a_gov_notify.templates.lpa_decision_template_id
