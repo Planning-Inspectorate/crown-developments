@@ -8,6 +8,7 @@ import {
 } from '@pins/crowndev-database/src/seed/data-static.ts';
 import { BOOLEAN_OPTIONS } from '@planning-inspectorate/dynamic-forms';
 import { Prisma } from '@pins/crowndev-database/src/client/client.ts';
+import { representationOdwInclude } from '../../../../../../service/messaging/mappers/written-representations.mapper.ts';
 
 describe('controller', () => {
 	describe('buildUpdateRepresentation', () => {
@@ -27,11 +28,18 @@ describe('controller', () => {
 			};
 			const mockSharePoint = mock.fn();
 			const logger = mockLogger();
-			const updateRep = buildUpdateRepresentation({ db: mockDb, logger, getSharePointDrive: () => mockSharePoint });
+			const mockOdwPublisher = { publish: mock.fn() };
+			const updateRep = buildUpdateRepresentation({
+				db: mockDb,
+				logger,
+				getSharePointDrive: () => mockSharePoint,
+				odwPublisher: mockOdwPublisher
+			});
 			const mockReq = { params: { id: 'case-1', representationRef: 'ref-1' } };
 			const mockRes = { locals: {} };
 			await assert.doesNotReject(() => updateRep({ req: mockReq, res: mockRes, data: {} }));
 			assert.strictEqual(mockDb.representation.update.mock.callCount(), 0);
+			assert.strictEqual(mockOdwPublisher.publish.mock.callCount(), 0);
 			assert.strictEqual(logger.info.mock.callCount(), 1);
 			assert.strictEqual(logger.info.mock.calls[0].arguments[1], 'no representation updates to apply');
 		});
@@ -41,7 +49,12 @@ describe('controller', () => {
 			};
 			const logger = mockLogger();
 			const mockSharePoint = mock.fn();
-			const updateRep = buildUpdateRepresentation({ db: mockDb, logger, getSharePointDrive: () => mockSharePoint });
+			const updateRep = buildUpdateRepresentation({
+				db: mockDb,
+				logger,
+				getSharePointDrive: () => mockSharePoint,
+				odwPublisher: { publish: mock.fn() }
+			});
 			const mockReq = {
 				params: { id: 'case-1', representationRef: 'ref-1' },
 				session: {}
@@ -54,8 +67,14 @@ describe('controller', () => {
 					categoryId: 'c-id-1'
 				}
 			};
-			const mockRes = { locals: {} };
-			await assert.doesNotReject(() => updateRep({ req: mockReq, res: mockRes, data: edits }));
+			const mockRes = {
+				locals: {
+					originalAnswers: { applicationReference: 'CROWN-2025-0000001' }
+				}
+			};
+
+			await updateRep({ req: mockReq, res: mockRes, data: edits });
+
 			assert.strictEqual(mockDb.representation.update.mock.callCount(), 1);
 			const updateArgs = mockDb.representation.update.mock.calls[0].arguments[0];
 			assert.strictEqual(updateArgs?.where?.reference, 'ref-1');
@@ -63,6 +82,50 @@ describe('controller', () => {
 			assert.strictEqual(logger.info.mock.callCount(), 1);
 			assert.strictEqual(logger.info.mock.calls[0].arguments[1], 'update representation input');
 			assert.strictEqual(mockReq.session.representations['ref-1'].representationUpdated, true);
+		});
+		it('should publish the updated representation and its relations to ODW', async () => {
+			const updatedRepresentation = {
+				id: 'representation-1',
+				reference: 'ref-1',
+				statusId: REPRESENTATION_STATUS_ID.ACCEPTED,
+				Application: { reference: 'CROWN-2025-0000001' },
+				SubmittedByContact: { id: 'contact-1' },
+				RepresentedContact: null,
+				Attachments: [{ id: 'document-1' }]
+			};
+			const mockDb = {
+				representation: { update: mock.fn(() => updatedRepresentation) }
+			};
+			const mockOdwPublisher = { publish: mock.fn() };
+			const updateRep = buildUpdateRepresentation({
+				db: mockDb,
+				logger: mockLogger(),
+				getSharePointDrive: () => null,
+				odwPublisher: mockOdwPublisher
+			});
+			const mockReq = {
+				params: { id: 'case-1', representationRef: 'ref-1' },
+				session: {}
+			};
+			const mockRes = {
+				locals: {
+					originalAnswers: { applicationReference: 'CROWN-2025-0000001' }
+				}
+			};
+			const edits = {
+				answers: { statusId: REPRESENTATION_STATUS_ID.ACCEPTED }
+			};
+
+			await updateRep({ req: mockReq, res: mockRes, data: edits });
+
+			assert.strictEqual(mockDb.representation.update.mock.callCount(), 1);
+			assert.deepStrictEqual(mockDb.representation.update.mock.calls[0].arguments[0].include, representationOdwInclude);
+			assert.strictEqual(mockOdwPublisher.publish.mock.callCount(), 1);
+			assert.deepStrictEqual(mockOdwPublisher.publish.mock.calls[0].arguments, [
+				'written-representation',
+				updatedRepresentation,
+				'update'
+			]);
 		});
 		it('should create folder if contains attachments and share point folder not yet created', async () => {
 			const mockDb = {
@@ -74,7 +137,7 @@ describe('controller', () => {
 			};
 
 			const updateRep = buildUpdateRepresentation(
-				{ db: mockDb, logger, getSharePointDrive: () => mockSharePoint },
+				{ db: mockDb, logger, getSharePointDrive: () => mockSharePoint, odwPublisher: { publish: mock.fn() } },
 				mock.fn,
 				mock.fn
 			);
@@ -119,7 +182,7 @@ describe('controller', () => {
 			};
 
 			const updateRep = buildUpdateRepresentation(
-				{ db: mockDb, logger, getSharePointDrive: () => mockSharePoint },
+				{ db: mockDb, logger, getSharePointDrive: () => mockSharePoint, odwPublisher: { publish: mock.fn() } },
 				mock.fn,
 				mock.fn
 			);
@@ -163,7 +226,7 @@ describe('controller', () => {
 			};
 
 			const updateRep = buildUpdateRepresentation(
-				{ db: mockDb, logger, getSharePointDrive: () => mockSharePoint },
+				{ db: mockDb, logger, getSharePointDrive: () => mockSharePoint, odwPublisher: { publish: mock.fn() } },
 				mock.fn,
 				mock.fn
 			);
@@ -182,11 +245,9 @@ describe('controller', () => {
 			};
 			const mockRes = {
 				locals: {
-					journeyResponse: {
-						answers: {
-							applicationReference: 'CROWN-2025-0000001',
-							sharePointFolderCreated: 'no'
-						}
+					originalAnswers: {
+						applicationReference: 'CROWN-2025-0000001',
+						sharePointFolderCreated: 'no'
 					}
 				}
 			};
@@ -204,7 +265,7 @@ describe('controller', () => {
 			};
 
 			const updateRep = buildUpdateRepresentation(
-				{ db: mockDb, logger, getSharePointDrive: () => mockSharePoint },
+				{ db: mockDb, logger, getSharePointDrive: () => mockSharePoint, odwPublisher: { publish: mock.fn() } },
 				mock.fn,
 				mock.fn
 			);
@@ -246,7 +307,7 @@ describe('controller', () => {
 			};
 
 			const updateRep = buildUpdateRepresentation(
-				{ db: mockDb, logger, getSharePointDrive: () => mockSharePoint },
+				{ db: mockDb, logger, getSharePointDrive: () => mockSharePoint, odwPublisher: { publish: mock.fn() } },
 				mock.fn,
 				mock.fn
 			);
@@ -266,11 +327,9 @@ describe('controller', () => {
 			};
 			const mockRes = {
 				locals: {
-					journeyResponse: {
-						answers: {
-							applicationReference: 'CROWN-2025-0000001',
-							sharePointFolderCreated: 'no'
-						}
+					originalAnswers: {
+						applicationReference: 'CROWN-2025-0000001',
+						sharePointFolderCreated: 'no'
 					}
 				}
 			};
@@ -297,7 +356,7 @@ describe('controller', () => {
 			const deleteRepresentationAttachmentsFolderFn = mock.fn();
 
 			const updateRep = buildUpdateRepresentation(
-				{ db: mockDb, logger, getSharePointDrive: () => mockSharePoint },
+				{ db: mockDb, logger, getSharePointDrive: () => mockSharePoint, odwPublisher: { publish: mock.fn() } },
 				moveAttachmentsToCaseFolderFn,
 				deleteRepresentationAttachmentsFolderFn
 			);
@@ -361,7 +420,7 @@ describe('controller', () => {
 			const deleteRepresentationAttachmentsFolderFn = mock.fn();
 
 			const updateRep = buildUpdateRepresentation(
-				{ db: mockDb, logger, getSharePointDrive: () => mockSharePoint },
+				{ db: mockDb, logger, getSharePointDrive: () => mockSharePoint, odwPublisher: { publish: mock.fn() } },
 				moveAttachmentsToCaseFolderFn,
 				deleteRepresentationAttachmentsFolderFn
 			);
@@ -425,7 +484,7 @@ describe('controller', () => {
 			const deleteRepresentationAttachmentsFolderFn = mock.fn();
 
 			const updateRep = buildUpdateRepresentation(
-				{ db: mockDb, logger, getSharePointDrive: () => mockSharePoint },
+				{ db: mockDb, logger, getSharePointDrive: () => mockSharePoint, odwPublisher: { publish: mock.fn() } },
 				moveAttachmentsToCaseFolderFn,
 				deleteRepresentationAttachmentsFolderFn
 			);
@@ -536,9 +595,14 @@ describe('controller', () => {
 				addNewFolder: mock.fn()
 			};
 			const moveAttachmentsToCaseFolderFn = mock.fn();
-
+			const mockOdwPublisher = { publish: mock.fn() };
 			const updateRep = buildUpdateRepresentation(
-				{ db: mockDb, logger, getSharePointDrive: () => mockSharePoint },
+				{
+					db: mockDb,
+					logger,
+					getSharePointDrive: () => mockSharePoint,
+					odwPublisher: mockOdwPublisher
+				},
 				moveAttachmentsToCaseFolderFn
 			);
 
@@ -557,11 +621,9 @@ describe('controller', () => {
 			};
 			const mockRes = {
 				locals: {
-					journeyResponse: {
-						answers: {
-							applicationReference: 'CROWN-2025-0000001',
-							sharePointFolderCreated: 'no'
-						}
+					originalAnswers: {
+						applicationReference: 'CROWN-2025-0000001',
+						sharePointFolderCreated: 'no'
 					}
 				}
 			};
@@ -570,6 +632,9 @@ describe('controller', () => {
 				(err) => {
 					assert.strictEqual(err.name, 'Error');
 					assert.strictEqual(err.message, 'Error updating representation (E1)');
+					assert.strictEqual(mockDb.representation.update.mock.callCount(), 1);
+					assert.strictEqual(mockOdwPublisher.publish.mock.callCount(), 0);
+
 					return true;
 				}
 			);
