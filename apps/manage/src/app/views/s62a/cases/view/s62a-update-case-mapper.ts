@@ -302,6 +302,12 @@ export class S62aCaseUpdateMapper {
 
 		if (this.hasAnswer('hasSecondaryLpa')) {
 			input.hasSecondaryLpa = yesNoToBoolean(ans.hasSecondaryLpa);
+
+			// 	We want to disconnect any Secondary LPA when we set the value to No,
+			// so that a regular LPA can take that name instead.
+			if (input.hasSecondaryLpa === false) {
+				input.SecondaryLpa = { disconnect: true };
+			}
 		}
 
 		if (this.hasAnswer('representationsPeriod')) {
