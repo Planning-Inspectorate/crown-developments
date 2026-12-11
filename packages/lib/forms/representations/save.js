@@ -23,12 +23,14 @@ import { getStringParam } from '../../util/params.ts';
  * @param {string} opts.applicationReference - reference of the application
  * @param {function} [opts.uniqueReferenceFn] - optional function used for testing
  * @param {function} [opts.moveAttachmentsFn] - optional function to move attachments to case folder for testing
+ * @param {function} [opts.deleteRepresentationFolderFn] - optional function to delete representation folder for testing
  * @param {function} [opts.notificationFn] - optional function to send a notification after saving
+ * @param {function} [opts.publishFn] - optional function called with the saved representation to publish it
  * @param {import('express').Request} req
  * @param {import('express').Response} res
  */
-export async function saveRepresentation(
-	{
+export async function saveRepresentation(opts, req, res) {
+	const {
 		service,
 		journeyId,
 		checkYourAnswersUrl,
@@ -37,11 +39,10 @@ export async function saveRepresentation(
 		uniqueReferenceFn = uniqueReference,
 		moveAttachmentsFn = moveAttachmentsToCaseFolder,
 		deleteRepresentationFolderFn = deleteRepresentationAttachmentsFolder,
-		notificationFn = null
-	},
-	req,
-	res
-) {
+		notificationFn = null,
+		publishFn = null
+	} = opts;
+
 	const { db, logger, appName } = service;
 
 	const idKey = 'id' in req.params ? 'id' : 'applicationId';
@@ -72,8 +73,9 @@ export async function saveRepresentation(
 		throw new Error('No representation attachments found in answers');
 	}
 
+	let savedRepresentation;
 	try {
-		await db.$transaction(async ($tx) => {
+		savedRepresentation = await db.$transaction(async ($tx) => {
 			representationReference = await uniqueReferenceFn($tx);
 			logger.info({ representationReference }, 'adding a new representation');
 			const representationResponse = await $tx.representation.create({
@@ -93,6 +95,7 @@ export async function saveRepresentation(
 				});
 				logger.info({ representationReference }, 'added representation attachments');
 			}
+			return representationResponse;
 		});
 	} catch (error) {
 		wrapPrismaError({
@@ -103,6 +106,9 @@ export async function saveRepresentation(
 		});
 	}
 
+	if (publishFn && representationReference) {
+		await publishFn(savedRepresentation);
+	}
 	if (notificationFn) {
 		await notificationFn(service, answers, id, representationReference);
 	}
