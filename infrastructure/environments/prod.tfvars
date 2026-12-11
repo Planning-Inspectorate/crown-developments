@@ -78,6 +78,7 @@ apps_config = {
     templates = {
       test_template_id                        = ""
       pre_ack_template_id                     = "c01e9c05-ecb9-4517-a7ee-a8f971b7f7ff"
+      pre_ack_pre_app_template_id             = "fc28268d-5ac5-405d-a4ad-c7efa7b3efea"
       ack_rep_template_id                     = "4911468b-5275-4ec6-9160-e5effe3b9ac0"
       ack_pre_app_template_id                 = "d521a5ac-c49b-49d7-a8eb-45e17f9ed8cb"
       app_decision_template_id                = "80d65b13-7db2-485f-9c2f-0f7f1436f9ed"

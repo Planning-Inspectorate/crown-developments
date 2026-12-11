@@ -124,7 +124,8 @@ describe('S62aManageNotificationService', () => {
 			const result = await service.processAcknowledgementPreNotification(
 				answers({ notificationReceivedDate: undefined }),
 				'REF-123',
-				emailObject
+				emailObject,
+				false
 			);
 
 			assert.strictEqual(result.wasSent, false);
@@ -133,7 +134,12 @@ describe('S62aManageNotificationService', () => {
 
 		it('returns wasSent: false and logs a warning when the notify client is null', async () => {
 			const nullClientService = new S62aManageNotificationService(null, mockLogger);
-			const result = await nullClientService.processAcknowledgementPreNotification(answers(), 'REF-123', emailObject);
+			const result = await nullClientService.processAcknowledgementPreNotification(
+				answers(),
+				'REF-123',
+				emailObject,
+				false
+			);
 
 			assert.strictEqual(result.wasSent, false);
 			assert.strictEqual((mockLogger.warn as any).mock.calls.length, 1);
@@ -144,7 +150,8 @@ describe('S62aManageNotificationService', () => {
 			const result = await service.processAcknowledgementPreNotification(
 				answers({ manageAgentContactDetails: [], manageApplicantContactDetails: [] }),
 				'REF-123',
-				emailObject
+				emailObject,
+				false
 			);
 
 			assert.strictEqual(result.wasSent, false);
@@ -162,7 +169,7 @@ describe('S62aManageNotificationService', () => {
 				]
 			});
 
-			const result = await service.processAcknowledgementPreNotification(caseAnswers, 'REF-123', emailObject);
+			const result = await service.processAcknowledgementPreNotification(caseAnswers, 'REF-123', emailObject, false);
 
 			assert.strictEqual(result.wasSent, true);
 			assert.strictEqual((mockNotifyClient.sendAcknowledgePreNotificationToMany as any).mock.calls.length, 1);
@@ -181,7 +188,7 @@ describe('S62aManageNotificationService', () => {
 				]
 			});
 
-			const result = await service.processAcknowledgementPreNotification(caseAnswers, 'REF-123', emailObject);
+			const result = await service.processAcknowledgementPreNotification(caseAnswers, 'REF-123', emailObject, false);
 
 			assert.strictEqual(result.wasSent, true);
 			const [contacts] = (mockNotifyClient.sendAcknowledgePreNotificationToMany as any).mock.calls[0].arguments;
@@ -196,7 +203,7 @@ describe('S62aManageNotificationService', () => {
 				]
 			});
 
-			const result = await service.processAcknowledgementPreNotification(caseAnswers, 'REF-123', emailObject);
+			const result = await service.processAcknowledgementPreNotification(caseAnswers, 'REF-123', emailObject, false);
 
 			assert.strictEqual(result.wasSent, true);
 			const [contacts] = (mockNotifyClient.sendAcknowledgePreNotificationToMany as any).mock.calls[0].arguments;
@@ -209,7 +216,7 @@ describe('S62aManageNotificationService', () => {
 				manageAgentContactDetails: [{ agentContactEmail: 'agent@test.com' }]
 			});
 
-			await service.processAcknowledgementPreNotification(caseAnswers, 'REF-123', emailObject);
+			await service.processAcknowledgementPreNotification(caseAnswers, 'REF-123', emailObject, true);
 
 			const [, options] = (mockNotifyClient.sendAcknowledgePreNotificationToMany as any).mock.calls[0].arguments;
 			assert.strictEqual(options.s62aEmail, 'major.email');
@@ -221,7 +228,7 @@ describe('S62aManageNotificationService', () => {
 				manageAgentContactDetails: [{ agentContactEmail: 'agent@test.com' }]
 			});
 
-			await service.processAcknowledgementPreNotification(caseAnswers, 'REF-123', emailObject);
+			await service.processAcknowledgementPreNotification(caseAnswers, 'REF-123', emailObject, true);
 
 			const [, options] = (mockNotifyClient.sendAcknowledgePreNotificationToMany as any).mock.calls[0].arguments;
 			assert.strictEqual(options.s62aEmail, 'non.major');
@@ -236,7 +243,7 @@ describe('S62aManageNotificationService', () => {
 			});
 
 			await assert.rejects(
-				() => service.processAcknowledgementPreNotification(caseAnswers, 'REF-123', emailObject),
+				() => service.processAcknowledgementPreNotification(caseAnswers, 'REF-123', emailObject, false),
 				(err: Error) => {
 					assert.strictEqual(err.message, 'Error encountered during email notification dispatch');
 					assert.strictEqual(err.cause, error);

@@ -7,7 +7,11 @@ import type {
 } from '@pins/crowndev-lib/govnotify/s62a/s62a-gov-notify-client.ts';
 import type { S62aCreateCaseAnswers } from '../create-a-case/s62a-case-mapper.ts';
 import type { Logger } from 'pino';
-import { CONTACT_ROLES_ID, MAJOR_OR_NON_MAJOR_ID } from '@pins/crowndev-database/src/seed/s62a/data-static.ts';
+import {
+	CONTACT_ROLES_ID,
+	MAJOR_OR_NON_MAJOR_ID,
+	PRE_APPLICATION_OR_APPLICATION_ID
+} from '@pins/crowndev-database/src/seed/s62a/data-static.ts';
 import type { AgentContactAnswer, ApplicantContactAnswer } from './party-types.ts';
 import type { AuditData } from '@pins/crowndev-lib/govnotify/gov-notify-client.ts';
 import { formatAddress } from '@pins/crowndev-lib/util/audit-formatters.ts';
@@ -107,12 +111,13 @@ export class S62aManageNotificationService {
 	 * or when the date is added for the first time on update.
 	 */
 	public async processAcknowledgementPreNotification(
-		answers: S62aCreateCaseAnswers,
+		answers: S62aCreateCaseAnswers | UpdateCaseAnswers,
 		reference: string,
 		emails: {
 			major?: string;
 			nonMajor?: string;
-		}
+		},
+		isFromCreateCase: boolean
 	): Promise<{ wasSent: boolean; auditData?: AuditData[] }> {
 		if (!answers.notificationReceivedDate) {
 			return { wasSent: false };
@@ -129,18 +134,26 @@ export class S62aManageNotificationService {
 			return { wasSent: false };
 		}
 
-		const s62aEmail =
-			answers.applicationClassification === MAJOR_OR_NON_MAJOR_ID.MAJOR ? emails.major : emails.nonMajor;
+		const classification =
+			(this.isCreateCase(answers, isFromCreateCase) ? answers.applicationClassification : answers.classificationId) ||
+			MAJOR_OR_NON_MAJOR_ID.MAJOR;
+
+		const s62aEmail = classification === MAJOR_OR_NON_MAJOR_ID.MAJOR ? emails.major : emails.nonMajor;
 
 		if (!s62aEmail) {
 			this.logger.warn({ reference }, `No return email address configured ${reference}`);
 			return { wasSent: false };
 		}
 
+		const applicationPhase =
+			(this.isCreateCase(answers, isFromCreateCase) ? answers.applicationPhase : answers.applicationPhaseId) ||
+			PRE_APPLICATION_OR_APPLICATION_ID.APPLICATION;
+
 		try {
 			const auditData = await this.notifyClient.sendAcknowledgePreNotificationToMany(notificationContacts, {
 				reference,
-				s62aEmail
+				s62aEmail,
+				applicationPhase
 			});
 
 			this.logger.info({ reference }, 'Acknowledgement pre-notification emails dispatched successfully');
@@ -819,5 +832,16 @@ export class S62aManageNotificationService {
 		return answers.siteAddress
 			? formatAddress(answers.siteAddress)
 			: 'Easting: ' + answers.siteEasting + ', Northing: ' + answers.siteNorthing;
+	}
+
+	/**
+	 * Some functions can be called from create-a-case and update-case, so we need to check if the answers
+	 * provided are of the relevant type.
+	 */
+	private isCreateCase(
+		_answers: UpdateCaseAnswers | S62aCreateCaseAnswers,
+		isFromCreateCase: boolean
+	): _answers is S62aCreateCaseAnswers {
+		return isFromCreateCase;
 	}
 }

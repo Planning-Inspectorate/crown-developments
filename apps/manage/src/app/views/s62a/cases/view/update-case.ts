@@ -312,7 +312,8 @@ export function acknowledgePreNotificationEmail(
 	const emailPromise = notificationService.processAcknowledgementPreNotification(
 		mergedAnswers,
 		previousCase.reference,
-		{ major: service.s62aMajorContactEmail, nonMajor: service.s62aNonMajorContactEmail }
+		{ major: service.s62aMajorContactEmail, nonMajor: service.s62aNonMajorContactEmail },
+		false
 	);
 
 	sendNotificationFn(
