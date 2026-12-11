@@ -163,13 +163,18 @@ model CrownDevelopment {
 /// The main case model for S62A cases, contains the core data fields.
 /// But others will be in reference tables.
 model S62aCase {
-  id                  String    @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
-  reference           String    @unique
-  historicalReference String?   @db.NVarChar(50)
-  createdDate         DateTime  @default(now())
+  id                  String                  @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
+  /// The case's S62aSharedCaseDetails. Filled in by the data copy script and made required, with its
+  /// relation, in the next release. Not used by the app yet.
+  sharedDetailsId     String?                 @db.UniqueIdentifier
+  /// Shared details of the applications linked to this pre-application case (from the next release)
+  LinkedSharedDetails S62aSharedCaseDetails[] @relation("S62aSharedDetailsLinkedPreApplication")
+  reference           String                  @unique
+  historicalReference String?                 @db.NVarChar(50)
+  createdDate         DateTime                @default(now())
   updatedDate         DateTime?
-  description         String    @db.NVarChar(2000)
-  likelyIssues        String?   @db.NVarChar(1000)
+  description         String                  @db.NVarChar(2000)
+  likelyIssues        String?                 @db.NVarChar(1000)
 
   /// Migration specific fields
   publishedToLegacyGovUk Boolean? @default(false)
@@ -323,6 +328,128 @@ model S62aCase {
   siteVisitNotificationEmailSent          Boolean? @default(false)
 }
 
+/// The details of an S62A case that aren't specific to one case, such as the description, site, LPA,
+/// applicant and case team. Their dates are in S62aSharedDates.
+///
+/// Every case points at one of these records. The two cases of a connected application (planning permission
+/// and listed building consent) point at the same one, so these details are stored once and stay the same
+/// for both. Details that can differ between the two cases (such as status, LPA reference and fees) stay on
+/// S62aCase.
+model S62aSharedCaseDetails {
+  id           String  @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
+  description  String  @db.NVarChar(2000)
+  likelyIssues String? @db.NVarChar(1000)
+
+  classificationId String?
+  Classification   S62aClassification?   @relation(fields: [classificationId], references: [id])
+  specialismId     String?
+  Specialism       Specialism?           @relation(fields: [specialismId], references: [id])
+  categoryId       String?
+  Category         S62aCategory?         @relation(fields: [categoryId], references: [id])
+  /// Procedure reuses the shared ApplicationProcedure table; S62A only permits
+  /// Hearing and Written representations — enforced in the question options, not the DB.
+  procedureId      String?
+  Procedure        ApplicationProcedure? @relation(fields: [procedureId], references: [id])
+  applicantTypeId  String?
+  ApplicantType    S62aApplicantType?    @relation(fields: [applicantTypeId], references: [id])
+
+  hasAgent Boolean @default(false)
+
+  /// Fields to do with personas linked to the shared details (e.g. LPA, applicant etc.)
+  lpaId                 String         @db.UniqueIdentifier
+  Lpa                   Lpa            @relation("PrimaryLpa", fields: [lpaId], references: [id], onUpdate: NoAction, onDelete: NoAction)
+  lpaContactId          String?        @db.UniqueIdentifier
+  LpaContact            Contact?       @relation("PrimaryLpaContact", fields: [lpaContactId], references: [id], onUpdate: NoAction, onDelete: NoAction)
+  hasSecondaryLpa       Boolean        @default(false)
+  secondaryLpaId        String?        @db.UniqueIdentifier
+  SecondaryLpa          Lpa?           @relation("SecondaryLpa", fields: [secondaryLpaId], references: [id], onUpdate: NoAction, onDelete: NoAction)
+  secondaryLpaContactId String?        @db.UniqueIdentifier
+  SecondaryLpaContact   Contact?       @relation("SecondaryLpaContact", fields: [secondaryLpaContactId], references: [id], onUpdate: NoAction, onDelete: NoAction)
+  inspectorBandId       String?
+  InspectorBand         InspectorBand? @relation(fields: [inspectorBandId], references: [id])
+
+  // EIA fields
+  eiaScreening        Boolean?
+  eiaScreeningOutcome Boolean?
+
+  // Press Notice Fields
+  pressNoticePlaced    String? @db.NVarChar(250)
+  pressNoticeReference String? @db.NVarChar(250)
+
+  /// Site area fields
+  siteAddressId               String?       @db.UniqueIdentifier
+  SiteAddress                 Address?      @relation(fields: [siteAddressId], references: [id], onUpdate: NoAction, onDelete: NoAction)
+  siteEasting                 Int?
+  siteNorthing                Int?
+  siteAreaInSquareMetres      Decimal?
+  siteAreaOriginalUnitId      String?
+  SiteAreaOriginalUnit        SiteAreaUnit? @relation(fields: [siteAreaOriginalUnitId], references: [id])
+  siteIsVisibleFromPublicLand Boolean?
+
+  /// Dates that are the same for every case that shares these details. Dates that can differ are on S62aDates.
+  S62aSharedDates S62aSharedDates?
+
+  /// Planning detail fields (Details tab)
+  isGreenBelt          Boolean?
+  healthAndSafetyIssue String?  @db.NVarChar(2000)
+  /// whether liable for a Community Infrastructure Levy (CIL)
+  cilLiable            Boolean?
+  /// how much it is CIL liable for
+  cilAmount            Decimal? @db.Decimal(12, 2)
+  /// whether exempt from biodiversity net gain (BNG)
+  bngExempt            Boolean?
+
+  /// Case Team fields
+  caseOfficerId     String? @db.UniqueIdentifier
+  CaseOfficer       User?   @relation("s62aSharedCaseOfficer", fields: [caseOfficerId], references: [id], onUpdate: NoAction, onDelete: NoAction)
+  planningOfficerId String? @db.UniqueIdentifier
+  PlanningOfficer   User?   @relation("s62aSharedPlanningOfficer", fields: [planningOfficerId], references: [id], onUpdate: NoAction, onDelete: NoAction)
+  /// Inspector responsible for reading/reviewing the decision before it is sent out
+  readerId          String? @db.UniqueIdentifier
+  Reader            User?   @relation("s62aSharedReader", fields: [readerId], references: [id], onUpdate: NoAction, onDelete: NoAction)
+
+  // Pre app details (pre app tab)
+  preApplicationAdviceId  String?
+  PreApplicationAdvice    S62aPreApplicationAdvice? @relation(fields: [preApplicationAdviceId], references: [id])
+  preApplicationReference String?
+
+  /// Linked PINS pre-application case, only used when advice was given by PINS
+  preApplicationCaseId String?   @db.UniqueIdentifier
+  PreApplicationCase   S62aCase? @relation("S62aSharedDetailsLinkedPreApplication", fields: [preApplicationCaseId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  // Waste details
+  wasteActivitiesDescription   String?  @db.NVarChar(1000)
+  isWasteManagementDevelopment Boolean?
+
+  /// The cases and the shared child tables (applicants, inspectors, waste types, events, residential,
+  /// non-residential and vehicle parking) are linked to these details in the next release, once the
+  /// data has been copied across.
+}
+
+/// Dates that are the same for every case that shares the same S62aSharedCaseDetails
+model S62aSharedDates {
+  id              String                @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
+  sharedDetailsId String                @unique @db.UniqueIdentifier
+  SharedDetails   S62aSharedCaseDetails @relation(fields: [sharedDetailsId], references: [id])
+
+  applicationReceivedDate            DateTime?
+  lpaQuestionnaireSentDate           DateTime?
+  targetPublishDate                  DateTime?
+  pressNoticeDate                    DateTime?
+  siteNoticeByLpaDate                DateTime?
+  interimFindingsDate                DateTime?
+  targetDecisionDate                 DateTime?
+  extendedTargetDecisionDate         DateTime?
+  recoveredDate                      DateTime?
+  withdrawnDate                      DateTime?
+  turnedAwayDate                     DateTime?
+  environmentalStatementReceivedDate DateTime?
+  preApplicationReceivedDate         DateTime?
+  preApplicationAdviceIssuedDate     DateTime?
+  decisionDate                       DateTime?
+  recoveredReportSentDate            DateTime?
+}
+
 model S62aVehicleParkingCategory {
   id             String               @id @db.NVarChar(50)
   displayName    String               @db.NVarChar(100)
@@ -331,9 +458,12 @@ model S62aVehicleParkingCategory {
 
 /// Vehicle parking entries for S62A cases (manage-list)
 model S62aVehicleParking {
-  id         String   @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
-  s62aCaseId String   @db.UniqueIdentifier
-  S62aCase   S62aCase @relation(fields: [s62aCaseId], references: [id], onUpdate: NoAction, onDelete: NoAction)
+  id              String   @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
+  /// The case's S62aSharedCaseDetails. Filled in by the data copy script and made required, with its
+  /// relation, in the next release. Not used by the app yet.
+  sharedDetailsId String?  @db.UniqueIdentifier
+  s62aCaseId      String   @db.UniqueIdentifier
+  S62aCase        S62aCase @relation(fields: [s62aCaseId], references: [id], onUpdate: NoAction, onDelete: NoAction)
 
   vehicleType      String                     @db.NVarChar(50)
   VehicleType      S62aVehicleParkingCategory @relation(fields: [vehicleType], references: [id], onUpdate: NoAction, onDelete: NoAction)
@@ -346,9 +476,10 @@ model S62aVehicleParking {
 
 model S62aApplicantType {
   /// unique machine-readable name, not generated, e.g. "organisation"
-  id          String     @id
-  displayName String?
-  S62aCases   S62aCase[]
+  id                    String                  @id
+  displayName           String?
+  S62aCases             S62aCase[]
+  S62aSharedCaseDetails S62aSharedCaseDetails[]
 }
 
 model S62aFees {
@@ -413,9 +544,12 @@ model S62aDates {
 
 /// Event details for an S62A case (hearing and site visit)
 model S62aEvent {
-  id         String   @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
-  s62aCaseId String   @unique @db.UniqueIdentifier
-  S62aCase   S62aCase @relation(fields: [s62aCaseId], references: [id])
+  id              String   @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
+  /// The case's S62aSharedCaseDetails. Filled in by the data copy script and made required, with its
+  /// relation, in the next release. Not used by the app yet.
+  sharedDetailsId String?  @db.UniqueIdentifier
+  s62aCaseId      String   @unique @db.UniqueIdentifier
+  S62aCase        S62aCase @relation(fields: [s62aCaseId], references: [id])
 
   procedureNotificationDate    DateTime?
   hearingDate                  DateTime?
@@ -439,9 +573,12 @@ model S62aEvent {
 
 /// A waste type applicable to an S62A development, with its capacity and throughput
 model S62aCaseWasteType {
-  id         String   @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
-  s62aCaseId String   @db.UniqueIdentifier
-  S62aCase   S62aCase @relation(fields: [s62aCaseId], references: [id], onUpdate: NoAction, onDelete: NoAction)
+  id              String   @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
+  /// The case's S62aSharedCaseDetails. Filled in by the data copy script and made required, with its
+  /// relation, in the next release. Not used by the app yet.
+  sharedDetailsId String?  @db.UniqueIdentifier
+  s62aCaseId      String   @db.UniqueIdentifier
+  S62aCase        S62aCase @relation(fields: [s62aCaseId], references: [id], onUpdate: NoAction, onDelete: NoAction)
 
   wasteTypeId String
   WasteType   S62aWasteType @relation(fields: [wasteTypeId], references: [id], onUpdate: NoAction, onDelete: NoAction)
@@ -478,9 +615,12 @@ model S62aWasteUnit {
 
 /// Residential details for an S62A case
 model S62aResidential {
-  id         String   @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
-  s62aCaseId String   @unique @db.UniqueIdentifier
-  S62aCase   S62aCase @relation(fields: [s62aCaseId], references: [id])
+  id              String   @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
+  /// The case's S62aSharedCaseDetails. Filled in by the data copy script and made required, with its
+  /// relation, in the next release. Not used by the app yet.
+  sharedDetailsId String?  @db.UniqueIdentifier
+  s62aCaseId      String   @unique @db.UniqueIdentifier
+  S62aCase        S62aCase @relation(fields: [s62aCaseId], references: [id])
 
   hasResidentialUnitsChange Boolean?
   hasExistingHousing        Boolean?
@@ -491,9 +631,12 @@ model S62aResidential {
 
 /// Non-residential floorspace details for an S62A case
 model S62aNonResidential {
-  id         String   @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
-  s62aCaseId String   @unique @db.UniqueIdentifier
-  S62aCase   S62aCase @relation(fields: [s62aCaseId], references: [id])
+  id              String   @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
+  /// The case's S62aSharedCaseDetails. Filled in by the data copy script and made required, with its
+  /// relation, in the next release. Not used by the app yet.
+  sharedDetailsId String?  @db.UniqueIdentifier
+  s62aCaseId      String   @unique @db.UniqueIdentifier
+  S62aCase        S62aCase @relation(fields: [s62aCaseId], references: [id])
 
   /// Gates the four derived total rows and the Type of use row on the tab
   hasNonResidentialFloorspaceChange Boolean?
@@ -650,16 +793,18 @@ model S62aSiteVisitType {
 
 model InspectorBand {
   /// unique machine-readable name, not generated, e.g. "band-1"
-  id          String     @id
-  displayName String?
-  S62aCases   S62aCase[]
+  id                    String                  @id
+  displayName           String?
+  S62aCases             S62aCase[]
+  S62aSharedCaseDetails S62aSharedCaseDetails[]
 }
 
 model Specialism {
   /// unique machine-readable name, not generated, e.g. "waste"
-  id          String     @id
-  displayName String?
-  S62aCases   S62aCase[]
+  id                    String                  @id
+  displayName           String?
+  S62aCases             S62aCase[]
+  S62aSharedCaseDetails S62aSharedCaseDetails[]
 }
 
 model S62aStatus {
@@ -673,9 +818,10 @@ model S62aStatus {
 /// we need to know the unit so we can convert it back for the frontend
 model SiteAreaUnit {
   /// unique machine-readable name, not generated, e.g. "hectares"
-  id          String     @id
-  displayName String?
-  S62aCases   S62aCase[]
+  id                    String                  @id
+  displayName           String?
+  S62aCases             S62aCase[]
+  S62aSharedCaseDetails S62aSharedCaseDetails[]
 }
 
 /// The key distinction between the two case types
@@ -689,9 +835,10 @@ model S62aApplicationPhase {
 /// The classification of the case, only needed for applications
 model S62aClassification {
   /// unique machine-readable name, not generated, e.g. "major"
-  id          String     @id
-  displayName String?
-  S62aCases   S62aCase[]
+  id                    String                  @id
+  displayName           String?
+  S62aCases             S62aCase[]
+  S62aSharedCaseDetails S62aSharedCaseDetails[]
 }
 
 /// Application stage for S62A cases
@@ -705,9 +852,10 @@ model S62aStage {
 /// Application category for S62A cases
 model S62aCategory {
   /// unique machine-readable name, not generated, e.g. "major-minerals"
-  id          String     @id
-  displayName String?
-  S62aCases   S62aCase[]
+  id                    String                  @id
+  displayName           String?
+  S62aCases             S62aCase[]
+  S62aSharedCaseDetails S62aSharedCaseDetails[]
 }
 
 /// Whether the case was determined by decision or recommendation
@@ -729,9 +877,10 @@ model S62aDecisionOutcome {
 /// Whether pre-application advice was requested, and from whom
 model S62aPreApplicationAdvice {
   /// unique machine-readable name, not generated, e.g. "pins"
-  id          String     @id
-  displayName String?
-  S62aCases   S62aCase[]
+  id                    String                  @id
+  displayName           String?
+  S62aCases             S62aCase[]
+  S62aSharedCaseDetails S62aSharedCaseDetails[]
 }
 
 /// A person who can be assigned to an S62A case.
@@ -743,23 +892,29 @@ model User {
   /// Id from the legacy system, where no idpUserId could be found during migration
   legacyId  String?
 
-  S62aCaseOfficer       S62aCase[]          @relation("s62aCaseOfficer")
-  S62aPlanningOfficer   S62aCase[]          @relation("s62aPlanningOfficer")
-  S62aAssessorInspector S62aCase[]          @relation("s62aAssessorInspector")
-  S62aReader            S62aCase[]          @relation("s62aReader")
-  S62aInspectors        S62aCaseInspector[]
+  S62aCaseOfficer              S62aCase[]              @relation("s62aCaseOfficer")
+  S62aPlanningOfficer          S62aCase[]              @relation("s62aPlanningOfficer")
+  S62aAssessorInspector        S62aCase[]              @relation("s62aAssessorInspector")
+  S62aReader                   S62aCase[]              @relation("s62aReader")
+  S62aInspectors               S62aCaseInspector[]
+  SharedDetailsCaseOfficer     S62aSharedCaseDetails[] @relation("s62aSharedCaseOfficer")
+  SharedDetailsPlanningOfficer S62aSharedCaseDetails[] @relation("s62aSharedPlanningOfficer")
+  SharedDetailsReader          S62aSharedCaseDetails[] @relation("s62aSharedReader")
 }
 
 /// Inspectors assigned to an S62A case. Applications may have many;
 /// pre-applications are limited to one — enforced in the journey, not the DB.
 model S62aCaseInspector {
-  id            String    @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
-  s62aCaseId    String    @db.UniqueIdentifier
-  S62aCase      S62aCase  @relation(fields: [s62aCaseId], references: [id], onUpdate: NoAction, onDelete: NoAction)
-  userId        String    @db.UniqueIdentifier
-  User          User      @relation(fields: [userId], references: [id], onUpdate: NoAction, onDelete: NoAction)
-  assignedDate  DateTime?
-  appointedDate DateTime?
+  id              String    @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
+  /// The case's S62aSharedCaseDetails. Filled in by the data copy script and made required, with its
+  /// relation, in the next release. Not used by the app yet.
+  sharedDetailsId String?   @db.UniqueIdentifier
+  s62aCaseId      String    @db.UniqueIdentifier
+  S62aCase        S62aCase  @relation(fields: [s62aCaseId], references: [id], onUpdate: NoAction, onDelete: NoAction)
+  userId          String    @db.UniqueIdentifier
+  User            User      @relation(fields: [userId], references: [id], onUpdate: NoAction, onDelete: NoAction)
+  assignedDate    DateTime?
+  appointedDate   DateTime?
 
   @@unique([s62aCaseId, userId])
   @@index([s62aCaseId])
@@ -777,7 +932,10 @@ model S62aToApplicantRole {
 /// Represents the relationship between S62A applications and their Applicants (Organisation OR Contact)
 /// Follows the "Exclusive Arc" architecture where this is a join table from S62A to Organisation or S62A to Contacts directly
 model S62aToApplicant {
-  id String @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
+  id              String  @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
+  /// The case's S62aSharedCaseDetails. Filled in by the data copy script and made required, with its
+  /// relation, in the next release. Not used by the app yet.
+  sharedDetailsId String? @db.UniqueIdentifier
 
   s62aId String   @db.UniqueIdentifier
   S62A   S62aCase @relation(fields: [s62aId], references: [id], onUpdate: NoAction, onDelete: NoAction)
@@ -930,17 +1088,18 @@ model DraftBlobWithdrawalRequestDocument {
 /// Address represents an address of a property or place
 model Address {
   /// internal identifier
-  id               String             @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
-  line1            String?
-  line2            String?
-  townCity         String?
-  county           String?
-  postcode         String?
-  Contact          Contact[]
-  Lpa              Lpa[]
-  CrownDevelopment CrownDevelopment[]
-  Organisation     Organisation[]
-  s62Acases        S62aCase[]
+  id                    String                  @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
+  line1                 String?
+  line2                 String?
+  townCity              String?
+  county                String?
+  postcode              String?
+  Contact               Contact[]
+  Lpa                   Lpa[]
+  CrownDevelopment      CrownDevelopment[]
+  Organisation          Organisation[]
+  s62Acases             S62aCase[]
+  s62aSharedCaseDetails S62aSharedCaseDetails[]
 }
 
 /// Application History represents the audit events for this app
@@ -1043,6 +1202,8 @@ model Contact {
   SecondaryS62aCases                    S62aCase[]              @relation("SecondaryLpaContact")
   S62aRepresentationsSubmittedByContact S62aRepresentation[]    @relation("S62aRepresentationSubmittedByContact")
   S62aRepresentations                   S62aRepresentation[]    @relation("S62aRepresentedContacts")
+  PrimaryS62aSharedCaseDetails          S62aSharedCaseDetails[] @relation("PrimaryLpaContact")
+  SecondaryS62aSharedCaseDetails        S62aSharedCaseDetails[] @relation("SecondaryLpaContact")
 }
 
 /// OrganisationToContact represents the relationship between Organisations and Contacts
@@ -1071,14 +1232,16 @@ model Lpa {
   Address         Address? @relation(fields: [addressId], references: [id])
 
   /// Horizon LPA identifier
-  pinsCode                  String?
+  pinsCode                       String?
   /// ONS LPA identifier
-  onsCode                   String?
-  CrownDevelopment          CrownDevelopment[] @relation("PrimaryLpa")
-  SecondaryCrownDevelopment CrownDevelopment[] @relation("SecondaryLpa")
-  NotifyEmail               NotifyEmail[]
-  S62aCases                 S62aCase[]         @relation("PrimaryLpa")
-  SecondaryS62aCases        S62aCase[]         @relation("SecondaryLpa")
+  onsCode                        String?
+  CrownDevelopment               CrownDevelopment[]      @relation("PrimaryLpa")
+  SecondaryCrownDevelopment      CrownDevelopment[]      @relation("SecondaryLpa")
+  NotifyEmail                    NotifyEmail[]
+  S62aCases                      S62aCase[]              @relation("PrimaryLpa")
+  SecondaryS62aCases             S62aCase[]              @relation("SecondaryLpa")
+  S62aSharedCaseDetails          S62aSharedCaseDetails[] @relation("PrimaryLpa")
+  SecondaryS62aSharedCaseDetails S62aSharedCaseDetails[] @relation("SecondaryLpa")
 }
 
 /// Event represents an event in relation to an application, such as a hearing or an inquiry
@@ -1288,10 +1451,11 @@ model ApplicationStage {
 /// ApplicationProcedure represents the procedure type an application will follow
 model ApplicationProcedure {
   /// unique machine-readable name, not generated, e.g. "inquiry"
-  id               String             @id
-  displayName      String?
-  CrownDevelopment CrownDevelopment[]
-  S62aCases        S62aCase[]
+  id                    String                  @id
+  displayName           String?
+  CrownDevelopment      CrownDevelopment[]
+  S62aCases             S62aCase[]
+  S62aSharedCaseDetails S62aSharedCaseDetails[]
 }
 
 /// Category represents a hierarchy of categories that may apply to an application
