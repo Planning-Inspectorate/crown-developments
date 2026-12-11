@@ -13,6 +13,7 @@ import {
 } from '@pins/crowndev-lib/util/handle-attachments.js';
 import { REPRESENTATION_STATUS_ID } from '@pins/crowndev-database/src/seed/data-static.ts';
 import { getRepresentationWithdrawalRequestsFolder } from '../withdraw/controller.js';
+import { representationOdwInclude } from '../../../../../../service/messaging/mappers/written-representations.mapper.ts';
 
 /**
  * @param {import('#service').ManageService} service
@@ -21,7 +22,7 @@ import { getRepresentationWithdrawalRequestsFolder } from '../withdraw/controlle
  * @returns {import('@planning-inspectorate/dynamic-forms/src/controller.js').SaveDataFn}
  */
 export function buildUpdateRepresentation(
-	{ db, logger, getSharePointDrive },
+	{ db, logger, getSharePointDrive, odwPublisher },
 	moveAttachmentsToCaseFolderFn = moveAttachmentsToCaseFolder,
 	deleteRepresentationAttachmentsFolderFn = deleteRepresentationAttachmentsFolder
 ) {
@@ -163,10 +164,12 @@ export function buildUpdateRepresentation(
 		const updateInput = editsToDatabaseUpdates(toSave, fullViewModel);
 		logger.info({ id, representationRef, fields: Object.keys(toSave) }, 'update representation input');
 
+		let updatedRepresentation;
 		try {
-			await db.representation.update({
+			updatedRepresentation = await db.representation.update({
 				where: { reference: representationRef },
-				data: updateInput
+				data: updateInput,
+				include: representationOdwInclude
 			});
 		} catch (error) {
 			wrapPrismaError({
@@ -176,6 +179,14 @@ export function buildUpdateRepresentation(
 				logParams: { id, representationRef }
 			});
 		}
+		await odwPublisher.publish(
+			'written-representation',
+			{
+				...updatedRepresentation,
+				Application: { reference: fullViewModel.applicationReference }
+			},
+			'update'
+		);
 		clearSessionData(req, representationRef, req.params.section, 'files');
 		addRepUpdatedSession(req, representationRef);
 	};

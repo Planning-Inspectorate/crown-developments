@@ -86,7 +86,7 @@ describe('written representations', () => {
 				/must be a single string value/
 			);
 		});
-		it('should should 404 for invalid id', async () => {
+		it('should return 404 for invalid id', async () => {
 			const mockReq = { params: { id: 'abc-123' } };
 			const saveRepresentationController = buildSaveRepresentationController({});
 			await assertRenders404Page(saveRepresentationController, mockReq, false);
@@ -140,8 +140,16 @@ describe('written representations', () => {
 				}
 			};
 			const getSharePointDrive = mock.fn(() => () => null);
-			const saveRepresentationController = buildSaveRepresentationController({ db: mockDb, getSharePointDrive });
+			const mockOdwPublisher = { publish: mock.fn() };
+			const saveRepresentationController = buildSaveRepresentationController({
+				db: mockDb,
+				getSharePointDrive,
+				odwPublisher: mockOdwPublisher
+			});
+
 			await saveRepresentationController(mockReq, mockRes);
+
+			assert.strictEqual(mockOdwPublisher.publish.mock.callCount(), 0);
 			assert.deepStrictEqual(
 				mockReq.session.cases[mockReq.params.id].representationError.text[0].text,
 				'Please complete all sections before submitting'
@@ -165,10 +173,17 @@ describe('written representations', () => {
 					}
 				}
 			};
+			const savedRepresentation = {
+				id: 'representation-1',
+				reference: 'AAAAA-BBBBB',
+				comment: 'Saved comment'
+			};
+			const mockOdwPublisher = { publish: mock.fn() };
+
 			const mockDb = {
 				$transaction: mock.fn((fn) => fn(mockDb)),
 				representation: {
-					create: mock.fn(),
+					create: mock.fn(() => savedRepresentation),
 					count: mock.fn()
 				},
 				crownDevelopment: {
@@ -184,7 +199,8 @@ describe('written representations', () => {
 				{
 					db: mockDb,
 					logger: mockLogger(),
-					getSharePointDrive
+					getSharePointDrive,
+					odwPublisher: mockOdwPublisher
 				},
 				mockUniqueReferenceFn,
 				mockMoveAttachmentsFn,
@@ -200,6 +216,59 @@ describe('written representations', () => {
 				`/cases/${mockReq.params.id}/manage-representations/add-representation/success`
 			);
 		});
+
+		it('should publish the saved representation to ODW with a create event', async () => {
+			const mockReq = {
+				params: { id: 'cfe3dc29-1f63-45e6-81dd-da8183842bf8' },
+				session: {}
+			};
+			const mockRes = {
+				redirect: mock.fn(),
+				locals: {
+					journeyResponse: { answers: {} },
+					journey: { isComplete: mock.fn(() => true) }
+				}
+			};
+			const savedRepresentation = {
+				id: 'representation-1',
+				reference: 'AAAAA-BBBBB',
+				comment: 'Saved comment'
+			};
+			const mockDb = {
+				$transaction: mock.fn((fn) => fn(mockDb)),
+				representation: {
+					create: mock.fn(() => savedRepresentation)
+				},
+				crownDevelopment: {
+					findUnique: mock.fn(() => ({ reference: 'ref-1' }))
+				}
+			};
+			const mockOdwPublisher = { publish: mock.fn() };
+			const saveRepresentationController = buildSaveRepresentationController(
+				{
+					db: mockDb,
+					logger: mockLogger(),
+					getSharePointDrive: mock.fn(() => () => null),
+					odwPublisher: mockOdwPublisher
+				},
+				mock.fn(() => 'AAAAA-BBBBB'),
+				mock.fn(),
+				mock.fn()
+			);
+
+			await saveRepresentationController(mockReq, mockRes);
+
+			assert.strictEqual(mockOdwPublisher.publish.mock.callCount(), 1);
+			assert.deepStrictEqual(mockOdwPublisher.publish.mock.calls[0].arguments, [
+				'written-representation-update',
+				{
+					...savedRepresentation,
+					Application: { reference: 'ref-1' }
+				},
+				'create'
+			]);
+		});
+
 		it('should wrap prisma errors if it fails to create a new representation', async () => {
 			const mockReq = {
 				params: { id: 'cfe3dc29-1f63-45e6-81dd-da8183842bf8' },
@@ -214,12 +283,17 @@ describe('written representations', () => {
 					}
 				}
 			};
+			const mockOdwPublisher = { publish: mock.fn() };
 			const mockDb = {
-				$transaction: mock.fn(() => {
+				$transaction: mock.fn(async (fn) => {
+					await fn(mockDb);
 					throw new Prisma.PrismaClientKnownRequestError('Error', { code: 'E1' });
 				}),
 				representation: {
-					create: mock.fn(),
+					create: mock.fn(() => ({
+						id: 'representation-1',
+						reference: 'AAAAA-BBBBB'
+					})),
 					count: mock.fn()
 				},
 				crownDevelopment: {
@@ -234,7 +308,8 @@ describe('written representations', () => {
 				{
 					db: mockDb,
 					logger: mockLogger(),
-					getSharePointDrive
+					getSharePointDrive,
+					odwPublisher: mockOdwPublisher
 				},
 				mockUniqueReferenceFn
 			);
@@ -246,8 +321,8 @@ describe('written representations', () => {
 					return true;
 				}
 			);
-			assert.strictEqual(mockDb.representation.create.mock.callCount(), 0);
-			assert.strictEqual(mockRes.redirect.mock.callCount(), 0);
+			assert.strictEqual(mockDb.representation.create.mock.callCount(), 1);
+			assert.strictEqual(mockOdwPublisher.publish.mock.callCount(), 0);
 		});
 		it('should save representation attachments metadata and move files when the representation has attachments when submittedFor is myself', async () => {
 			const mockReq = {
@@ -292,7 +367,8 @@ describe('written representations', () => {
 					create: mock.fn(() => ({
 						id: 'representation-1'
 					})),
-					count: mock.fn(() => 0)
+					count: mock.fn(() => 0),
+					findUnique: mock.fn(() => ({ reference: 'AAAAA-BBBBB', Application: { reference: 'ref-1' } }))
 				},
 				representationDocument: {
 					createMany: mock.fn()
@@ -305,7 +381,13 @@ describe('written representations', () => {
 			};
 			const getSharePointDrive = mock.fn(() => () => null);
 			const deleteRepresentationFolderFn = mock.fn();
-			const service = { db: mockDb, logger, notifyClient: mockNotifyClient, getSharePointDrive };
+			const service = {
+				db: mockDb,
+				logger,
+				notifyClient: mockNotifyClient,
+				getSharePointDrive,
+				odwPublisher: { publish: mock.fn() }
+			};
 			const saveRepresentationController = buildSaveRepresentationController(
 				service,
 				uniqueReferenceFn,
@@ -360,7 +442,8 @@ describe('written representations', () => {
 					create: mock.fn(() => ({
 						id: 'representation-1'
 					})),
-					count: mock.fn(() => 0)
+					count: mock.fn(() => 0),
+					findUnique: mock.fn(() => ({ reference: 'AAAAA-BBBBB', Application: { reference: 'ref-1' } }))
 				},
 				representationDocument: {
 					createMany: mock.fn()
@@ -372,7 +455,13 @@ describe('written representations', () => {
 				sendAcknowledgementOfRepresentation: mock.fn()
 			};
 			const getSharePointDrive = mock.fn(() => () => null);
-			const service = { db: mockDb, logger, notifyClient: mockNotifyClient, getSharePointDrive };
+			const service = {
+				db: mockDb,
+				logger,
+				notifyClient: mockNotifyClient,
+				getSharePointDrive,
+				odwPublisher: { publish: mock.fn() }
+			};
 			const saveRepresentationController = buildSaveRepresentationController(
 				service,
 				uniqueReferenceFn,

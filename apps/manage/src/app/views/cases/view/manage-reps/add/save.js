@@ -65,7 +65,7 @@ export function buildSaveRepresentationController(
 		if (!applicationReference) {
 			return; // notFoundHandler will have been called in getApplicationReference
 		}
-		const { db, logger, notifyClient, getSharePointDrive } = service;
+		const { db, logger, notifyClient, getSharePointDrive, odwPublisher } = service;
 		const sharePointDrive = getSharePointDrive(req.session);
 		await saveRepresentation(
 			{
@@ -76,7 +76,16 @@ export function buildSaveRepresentationController(
 				applicationReference,
 				uniqueReferenceFn,
 				moveAttachmentsFn,
-				deleteRepresentationFolderFn // not used in this context
+				deleteRepresentationFolderFn, // not used in this context
+				publishFn: (representation) =>
+					odwPublisher.publish(
+						'written-representation-update',
+						{
+							...representation,
+							Application: { reference: applicationReference }
+						},
+						'create'
+					)
 			},
 			req,
 			res
