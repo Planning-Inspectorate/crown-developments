@@ -4,6 +4,7 @@ import type { Prisma } from '@pins/crowndev-database/src/client/client.ts';
 import { baseS62ACaseSelect, type ValidatedDbPayload } from '@pins/crowndev-lib/util/shared-view-model.ts';
 import { insertWbr } from '@pins/crowndev-lib/util/string.ts';
 import { APPLICANT_TYPE_ID } from '@pins/crowndev-database/src/seed/s62a/data-static.ts';
+import type { WithSharedDetails } from '@pins/crowndev-lib/util/s62a-shared-details.ts';
 
 export interface S62ADevelopmentExtendedView extends BaseDevelopmentView {
 	applicantDetails: string;
@@ -14,31 +15,39 @@ export interface S62ADevelopmentExtendedView extends BaseDevelopmentView {
 
 export const s62aDevelopmentSelect = {
 	...baseS62ACaseSelect,
-	applicantTypeId: true,
-	S62aToApplicants: {
+	SharedDetails: {
 		select: {
-			roleId: true,
-			Organisation: {
+			...baseS62ACaseSelect.SharedDetails.select,
+			applicantTypeId: true,
+			S62aToApplicants: {
 				select: {
-					name: true
+					roleId: true,
+					Organisation: {
+						select: {
+							name: true
+						}
+					},
+					Contact: {
+						select: {
+							firstName: true,
+							lastName: true
+						}
+					}
 				}
 			},
-			Contact: {
-				select: {
-					firstName: true,
-					lastName: true
-				}
-			}
+			SiteAddress: true,
+			siteEasting: true,
+			siteNorthing: true
 		}
-	},
-	SiteAddress: true,
-	siteEasting: true,
-	siteNorthing: true
+	}
 } satisfies Prisma.S62aCaseSelect;
 
-export type S62ADevelopmentPayload = ValidatedDbPayload<
-	Prisma.S62aCaseGetPayload<{ select: typeof s62aDevelopmentSelect }>
->;
+export type S62aCaseListPayload = Prisma.S62aCaseGetPayload<{ select: typeof s62aDevelopmentSelect }>;
+
+/**
+ * A listed case with its shared details alongside its own fields, as the list view model reads them.
+ */
+export type S62ADevelopmentPayload = ValidatedDbPayload<WithSharedDetails<S62aCaseListPayload>>;
 
 type ExtendedS62AFields = Omit<S62ADevelopmentExtendedView, keyof BaseDevelopmentView>;
 

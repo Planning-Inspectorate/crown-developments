@@ -23,6 +23,7 @@ import {
 } from '@pins/crowndev-database/src/seed/s62a/data-static.ts';
 import { FOLDER_SYNC_RESULT } from '../util/folders.ts';
 import { S62aManageNotificationService } from '../util/notification-service.ts';
+import { nestSharedDetails } from '@pins/crowndev-lib/testing/s62a-shared-details.ts';
 
 type FolderUpdateArgs = { where: { id: string }; data: { deletedAt: Date | null } };
 
@@ -74,7 +75,8 @@ describe('buildS62aUpdateCase', () => {
 				s62aCase: {
 					findUnique: async (args: unknown) => {
 						mockDbSelectCalls.push(args);
-						return caseRecord;
+						// Fixtures are flat; the shared fields are nested under SharedDetails
+						return nestSharedDetails(caseRecord);
 					},
 					update: async (args: unknown) => {
 						mockDbUpdateCalls.push(args);
@@ -151,7 +153,11 @@ describe('buildS62aUpdateCase', () => {
 		const updateArgs = mockDbUpdateCalls[0];
 
 		assert.deepStrictEqual(updateArgs.where, { id: 'case-123' }, 'Should query by the correct case ID');
-		assert.strictEqual(updateArgs.data.description, 'An updated description', 'Should map the description');
+		assert.strictEqual(
+			updateArgs.data.SharedDetails.update.description,
+			'An updated description',
+			'Should map the description onto the shared details'
+		);
 		assert.ok(updateArgs.data.updatedDate instanceof Date, 'Should append a new updatedDate timestamp');
 
 		assert.strictEqual(mockLoggerInfoCalls[1]?.msg, 'S62A case updated successfully', 'Should log success');
@@ -477,7 +483,8 @@ describe('buildS62aUpdateCase', () => {
 				data: { answers }
 			} as unknown as SaveParams);
 
-		const savedTargetPublishDate = () => mockDbUpdateCalls.at(-1).data.S62aDates.upsert.update.targetPublishDate;
+		const savedTargetPublishDate = () =>
+			mockDbUpdateCalls.at(-1).data.SharedDetails.update.S62aSharedDates.upsert.update.targetPublishDate;
 
 		const targetPublishDateEntries = () =>
 			auditEntries.filter((entry) => entry.metadata?.fieldName === 'Target publish date');
@@ -552,7 +559,7 @@ describe('buildS62aUpdateCase', () => {
 				data: { answers }
 			} as unknown as SaveParams);
 
-		const savedEvent = () => mockDbUpdateCalls.at(-1).data.S62aEvent.upsert.update;
+		const savedEvent = () => mockDbUpdateCalls.at(-1).data.SharedDetails.update.S62aEvent.upsert.update;
 
 		const savedArsv = {
 			id: 'case-123',

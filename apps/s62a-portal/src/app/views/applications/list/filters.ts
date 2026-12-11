@@ -31,21 +31,30 @@ export interface ActiveFilterTag {
  * Every LPA that is the primary or secondary LPA of at least one published case,
  * with the number of published cases it appears on. Deliberately ignores any
  * search or filter, so the counts stay the same as the user narrows the list.
+ *
+ * The LPA is stored on the shared details, which connected cases share, so the published cases are
+ * counted through each of the LPA's shared details. That way the counts match the list, which shows cases.
  */
 export async function getLpaOptions(db: S62APortalService['db'], now: Date): Promise<LpaOption[]> {
-	const published: Prisma.S62aCaseWhereInput = buildPublishedWhere(now);
+	const publishedCase: Prisma.S62aCaseWhereInput = buildPublishedWhere(now);
+	const withPublishedCase: Prisma.S62aSharedCaseDetailsWhereInput = { Cases: { some: publishedCase } };
+	const publishedCaseCount = {
+		where: withPublishedCase,
+		select: { _count: { select: { Cases: { where: publishedCase } } } }
+	} satisfies Prisma.Lpa$S62aSharedCaseDetailsArgs;
 
 	const lpas = await db.lpa.findMany({
-		where: { OR: [{ S62aCases: { some: published } }, { SecondaryS62aCases: { some: published } }] },
+		where: {
+			OR: [
+				{ S62aSharedCaseDetails: { some: withPublishedCase } },
+				{ SecondaryS62aSharedCaseDetails: { some: withPublishedCase } }
+			]
+		},
 		select: {
 			id: true,
 			name: true,
-			_count: {
-				select: {
-					S62aCases: { where: published },
-					SecondaryS62aCases: { where: published }
-				}
-			}
+			S62aSharedCaseDetails: publishedCaseCount,
+			SecondaryS62aSharedCaseDetails: publishedCaseCount
 		},
 		orderBy: { name: 'asc' }
 	});
@@ -53,8 +62,12 @@ export async function getLpaOptions(db: S62APortalService['db'], now: Date): Pro
 	return lpas.map((lpa) => ({
 		id: lpa.id,
 		name: lpa.name,
-		count: lpa._count.S62aCases + lpa._count.SecondaryS62aCases
+		count: countCases(lpa.S62aSharedCaseDetails) + countCases(lpa.SecondaryS62aSharedCaseDetails)
 	}));
+}
+
+function countCases(sharedDetails: { _count: { Cases: number } }[]): number {
+	return sharedDetails.reduce((total, details) => total + details._count.Cases, 0);
 }
 
 /**

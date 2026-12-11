@@ -2,6 +2,7 @@ import assert from 'assert';
 import { describe, it } from 'node:test';
 import { buildApplicationInformationPage } from './controller.ts';
 import type { S62APortalService } from '#service';
+import { nestSharedDetails } from '@pins/crowndev-lib/testing/s62a-shared-details.ts';
 
 describe('buildApplicationInformationPage', () => {
 	const validUuid = '123e4567-e89b-12d3-a456-426614174000';
@@ -80,7 +81,7 @@ describe('buildApplicationInformationPage', () => {
 
 		const dbMock = {
 			s62aCase: {
-				findUnique: context.mock.fn(async () => mockDbCase)
+				findUnique: context.mock.fn(async () => nestSharedDetails(mockDbCase))
 			}
 		};
 		const service = { db: dbMock } as unknown as S62APortalService;
@@ -141,7 +142,7 @@ describe('buildApplicationInformationPage', () => {
 
 		const dbMock = {
 			s62aCase: {
-				findUnique: context.mock.fn(async () => mockDbCase)
+				findUnique: context.mock.fn(async () => nestSharedDetails(mockDbCase))
 			}
 		};
 		const service = { db: dbMock } as unknown as S62APortalService;

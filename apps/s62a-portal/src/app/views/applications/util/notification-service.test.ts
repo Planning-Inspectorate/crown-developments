@@ -6,6 +6,7 @@ import type { HaveYourSayViewModel } from '@pins/crowndev-lib/forms/representati
 import type { AuditData } from '@pins/crowndev-lib/govnotify/gov-notify-client.ts';
 import type { S62aGovNotifyClient } from '@pins/crowndev-lib/govnotify/s62a/s62a-gov-notify-client.ts';
 import type { Logger } from 'pino';
+import { nestSharedDetails } from '@pins/crowndev-lib/testing/s62a-shared-details.ts';
 
 /**
  * Helper to generate a baseline of representation answers
@@ -54,7 +55,7 @@ describe('S62aPortalNotificationService', () => {
 
 		mockDb = {
 			s62aCase: {
-				findUnique: mock.fn(async () => defaultCase)
+				findUnique: mock.fn(async () => nestSharedDetails(defaultCase))
 			}
 		} as unknown as PrismaClient;
 
@@ -207,12 +208,14 @@ describe('S62aPortalNotificationService', () => {
 		});
 
 		it('formats easting and northing when SiteAddress is not present', async () => {
-			mockDb.s62aCase.findUnique = mock.fn(async () => ({
-				...defaultCase,
-				SiteAddress: null,
-				siteEasting: 500100,
-				siteNorthing: 200300
-			})) as any;
+			mockDb.s62aCase.findUnique = mock.fn(async () =>
+				nestSharedDetails({
+					...defaultCase,
+					SiteAddress: null,
+					siteEasting: 500100,
+					siteNorthing: 200300
+				})
+			) as any;
 
 			const result = await service.processAcknowledgementRepresentationReceived(
 				answers(),
@@ -228,10 +231,12 @@ describe('S62aPortalNotificationService', () => {
 		});
 
 		it('falls back to an empty string when the case description is null or undefined', async () => {
-			mockDb.s62aCase.findUnique = mock.fn(async () => ({
-				...defaultCase,
-				description: null
-			})) as any;
+			mockDb.s62aCase.findUnique = mock.fn(async () =>
+				nestSharedDetails({
+					...defaultCase,
+					description: null
+				})
+			) as any;
 
 			const result = await service.processAcknowledgementRepresentationReceived(
 				answers(),

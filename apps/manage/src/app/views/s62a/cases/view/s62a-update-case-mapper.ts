@@ -34,7 +34,8 @@ import {
 	AREA_FIELDS,
 	ROOMS_FIELDS,
 	NON_RESIDENTIAL_BOOLEAN_FIELDS,
-	areaFieldName
+	areaFieldName,
+	isSharedDateField
 } from './view-model.ts';
 import {
 	type AgentContactAnswer,
@@ -50,6 +51,20 @@ import { toDecimalOrNull, toIntOrNull } from '@pins/crowndev-lib/util/numbers.ts
 import { addWorkingDays, onOrNextWorkingDay } from '@pins/crowndev-lib/util/working-days.ts';
 
 const DATE_FIELDS_SET = new Set<string>(S62A_DATE_FIELDS);
+
+/**
+ * Changes to the details of the case's shared details, which aren't specific to one case.
+ */
+type S62aSharedCaseDetailsUpdateInput = Prisma.S62aSharedCaseDetailsUpdateWithoutCasesInput;
+
+/**
+ * Date changes, before they're split between the case and its shared details.
+ */
+type DateUpdates = {
+	[
+		K in (typeof S62A_DATE_FIELDS)[number] | 'reconsultationDetailsSentDate' | 'reconsultationDetailsDeadlineDate'
+	]?: Date | null;
+};
 const FEE_BOOLEAN_SET = new Set<string>(FEE_BOOLEAN_FIELDS);
 const FEE_NUMBER_SET = new Set<string>(FEE_NUMBER_FIELDS);
 const FEE_DATE_SET = new Set<string>(FEE_DATE_FIELDS);
@@ -261,22 +276,28 @@ export class S62aCaseUpdateMapper {
 	 */
 	public generateUpdateInput(): Prisma.S62aCaseUpdateInput {
 		const input: Prisma.S62aCaseUpdateInput = {};
+		// Details that aren't specific to this case are saved on its shared details
+		const sharedDetails: S62aSharedCaseDetailsUpdateInput = {};
 
-		this.mapScalars(input);
-		this.mapLookups(input);
-		this.mapAddress(input);
-		this.mapDates(input);
+		this.mapScalars(input, sharedDetails);
+		this.mapLookups(input, sharedDetails);
+		this.mapAddress(sharedDetails);
+		this.mapDates(input, sharedDetails);
 		this.mapFees(input);
-		this.mapLpaContacts(input);
-		this.mapApplicantsAndAgents(input);
-		this.mapEiaScalars(input);
-		this.mapCaseTeam(input);
-		this.mapEvent(input);
-		this.mapWaste(input);
-		this.mapPressNotice(input);
-		this.mapResidential(input);
-		this.mapNonResidential(input);
-		this.mapVehicleParking(input);
+		this.mapLpaContacts(sharedDetails);
+		this.mapApplicantsAndAgents(sharedDetails);
+		this.mapEiaScalars(sharedDetails);
+		this.mapCaseTeam(input, sharedDetails);
+		this.mapEvent(sharedDetails);
+		this.mapWaste(sharedDetails);
+		this.mapPressNotice(input, sharedDetails);
+		this.mapResidential(sharedDetails);
+		this.mapNonResidential(sharedDetails);
+		this.mapVehicleParking(sharedDetails);
+
+		if (Object.keys(sharedDetails).length > 0) {
+			input.SharedDetails = { update: sharedDetails };
+		}
 
 		return input;
 	}
@@ -285,15 +306,15 @@ export class S62aCaseUpdateMapper {
 	 * Handles basic scalar fields, things that are just columns
 	 * on the base S62A table.
 	 */
-	private mapScalars(input: Prisma.S62aCaseUpdateInput): void {
+	private mapScalars(input: Prisma.S62aCaseUpdateInput, sharedDetails: S62aSharedCaseDetailsUpdateInput): void {
 		const ans = this.answers;
 
 		if (this.hasAnswer('developmentDescription')) {
-			input.description = ans.developmentDescription || '';
+			sharedDetails.description = ans.developmentDescription || '';
 		}
 
 		if (this.hasAnswer('likelyIssues')) {
-			input.likelyIssues = ans.likelyIssues || null;
+			sharedDetails.likelyIssues = ans.likelyIssues || null;
 		}
 
 		if (this.hasAnswer('expectedSubmissionDate')) {
@@ -301,7 +322,7 @@ export class S62aCaseUpdateMapper {
 		}
 
 		if (this.hasAnswer('hasSecondaryLpa')) {
-			input.hasSecondaryLpa = yesNoToBoolean(ans.hasSecondaryLpa);
+			sharedDetails.hasSecondaryLpa = yesNoToBoolean(ans.hasSecondaryLpa);
 		}
 
 		if (this.hasAnswer('representationsPeriod')) {
@@ -315,42 +336,42 @@ export class S62aCaseUpdateMapper {
 		}
 
 		if (this.hasAnswer('hasAgent')) {
-			input.hasAgent = yesNoToBoolean(ans.hasAgent);
+			sharedDetails.hasAgent = yesNoToBoolean(ans.hasAgent);
 		}
 
-		this.mapLocationScalars(input);
-		this.mapDetailsScalars(input);
+		this.mapLocationScalars(sharedDetails);
+		this.mapDetailsScalars(input, sharedDetails);
 	}
 
 	/**
 	 * Maps fields to do with the location (e.g. site northing, site area...)
 	 */
-	private mapLocationScalars(input: Prisma.S62aCaseUpdateInput): void {
+	private mapLocationScalars(sharedDetails: S62aSharedCaseDetailsUpdateInput): void {
 		const ans = this.answers;
 
 		if (this.hasAnswer('siteIsVisibleFromPublicLand')) {
-			input.siteIsVisibleFromPublicLand =
+			sharedDetails.siteIsVisibleFromPublicLand =
 				typeof ans.siteIsVisibleFromPublicLand === 'boolean' ? yesNoToBoolean(ans.siteIsVisibleFromPublicLand) : null;
 		}
 
 		if (this.hasAnswer('siteNorthing')) {
-			input.siteNorthing = ans.siteNorthing || ans.siteNorthing === 0 ? Number(ans.siteNorthing) : null;
+			sharedDetails.siteNorthing = ans.siteNorthing || ans.siteNorthing === 0 ? Number(ans.siteNorthing) : null;
 		}
 
 		if (this.hasAnswer('siteEasting')) {
-			input.siteEasting = ans.siteEasting || ans.siteEasting === 0 ? Number(ans.siteEasting) : null;
+			sharedDetails.siteEasting = ans.siteEasting || ans.siteEasting === 0 ? Number(ans.siteEasting) : null;
 		}
 
 		if (this.hasAnswer('siteAreaSquareMetres') || this.hasAnswer('siteAreaHectares')) {
 			if (ans.siteAreaSquareMetres) {
-				input.siteAreaInSquareMetres = Number(ans.siteAreaSquareMetres);
-				input.SiteAreaOriginalUnit = { connect: { id: SITE_AREA_UNIT_ID.METRES_SQUARED } };
+				sharedDetails.siteAreaInSquareMetres = Number(ans.siteAreaSquareMetres);
+				sharedDetails.SiteAreaOriginalUnit = { connect: { id: SITE_AREA_UNIT_ID.METRES_SQUARED } };
 			} else if (ans.siteAreaHectares) {
-				input.siteAreaInSquareMetres = new Prisma.Decimal(ans.siteAreaHectares).times(10000);
-				input.SiteAreaOriginalUnit = { connect: { id: SITE_AREA_UNIT_ID.HECTARES } };
+				sharedDetails.siteAreaInSquareMetres = new Prisma.Decimal(ans.siteAreaHectares).times(10000);
+				sharedDetails.SiteAreaOriginalUnit = { connect: { id: SITE_AREA_UNIT_ID.HECTARES } };
 			} else {
-				input.siteAreaInSquareMetres = null;
-				input.SiteAreaOriginalUnit = { disconnect: true };
+				sharedDetails.siteAreaInSquareMetres = null;
+				sharedDetails.SiteAreaOriginalUnit = { disconnect: true };
 			}
 		}
 	}
@@ -358,7 +379,7 @@ export class S62aCaseUpdateMapper {
 	/**
 	 * Maps the Details tab scalar fields (references, H&S, green belt, CIL, BNG)
 	 */
-	private mapDetailsScalars(input: Prisma.S62aCaseUpdateInput): void {
+	private mapDetailsScalars(input: Prisma.S62aCaseUpdateInput, sharedDetails: S62aSharedCaseDetailsUpdateInput): void {
 		const ans = this.answers;
 
 		if (this.hasAnswer('lpaReference')) {
@@ -370,27 +391,27 @@ export class S62aCaseUpdateMapper {
 		}
 
 		if (this.hasAnswer('healthAndSafetyIssue')) {
-			input.healthAndSafetyIssue = ans.healthAndSafetyIssue || null;
+			sharedDetails.healthAndSafetyIssue = ans.healthAndSafetyIssue || null;
 		}
 
 		if (this.hasAnswer('isGreenBelt')) {
-			input.isGreenBelt = typeof ans.isGreenBelt === 'boolean' ? yesNoToBoolean(ans.isGreenBelt) : null;
+			sharedDetails.isGreenBelt = typeof ans.isGreenBelt === 'boolean' ? yesNoToBoolean(ans.isGreenBelt) : null;
 		}
 
 		if (this.hasAnswer('cilLiable')) {
-			input.cilLiable = typeof ans.cilLiable === 'boolean' ? yesNoToBoolean(ans.cilLiable) : null;
+			sharedDetails.cilLiable = typeof ans.cilLiable === 'boolean' ? yesNoToBoolean(ans.cilLiable) : null;
 		}
 
 		if (this.hasAnswer('bngExempt')) {
-			input.bngExempt = typeof ans.bngExempt === 'boolean' ? yesNoToBoolean(ans.bngExempt) : null;
+			sharedDetails.bngExempt = typeof ans.bngExempt === 'boolean' ? yesNoToBoolean(ans.bngExempt) : null;
 		}
 
 		if (this.hasAnswer('cilAmount')) {
-			input.cilAmount = ans.cilAmount || ans.cilAmount === 0 ? new Prisma.Decimal(ans.cilAmount) : null;
+			sharedDetails.cilAmount = ans.cilAmount || ans.cilAmount === 0 ? new Prisma.Decimal(ans.cilAmount) : null;
 		}
 
 		if (this.hasAnswer('preApplicationReference')) {
-			input.preApplicationReference = ans.preApplicationReference || null;
+			sharedDetails.preApplicationReference = ans.preApplicationReference || null;
 		}
 	}
 
@@ -398,16 +419,16 @@ export class S62aCaseUpdateMapper {
 	 * Handles fields that are joins onto another table, still basic
 	 * not handling things like many-many complex joins.
 	 */
-	private mapLookups(input: Prisma.S62aCaseUpdateInput): void {
+	private mapLookups(input: Prisma.S62aCaseUpdateInput, sharedDetails: S62aSharedCaseDetailsUpdateInput): void {
 		const ans = this.answers;
 
 		if (ans.s62aStatusId) input.S62aStatus = { connect: { id: ans.s62aStatusId } };
 
 		if (ans.typeId) input.Type = { connect: { id: ans.typeId } };
 
-		if (ans.lpaId) input.Lpa = { connect: { id: ans.lpaId } };
+		if (ans.lpaId) sharedDetails.Lpa = { connect: { id: ans.lpaId } };
 
-		if (ans.applicantType) input.ApplicantType = { connect: { id: ans.applicantType } };
+		if (ans.applicantType) sharedDetails.ApplicantType = { connect: { id: ans.applicantType } };
 
 		if (this.hasAnswer('applicationPhaseId')) {
 			input.ApplicationPhase = ans.applicationPhaseId
@@ -416,19 +437,23 @@ export class S62aCaseUpdateMapper {
 		}
 
 		if (this.hasAnswer('classificationId')) {
-			input.Classification = ans.classificationId ? { connect: { id: ans.classificationId } } : { disconnect: true };
+			sharedDetails.Classification = ans.classificationId
+				? { connect: { id: ans.classificationId } }
+				: { disconnect: true };
 		}
 
 		if (this.hasAnswer('secondaryLpaId')) {
-			input.SecondaryLpa = ans.secondaryLpaId ? { connect: { id: ans.secondaryLpaId } } : { disconnect: true };
+			sharedDetails.SecondaryLpa = ans.secondaryLpaId ? { connect: { id: ans.secondaryLpaId } } : { disconnect: true };
 		}
 
 		if (this.hasAnswer('specialismId')) {
-			input.Specialism = ans.specialismId ? { connect: { id: ans.specialismId } } : { disconnect: true };
+			sharedDetails.Specialism = ans.specialismId ? { connect: { id: ans.specialismId } } : { disconnect: true };
 		}
 
 		if (this.hasAnswer('inspectorBandId')) {
-			input.InspectorBand = ans.inspectorBandId ? { connect: { id: ans.inspectorBandId } } : { disconnect: true };
+			sharedDetails.InspectorBand = ans.inspectorBandId
+				? { connect: { id: ans.inspectorBandId } }
+				: { disconnect: true };
 		}
 
 		if (this.hasAnswer('subTypeId')) {
@@ -440,15 +465,15 @@ export class S62aCaseUpdateMapper {
 		}
 
 		if (this.hasAnswer('categoryId')) {
-			input.Category = ans.categoryId ? { connect: { id: ans.categoryId } } : { disconnect: true };
+			sharedDetails.Category = ans.categoryId ? { connect: { id: ans.categoryId } } : { disconnect: true };
 		}
 
 		if (this.hasAnswer('procedureId')) {
-			input.Procedure = ans.procedureId ? { connect: { id: ans.procedureId } } : { disconnect: true };
+			sharedDetails.Procedure = ans.procedureId ? { connect: { id: ans.procedureId } } : { disconnect: true };
 		}
 
 		if (this.hasAnswer('preApplicationAdviceId')) {
-			input.PreApplicationAdvice = ans.preApplicationAdviceId
+			sharedDetails.PreApplicationAdvice = ans.preApplicationAdviceId
 				? { connect: { id: ans.preApplicationAdviceId } }
 				: { disconnect: true };
 		}
@@ -462,7 +487,7 @@ export class S62aCaseUpdateMapper {
 		}
 
 		if (this.hasAnswer('preApplicationCaseId')) {
-			input.PreApplicationCase = this.answers.preApplicationCaseId
+			sharedDetails.PreApplicationCase = this.answers.preApplicationCaseId
 				? { connect: { id: this.answers.preApplicationCaseId } }
 				: { disconnect: true };
 		}
@@ -471,10 +496,10 @@ export class S62aCaseUpdateMapper {
 		// stale case link would keep that pre-application out of every other case's list.
 		if (this.hasAnswer('preApplicationAdviceId')) {
 			if (ans.preApplicationAdviceId !== PRE_APPLICATION_ADVICE_ID.PINS) {
-				input.PreApplicationCase = { disconnect: true };
+				sharedDetails.PreApplicationCase = { disconnect: true };
 			}
 			if (ans.preApplicationAdviceId !== PRE_APPLICATION_ADVICE_ID.COUNCIL) {
-				input.preApplicationReference = null;
+				sharedDetails.preApplicationReference = null;
 			}
 		}
 	}
@@ -483,15 +508,15 @@ export class S62aCaseUpdateMapper {
 	 * Handles the semi-unique case of addresses being an object with unpopulated / populated keys.
 	 * Decouples the relation if the submitted address is null.
 	 */
-	private mapAddress(input: Prisma.S62aCaseUpdateInput): void {
+	private mapAddress(sharedDetails: S62aSharedCaseDetailsUpdateInput): void {
 		if (this.hasAnswer('siteAddress')) {
 			const rawAddress = this.answers.siteAddress;
 
 			if (rawAddress) {
 				const addressData = viewModelToAddressUpdateInput(rawAddress);
-				input.SiteAddress = { upsert: { create: addressData, update: addressData } };
+				sharedDetails.SiteAddress = { upsert: { create: addressData, update: addressData } };
 			} else {
-				input.SiteAddress = { disconnect: true };
+				sharedDetails.SiteAddress = { disconnect: true };
 			}
 		}
 	}
@@ -499,14 +524,12 @@ export class S62aCaseUpdateMapper {
 	/**
 	 * Creates the dates on the Dates reference table
 	 */
-	private mapDates(input: Prisma.S62aCaseUpdateInput): void {
-		const datesToUpdate: Prisma.S62aDatesUpdateWithoutS62aCaseInput & Prisma.S62aDatesCreateWithoutS62aCaseInput = {};
-		let hasDateUpdates = false;
+	private mapDates(input: Prisma.S62aCaseUpdateInput, sharedDetails: S62aSharedCaseDetailsUpdateInput): void {
+		const datesToUpdate: DateUpdates = {};
 
 		for (const [key, value] of Object.entries(this.answers)) {
 			if (this.isDateField(key)) {
 				datesToUpdate[key] = (value as Date | undefined) || null;
-				hasDateUpdates = true;
 			}
 		}
 
@@ -514,25 +537,42 @@ export class S62aCaseUpdateMapper {
 			const validDate = this.answers.applicationValidDate;
 			// 5 working days in UK time, skipping weekends and England and Wales bank holidays
 			datesToUpdate.targetPublishDate = validDate ? addWorkingDays(validDate, 5) : null;
-			hasDateUpdates = true;
 		}
 
 		if (this.hasAnswer('reconsultationDetailsDate')) {
 			const reconsultationDetails = this.answers.reconsultationDetailsDate;
 			datesToUpdate.reconsultationDetailsSentDate = reconsultationDetails?.start ? reconsultationDetails.start : null;
 			datesToUpdate.reconsultationDetailsDeadlineDate = reconsultationDetails?.end ? reconsultationDetails.end : null;
-			hasDateUpdates = true;
 		}
 
-		if (this.applyTargetDecisionDateLogic(datesToUpdate)) {
-			hasDateUpdates = true;
+		this.applyTargetDecisionDateLogic(datesToUpdate);
+
+		// Dates that are the same for every case that shares the details are saved in S62aSharedDates, the rest on the case
+		const caseDates: Prisma.S62aDatesUpdateWithoutS62aCaseInput & Prisma.S62aDatesCreateWithoutS62aCaseInput = {};
+		const sharedDates: Prisma.S62aSharedDatesUpdateWithoutSharedDetailsInput &
+			Prisma.S62aSharedDatesCreateWithoutSharedDetailsInput = {};
+		for (const [key, value] of Object.entries(datesToUpdate) as [keyof DateUpdates, Date | null][]) {
+			if (isSharedDateField(key)) {
+				sharedDates[key] = value;
+			} else {
+				caseDates[key] = value;
+			}
 		}
 
-		if (hasDateUpdates) {
+		if (Object.keys(sharedDates).length > 0) {
+			sharedDetails.S62aSharedDates = {
+				upsert: {
+					create: sharedDates,
+					update: sharedDates
+				}
+			};
+		}
+
+		if (Object.keys(caseDates).length > 0) {
 			input.S62aDates = {
 				upsert: {
-					create: datesToUpdate,
-					update: datesToUpdate
+					create: caseDates,
+					update: caseDates
 				}
 			};
 		}
@@ -556,9 +596,7 @@ export class S62aCaseUpdateMapper {
 	 * If the result lands on a weekend or an England and Wales bank holiday,
 	 * it is moved forward to the next working day.
 	 */
-	private applyTargetDecisionDateLogic(
-		datesToUpdate: Prisma.S62aDatesUpdateWithoutS62aCaseInput & Prisma.S62aDatesCreateWithoutS62aCaseInput
-	): boolean {
+	private applyTargetDecisionDateLogic(datesToUpdate: DateUpdates): boolean {
 		const isAffected =
 			this.hasAnswer('applicationValidDate') ||
 			this.hasAnswer('classificationId') ||
@@ -651,8 +689,9 @@ export class S62aCaseUpdateMapper {
 	/**
 	 * Creates the data on the Event reference table
 	 */
-	private mapEvent(input: Prisma.S62aCaseUpdateInput): void {
-		const eventToUpdate: Prisma.S62aEventUpdateWithoutS62aCaseInput & Prisma.S62aEventCreateWithoutS62aCaseInput = {};
+	private mapEvent(sharedDetails: S62aSharedCaseDetailsUpdateInput): void {
+		const eventToUpdate: Prisma.S62aEventUpdateWithoutSharedDetailsInput &
+			Prisma.S62aEventCreateWithoutSharedDetailsInput = {};
 		let hasEventUpdates = false;
 
 		for (const [key, value] of Object.entries(this.answers)) {
@@ -677,7 +716,7 @@ export class S62aCaseUpdateMapper {
 		}
 
 		if (hasEventUpdates) {
-			input.S62aEvent = {
+			sharedDetails.S62aEvent = {
 				upsert: {
 					create: eventToUpdate,
 					update: eventToUpdate
@@ -689,15 +728,15 @@ export class S62aCaseUpdateMapper {
 	/**
 	 * Maps the Waste tab.
 	 */
-	private mapWaste(input: Prisma.S62aCaseUpdateInput): void {
+	private mapWaste(sharedDetails: S62aSharedCaseDetailsUpdateInput): void {
 		const ans = this.answers;
 
 		if (this.hasAnswer('wasteActivitiesDescription')) {
-			input.wasteActivitiesDescription = ans.wasteActivitiesDescription || null;
+			sharedDetails.wasteActivitiesDescription = ans.wasteActivitiesDescription || null;
 		}
 
 		if (this.hasAnswer('isWasteManagementDevelopment')) {
-			input.isWasteManagementDevelopment =
+			sharedDetails.isWasteManagementDevelopment =
 				typeof ans.isWasteManagementDevelopment === 'boolean' ? yesNoToBoolean(ans.isWasteManagementDevelopment) : null;
 		}
 
@@ -708,8 +747,8 @@ export class S62aCaseUpdateMapper {
 		const items = ans.manageWasteTypes ?? [];
 		const persistedIds = this.persistedIds(this.existingCase?.manageWasteTypes);
 
-		const createOperations: Prisma.S62aCaseWasteTypeCreateWithoutS62aCaseInput[] = [];
-		const updateOperations: Prisma.S62aCaseWasteTypeUpdateWithWhereUniqueWithoutS62aCaseInput[] = [];
+		const createOperations: Prisma.S62aCaseWasteTypeCreateWithoutSharedDetailsInput[] = [];
+		const updateOperations: Prisma.S62aCaseWasteTypeUpdateWithWhereUniqueWithoutSharedDetailsInput[] = [];
 
 		const keepIds: string[] = [];
 
@@ -750,7 +789,7 @@ export class S62aCaseUpdateMapper {
 			}
 		}
 
-		input.WasteTypes = {
+		sharedDetails.WasteTypes = {
 			deleteMany: keepIds.length > 0 ? { id: { notIn: keepIds } } : {},
 			...(createOperations.length > 0 && { create: createOperations }),
 			...(updateOperations.length > 0 && { update: updateOperations })
@@ -760,9 +799,9 @@ export class S62aCaseUpdateMapper {
 	/**
 	 * Creates the data on the Residential reference table
 	 */
-	private mapResidential(input: Prisma.S62aCaseUpdateInput): void {
-		const booleans: Prisma.S62aResidentialUpdateWithoutS62aCaseInput &
-			Prisma.S62aResidentialCreateWithoutS62aCaseInput = {};
+	private mapResidential(sharedDetails: S62aSharedCaseDetailsUpdateInput): void {
+		const booleans: Prisma.S62aResidentialUpdateWithoutSharedDetailsInput &
+			Prisma.S62aResidentialCreateWithoutSharedDetailsInput = {};
 		let hasResidentialUpdates = false;
 
 		for (const [key, value] of Object.entries(this.answers)) {
@@ -783,8 +822,8 @@ export class S62aCaseUpdateMapper {
 			return;
 		}
 
-		const create: Prisma.S62aResidentialCreateWithoutS62aCaseInput = { ...booleans };
-		const update: Prisma.S62aResidentialUpdateWithoutS62aCaseInput = { ...booleans };
+		const create: Prisma.S62aResidentialCreateWithoutSharedDetailsInput = { ...booleans };
+		const update: Prisma.S62aResidentialUpdateWithoutSharedDetailsInput = { ...booleans };
 
 		if (providedSides.length > 0) {
 			const createOperations: Prisma.S62aResidentialHousingCreateWithoutS62aResidentialInput[] = [];
@@ -843,7 +882,7 @@ export class S62aCaseUpdateMapper {
 			};
 		}
 
-		input.S62aResidential = { upsert: { create, update } };
+		sharedDetails.S62aResidential = { upsert: { create, update } };
 	}
 
 	/**
@@ -852,9 +891,9 @@ export class S62aCaseUpdateMapper {
 	 * entry's area rows are matched on their set rather than replaced, so an
 	 * untouched set is left alone.
 	 */
-	private mapNonResidential(input: Prisma.S62aCaseUpdateInput): void {
-		const booleans: Prisma.S62aNonResidentialUpdateWithoutS62aCaseInput &
-			Prisma.S62aNonResidentialCreateWithoutS62aCaseInput = {};
+	private mapNonResidential(sharedDetails: S62aSharedCaseDetailsUpdateInput): void {
+		const booleans: Prisma.S62aNonResidentialUpdateWithoutSharedDetailsInput &
+			Prisma.S62aNonResidentialCreateWithoutSharedDetailsInput = {};
 		let hasNonResidentialUpdates = false;
 
 		for (const [key, value] of Object.entries(this.answers)) {
@@ -872,8 +911,8 @@ export class S62aCaseUpdateMapper {
 			return;
 		}
 
-		const create: Prisma.S62aNonResidentialCreateWithoutS62aCaseInput = { ...booleans };
-		const update: Prisma.S62aNonResidentialUpdateWithoutS62aCaseInput = { ...booleans };
+		const create: Prisma.S62aNonResidentialCreateWithoutSharedDetailsInput = { ...booleans };
+		const update: Prisma.S62aNonResidentialUpdateWithoutSharedDetailsInput = { ...booleans };
 
 		if (entries !== undefined) {
 			const persistedIds = this.persistedIds(this.existingCase?.manageNonResidentialFloorspace);
@@ -918,7 +957,7 @@ export class S62aCaseUpdateMapper {
 			};
 		}
 
-		input.S62aNonResidential = { upsert: { create, update } };
+		sharedDetails.S62aNonResidential = { upsert: { create, update } };
 	}
 
 	/**
@@ -1072,7 +1111,7 @@ export class S62aCaseUpdateMapper {
 	 * Handles all the LPA contact fields for both primary
 	 * and secondary LPAs.
 	 */
-	private mapLpaContacts(input: Prisma.S62aCaseUpdateInput): void {
+	private mapLpaContacts(sharedDetails: S62aSharedCaseDetailsUpdateInput): void {
 		const hasLpaContactFields =
 			this.hasAnswer('lpaFirstName') ||
 			this.hasAnswer('lpaLastName') ||
@@ -1086,7 +1125,7 @@ export class S62aCaseUpdateMapper {
 				email: this.answers.lpaEmailAddress || null,
 				telephoneNumber: this.answers.lpaPhoneNumber || null
 			};
-			input.LpaContact = {
+			sharedDetails.LpaContact = {
 				upsert: { create: lpaContactData, update: lpaContactData }
 			};
 		}
@@ -1104,7 +1143,7 @@ export class S62aCaseUpdateMapper {
 				email: this.answers.secondaryLpaEmailAddress || null,
 				telephoneNumber: this.answers.secondaryLpaPhoneNumber || null
 			};
-			input.SecondaryLpaContact = {
+			sharedDetails.SecondaryLpaContact = {
 				upsert: { create: secLpaContactData, update: secLpaContactData }
 			};
 		}
@@ -1114,9 +1153,9 @@ export class S62aCaseUpdateMapper {
 	 * Handles the manage list items for applicants and agent contacts, and their organisations,
 	 * making sure to handle upserting old fields and creating new ones, including addresses.
 	 */
-	private mapApplicantsAndAgents(input: Prisma.S62aCaseUpdateInput): void {
-		const updateOperations: Prisma.S62aToApplicantUpdateWithWhereUniqueWithoutS62AInput[] = [];
-		const createOperations: Prisma.S62aToApplicantCreateWithoutS62AInput[] = [];
+	private mapApplicantsAndAgents(sharedDetails: S62aSharedCaseDetailsUpdateInput): void {
+		const updateOperations: Prisma.S62aToApplicantUpdateWithWhereUniqueWithoutSharedDetailsInput[] = [];
+		const createOperations: Prisma.S62aToApplicantCreateWithoutSharedDetailsInput[] = [];
 
 		this.mapAgentOrganisation(updateOperations, createOperations);
 		this.mapAgentContacts(updateOperations);
@@ -1125,15 +1164,15 @@ export class S62aCaseUpdateMapper {
 		this.mapAdditionalContacts(updateOperations, createOperations);
 
 		if (updateOperations.length > 0 || createOperations.length > 0) {
-			input.S62aToApplicants = {};
-			if (updateOperations.length > 0) input.S62aToApplicants.update = updateOperations;
-			if (createOperations.length > 0) input.S62aToApplicants.create = createOperations;
+			sharedDetails.S62aToApplicants = {};
+			if (updateOperations.length > 0) sharedDetails.S62aToApplicants.update = updateOperations;
+			if (createOperations.length > 0) sharedDetails.S62aToApplicants.create = createOperations;
 		}
 	}
 
 	private mapAgentOrganisation(
-		updateOperations: Prisma.S62aToApplicantUpdateWithWhereUniqueWithoutS62AInput[],
-		createOperations: Prisma.S62aToApplicantCreateWithoutS62AInput[]
+		updateOperations: Prisma.S62aToApplicantUpdateWithWhereUniqueWithoutSharedDetailsInput[],
+		createOperations: Prisma.S62aToApplicantCreateWithoutSharedDetailsInput[]
 	): void {
 		if (!this.hasAnswer('agentName') && !this.hasAnswer('agentAddress')) return;
 
@@ -1181,7 +1220,9 @@ export class S62aCaseUpdateMapper {
 		}
 	}
 
-	private mapAgentContacts(updateOperations: Prisma.S62aToApplicantUpdateWithWhereUniqueWithoutS62AInput[]): void {
+	private mapAgentContacts(
+		updateOperations: Prisma.S62aToApplicantUpdateWithWhereUniqueWithoutSharedDetailsInput[]
+	): void {
 		if (!this.answers.manageAgentContactDetails) return;
 
 		const agentRelId = this.existingCase?.agentRelationId;
@@ -1222,8 +1263,8 @@ export class S62aCaseUpdateMapper {
 	}
 
 	private mapApplicantOrganisations(
-		updateOperations: Prisma.S62aToApplicantUpdateWithWhereUniqueWithoutS62AInput[],
-		createOperations: Prisma.S62aToApplicantCreateWithoutS62AInput[]
+		updateOperations: Prisma.S62aToApplicantUpdateWithWhereUniqueWithoutSharedDetailsInput[],
+		createOperations: Prisma.S62aToApplicantCreateWithoutSharedDetailsInput[]
 	): void {
 		if (!this.answers.manageApplicantOrganisations) return;
 
@@ -1264,8 +1305,8 @@ export class S62aCaseUpdateMapper {
 	}
 
 	private mapApplicantContacts(
-		updateOperations: Prisma.S62aToApplicantUpdateWithWhereUniqueWithoutS62AInput[],
-		createOperations: Prisma.S62aToApplicantCreateWithoutS62AInput[]
+		updateOperations: Prisma.S62aToApplicantUpdateWithWhereUniqueWithoutSharedDetailsInput[],
+		createOperations: Prisma.S62aToApplicantCreateWithoutSharedDetailsInput[]
 	): void {
 		if (!this.answers.manageApplicantContactDetails) return;
 
@@ -1277,7 +1318,7 @@ export class S62aCaseUpdateMapper {
 	}
 
 	private mapApplicantOrganisationContacts(
-		updateOperations: Prisma.S62aToApplicantUpdateWithWhereUniqueWithoutS62AInput[]
+		updateOperations: Prisma.S62aToApplicantUpdateWithWhereUniqueWithoutSharedDetailsInput[]
 	): void {
 		const orgIdToRelId = new Map<string, string>();
 		this.existingCase?.manageApplicantOrganisations?.forEach((org) => {
@@ -1361,8 +1402,8 @@ export class S62aCaseUpdateMapper {
 	}
 
 	private mapApplicantIndividualContacts(
-		updateOperations: Prisma.S62aToApplicantUpdateWithWhereUniqueWithoutS62AInput[],
-		createOperations: Prisma.S62aToApplicantCreateWithoutS62AInput[]
+		updateOperations: Prisma.S62aToApplicantUpdateWithWhereUniqueWithoutSharedDetailsInput[],
+		createOperations: Prisma.S62aToApplicantCreateWithoutSharedDetailsInput[]
 	): void {
 		for (const contact of this.answers.manageApplicantContactDetails!) {
 			if (contact.applicantRelationId) {
@@ -1385,8 +1426,8 @@ export class S62aCaseUpdateMapper {
 	 * Handles the additional contacts field
 	 */
 	private mapAdditionalContacts(
-		updateOperations: Prisma.S62aToApplicantUpdateWithWhereUniqueWithoutS62AInput[],
-		createOperations: Prisma.S62aToApplicantCreateWithoutS62AInput[]
+		updateOperations: Prisma.S62aToApplicantUpdateWithWhereUniqueWithoutSharedDetailsInput[],
+		createOperations: Prisma.S62aToApplicantCreateWithoutSharedDetailsInput[]
 	): void {
 		if (!this.answers.manageAdditionalContacts) return;
 
@@ -1480,15 +1521,15 @@ export class S62aCaseUpdateMapper {
 	 * Maps the EIA tab scalar fields.
 	 * environmentalStatementReceivedDate is handled by mapDates via S62A_DATE_FIELDS.
 	 */
-	private mapEiaScalars(input: Prisma.S62aCaseUpdateInput): void {
+	private mapEiaScalars(sharedDetails: S62aSharedCaseDetailsUpdateInput): void {
 		const ans = this.answers;
 
 		if (this.hasAnswer('eiaScreening')) {
-			input.eiaScreening = typeof ans.eiaScreening === 'boolean' ? yesNoToBoolean(ans.eiaScreening) : null;
+			sharedDetails.eiaScreening = typeof ans.eiaScreening === 'boolean' ? yesNoToBoolean(ans.eiaScreening) : null;
 		}
 
 		if (this.hasAnswer('eiaScreeningOutcome')) {
-			input.eiaScreeningOutcome =
+			sharedDetails.eiaScreeningOutcome =
 				typeof ans.eiaScreeningOutcome === 'boolean' ? yesNoToBoolean(ans.eiaScreeningOutcome) : null;
 		}
 	}
@@ -1499,28 +1540,35 @@ export class S62aCaseUpdateMapper {
 	 * Answers carry Entra IDs -the DB stores User relations, so each role is
 	 * connectOrCreate'd on idpUserId.
 	 */
-	private mapCaseTeam(input: Prisma.S62aCaseUpdateInput): void {
+	private mapCaseTeam(input: Prisma.S62aCaseUpdateInput, sharedDetails: S62aSharedCaseDetailsUpdateInput): void {
 		const ans = this.answers;
 
 		for (const { field, relation } of CASE_TEAM_USER_RELATIONS) {
 			if (!this.hasAnswer(field)) continue;
 
 			const idpUserId = ans[field];
-			input[relation] = idpUserId
+			const userUpdate = idpUserId
 				? { connectOrCreate: { where: { idpUserId }, create: { idpUserId } } }
 				: { disconnect: true };
+
+			// The assessor inspector can differ between cases; the rest of the team is the shared details'
+			if (relation === 'AssessorInspector') {
+				input.AssessorInspector = userUpdate;
+			} else {
+				sharedDetails[relation] = userUpdate;
+			}
 		}
 
-		this.mapCaseTeamInspectors(input);
+		this.mapCaseTeamInspectors(sharedDetails);
 	}
 
 	/**
 	 * Diffs the inspector rows against the case as loaded: rows still in the
 	 * list are updated, new ones created, and the rest deleted. Prisma runs
 	 * deleteMany before create, so removing and re-adding the same user in one
-	 * save does not trip the (s62aCaseId, userId) unique constraint.
+	 * save does not trip the (sharedDetailsId, userId) unique constraint.
 	 */
-	private mapCaseTeamInspectors(input: Prisma.S62aCaseUpdateInput): void {
+	private mapCaseTeamInspectors(sharedDetails: S62aSharedCaseDetailsUpdateInput): void {
 		// Deliberately didn't use hasAnswer() as it returns false for an empty array, so
 		// removing the last inspector would be skipped and the row would survive.
 		if (this.answers.manageCaseTeamInspectors === undefined) return;
@@ -1528,8 +1576,8 @@ export class S62aCaseUpdateMapper {
 		const items = this.answers.manageCaseTeamInspectors ?? [];
 		const persistedIds = this.persistedIds(this.existingCase?.manageCaseTeamInspectors);
 
-		const createOperations: Prisma.S62aCaseInspectorCreateWithoutS62aCaseInput[] = [];
-		const updateOperations: Prisma.S62aCaseInspectorUpdateWithWhereUniqueWithoutS62aCaseInput[] = [];
+		const createOperations: Prisma.S62aCaseInspectorCreateWithoutSharedDetailsInput[] = [];
+		const updateOperations: Prisma.S62aCaseInspectorUpdateWithWhereUniqueWithoutSharedDetailsInput[] = [];
 		const keepIds: string[] = [];
 
 		for (const item of items) {
@@ -1571,7 +1619,7 @@ export class S62aCaseUpdateMapper {
 			}
 		}
 
-		input.Inspectors = {
+		sharedDetails.Inspectors = {
 			deleteMany: keepIds.length > 0 ? { id: { notIn: keepIds } } : {},
 			...(createOperations.length > 0 && { create: createOperations }),
 			...(updateOperations.length > 0 && { update: updateOperations })
@@ -1580,7 +1628,7 @@ export class S62aCaseUpdateMapper {
 	/*
 	 * Maps the Press Notice tab scalar fields.
 	 */
-	private mapPressNotice(input: Prisma.S62aCaseUpdateInput): void {
+	private mapPressNotice(input: Prisma.S62aCaseUpdateInput, sharedDetails: S62aSharedCaseDetailsUpdateInput): void {
 		const ans = this.answers;
 
 		if (this.hasAnswer('pressNoticeCost')) {
@@ -1588,22 +1636,23 @@ export class S62aCaseUpdateMapper {
 		}
 
 		if (this.hasAnswer('pressNoticePlaced')) {
-			input.pressNoticePlaced = typeof ans.pressNoticePlaced === 'string' ? ans.pressNoticePlaced : null;
+			sharedDetails.pressNoticePlaced = typeof ans.pressNoticePlaced === 'string' ? ans.pressNoticePlaced : null;
 		}
 
 		if (this.hasAnswer('pressNoticeReference')) {
-			input.pressNoticeReference = typeof ans.pressNoticeReference === 'string' ? ans.pressNoticeReference : null;
+			sharedDetails.pressNoticeReference =
+				typeof ans.pressNoticeReference === 'string' ? ans.pressNoticeReference : null;
 		}
 	}
 
-	private mapVehicleParking(input: Prisma.S62aCaseUpdateInput): void {
+	private mapVehicleParking(sharedDetails: S62aSharedCaseDetailsUpdateInput): void {
 		if (this.answers.vehicleParking === undefined) return;
 
 		const items: VehicleParkingItem[] = this.answers.vehicleParking ?? [];
 		const persistedIds = this.persistedIds(this.existingCase?.vehicleParking);
 
-		const createOperations: Prisma.S62aVehicleParkingCreateWithoutS62aCaseInput[] = [];
-		const updateOperations: Prisma.S62aVehicleParkingUpdateWithWhereUniqueWithoutS62aCaseInput[] = [];
+		const createOperations: Prisma.S62aVehicleParkingCreateWithoutSharedDetailsInput[] = [];
+		const updateOperations: Prisma.S62aVehicleParkingUpdateWithWhereUniqueWithoutSharedDetailsInput[] = [];
 		const keepIds: string[] = [];
 
 		for (const item of items) {
@@ -1646,7 +1695,7 @@ export class S62aCaseUpdateMapper {
 			}
 		}
 
-		input.VehicleParking = {
+		sharedDetails.VehicleParking = {
 			deleteMany: keepIds.length > 0 ? { id: { notIn: keepIds } } : {},
 			...(createOperations.length > 0 && { create: createOperations }),
 			...(updateOperations.length > 0 && { update: updateOperations })

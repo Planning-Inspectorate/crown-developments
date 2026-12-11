@@ -52,7 +52,8 @@ export function linkablePreApplicationWhere(currentCaseId?: string): Prisma.S62a
 			{
 				OR: [
 					{ LinkedApplications: { none: {} } },
-					...(currentCaseId ? [{ LinkedApplications: { some: { id: currentCaseId } } }] : [])
+					// Linked applications are on the shared details, so match the ones the current case belongs to
+					...(currentCaseId ? [{ LinkedApplications: { some: { Cases: { some: { id: currentCaseId } } } } }] : [])
 				]
 			}
 		]

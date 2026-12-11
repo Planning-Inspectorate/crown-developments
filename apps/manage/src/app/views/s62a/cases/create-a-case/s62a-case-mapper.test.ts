@@ -11,6 +11,13 @@ import {
 } from '@pins/crowndev-database/src/seed/s62a/data-static.ts';
 import type { Prisma } from '@pins/crowndev-database/src/client/client.ts';
 
+/**
+ * The shared details created with the case, which hold the details that aren't specific to one case
+ */
+function sharedDetailsCreate(input: Prisma.S62aCaseCreateInput) {
+	return (input.SharedDetails?.create ?? {}) as Prisma.S62aSharedCaseDetailsCreateWithoutCasesInput;
+}
+
 describe('S62aCaseMapper', () => {
 	const reference = 'S62A/2026/0000001';
 	let baseAnswers: S62aCreateCaseAnswers;
@@ -124,15 +131,15 @@ describe('S62aCaseMapper', () => {
 			const result = mapper.generateCreateInput();
 
 			assert.strictEqual(result.reference, 'S62A/2026/0000001');
-			assert.strictEqual(result.description, 'A test development');
-			assert.strictEqual(result.hasAgent, false);
-			assert.strictEqual(result.hasSecondaryLpa, false);
+			assert.strictEqual(sharedDetailsCreate(result).description, 'A test development');
+			assert.strictEqual(sharedDetailsCreate(result).hasAgent, false);
+			assert.strictEqual(sharedDetailsCreate(result).hasSecondaryLpa, false);
 			assert.deepStrictEqual(result.Type, { connect: { id: 'planning-permission' } });
-			assert.deepStrictEqual(result.Lpa, { connect: { id: 'lpa-123' } });
-			assert.deepStrictEqual(result.Classification, { connect: { id: 'major' } });
+			assert.deepStrictEqual(sharedDetailsCreate(result).Lpa, { connect: { id: 'lpa-123' } });
+			assert.deepStrictEqual(sharedDetailsCreate(result).Classification, { connect: { id: 'major' } });
 			assert.deepStrictEqual(result.ApplicationPhase, { connect: { id: 'application' } });
-			assert.strictEqual(result.siteEasting, 123456);
-			assert.strictEqual(result.siteNorthing, 654321);
+			assert.strictEqual(sharedDetailsCreate(result).siteEasting, 123456);
+			assert.strictEqual(sharedDetailsCreate(result).siteNorthing, 654321);
 
 			assert.strictEqual(
 				(result.S62aDates?.create?.notificationReceivedDate as Date)?.getTime(),
@@ -162,7 +169,7 @@ describe('S62aCaseMapper', () => {
 			const mapper = new S62aCaseMapper(answers, reference);
 			const result = mapper.generateCreateInput();
 
-			assert.deepStrictEqual(result.SiteAddress, {
+			assert.deepStrictEqual(sharedDetailsCreate(result).SiteAddress, {
 				create: {
 					line1: '1 High Street',
 					line2: 'Floor 2',
@@ -184,8 +191,10 @@ describe('S62aCaseMapper', () => {
 			const result = mapper.generateCreateInput();
 
 			// Using toString() because Prisma.Decimal is a complex object
-			assert.strictEqual(result.siteAreaInSquareMetres?.toString(), '500000000');
-			assert.deepStrictEqual(result.SiteAreaOriginalUnit, { connect: { id: SITE_AREA_UNIT_ID.HECTARES } });
+			assert.strictEqual(sharedDetailsCreate(result).siteAreaInSquareMetres?.toString(), '500000000');
+			assert.deepStrictEqual(sharedDetailsCreate(result).SiteAreaOriginalUnit, {
+				connect: { id: SITE_AREA_UNIT_ID.HECTARES }
+			});
 		});
 
 		it('maps site area using sqm directly using Prisma.Decimal', () => {
@@ -196,8 +205,10 @@ describe('S62aCaseMapper', () => {
 			const mapper = new S62aCaseMapper(answers, reference);
 			const result = mapper.generateCreateInput();
 
-			assert.strictEqual(result.siteAreaInSquareMetres?.toString(), '12.5');
-			assert.deepStrictEqual(result.SiteAreaOriginalUnit, { connect: { id: SITE_AREA_UNIT_ID.METRES_SQUARED } });
+			assert.strictEqual(sharedDetailsCreate(result).siteAreaInSquareMetres?.toString(), '12.5');
+			assert.deepStrictEqual(sharedDetailsCreate(result).SiteAreaOriginalUnit, {
+				connect: { id: SITE_AREA_UNIT_ID.METRES_SQUARED }
+			});
 		});
 	});
 
@@ -216,7 +227,7 @@ describe('S62aCaseMapper', () => {
 			const mapper = new S62aCaseMapper(answers, reference);
 			const result = mapper.generateCreateInput();
 
-			assert.deepStrictEqual(result.LpaContact, {
+			assert.deepStrictEqual(sharedDetailsCreate(result).LpaContact, {
 				create: {
 					firstName: 'John',
 					lastName: 'Doe',
@@ -225,8 +236,8 @@ describe('S62aCaseMapper', () => {
 				}
 			});
 
-			assert.deepStrictEqual(result.SecondaryLpa, { connect: { id: 'lpa-secondary-456' } });
-			assert.deepStrictEqual(result.SecondaryLpaContact, {
+			assert.deepStrictEqual(sharedDetailsCreate(result).SecondaryLpa, { connect: { id: 'lpa-secondary-456' } });
+			assert.deepStrictEqual(sharedDetailsCreate(result).SecondaryLpaContact, {
 				create: {
 					firstName: 'Jane',
 					lastName: 'Smith',
@@ -246,7 +257,7 @@ describe('S62aCaseMapper', () => {
 			const mapper = new S62aCaseMapper(answers, reference);
 			const result = mapper.generateCreateInput();
 
-			assert.deepStrictEqual(result.LpaContact, {
+			assert.deepStrictEqual(sharedDetailsCreate(result).LpaContact, {
 				create: {
 					firstName: undefined,
 					lastName: 'Doe',
@@ -269,7 +280,7 @@ describe('S62aCaseMapper', () => {
 			const mapper = new S62aCaseMapper(answers, reference);
 			const result = mapper.generateCreateInput();
 
-			assert.deepStrictEqual(result.LpaContact, {
+			assert.deepStrictEqual(sharedDetailsCreate(result).LpaContact, {
 				create: {
 					firstName: undefined,
 					lastName: undefined,
@@ -278,8 +289,8 @@ describe('S62aCaseMapper', () => {
 				}
 			});
 
-			assert.deepStrictEqual(result.SecondaryLpa, { connect: { id: 'lpa-secondary-456' } });
-			assert.deepStrictEqual(result.SecondaryLpaContact, {
+			assert.deepStrictEqual(sharedDetailsCreate(result).SecondaryLpa, { connect: { id: 'lpa-secondary-456' } });
+			assert.deepStrictEqual(sharedDetailsCreate(result).SecondaryLpaContact, {
 				create: {
 					firstName: undefined,
 					lastName: undefined,
@@ -300,7 +311,7 @@ describe('S62aCaseMapper', () => {
 			const mapper = new S62aCaseMapper(answers, reference);
 			const result = mapper.generateCreateInput();
 
-			assert.deepStrictEqual(result.LpaContact, {
+			assert.deepStrictEqual(sharedDetailsCreate(result).LpaContact, {
 				create: {
 					firstName: undefined,
 					lastName: undefined,
@@ -309,7 +320,7 @@ describe('S62aCaseMapper', () => {
 				}
 			});
 
-			assert.deepStrictEqual(result.SecondaryLpaContact, {
+			assert.deepStrictEqual(sharedDetailsCreate(result).SecondaryLpaContact, {
 				create: {
 					firstName: undefined,
 					lastName: 'Smith',
@@ -334,9 +345,9 @@ describe('S62aCaseMapper', () => {
 			const mapper = new S62aCaseMapper(answers, reference);
 			const result = mapper.generateCreateInput();
 
-			assert.strictEqual(result.LpaContact, undefined);
-			assert.deepStrictEqual(result.SecondaryLpa, { connect: { id: 'lpa-secondary-456' } });
-			assert.strictEqual(result.SecondaryLpaContact, undefined);
+			assert.strictEqual(sharedDetailsCreate(result).LpaContact, undefined);
+			assert.deepStrictEqual(sharedDetailsCreate(result).SecondaryLpa, { connect: { id: 'lpa-secondary-456' } });
+			assert.strictEqual(sharedDetailsCreate(result).SecondaryLpaContact, undefined);
 		});
 	});
 
@@ -351,7 +362,8 @@ describe('S62aCaseMapper', () => {
 			const mapper = new S62aCaseMapper(answers, reference);
 			const result = mapper.generateCreateInput();
 
-			const applicantsToCreate = result.S62aToApplicants?.create as Prisma.S62aToApplicantCreateInput[];
+			const applicantsToCreate = sharedDetailsCreate(result).S62aToApplicants
+				?.create as Prisma.S62aToApplicantCreateInput[];
 			assert.ok(applicantsToCreate, 'S62aToApplicants.create array should exist');
 			assert.strictEqual(applicantsToCreate.length, 1);
 
@@ -380,7 +392,8 @@ describe('S62aCaseMapper', () => {
 			const mapper = new S62aCaseMapper(answers, reference);
 			const result = mapper.generateCreateInput();
 
-			const applicantsToCreate = result.S62aToApplicants?.create as Prisma.S62aToApplicantCreateInput[];
+			const applicantsToCreate = sharedDetailsCreate(result).S62aToApplicants
+				?.create as Prisma.S62aToApplicantCreateInput[];
 			assert.ok(applicantsToCreate, 'S62aToApplicants.create array should exist');
 			assert.strictEqual(applicantsToCreate.length, 1);
 
@@ -409,7 +422,8 @@ describe('S62aCaseMapper', () => {
 			const mapper = new S62aCaseMapper(answers, reference);
 			const result = mapper.generateCreateInput();
 
-			const applicantsToCreate = result.S62aToApplicants?.create as Prisma.S62aToApplicantCreateInput[];
+			const applicantsToCreate = sharedDetailsCreate(result).S62aToApplicants
+				?.create as Prisma.S62aToApplicantCreateInput[];
 			assert.ok(applicantsToCreate, 'S62aToApplicants.create array should exist');
 			assert.strictEqual(applicantsToCreate.length, 1);
 
@@ -450,9 +464,11 @@ describe('S62aCaseMapper', () => {
 				preApplicationReference: 'left over from the council branch'
 			});
 
-			assert.deepStrictEqual(result.PreApplicationAdvice, { connect: { id: PRE_APPLICATION_ADVICE_ID.PINS } });
-			assert.deepStrictEqual(result.PreApplicationCase, { connect: { id: 'case-1' } });
-			assert.strictEqual(result.preApplicationReference, undefined);
+			assert.deepStrictEqual(sharedDetailsCreate(result).PreApplicationAdvice, {
+				connect: { id: PRE_APPLICATION_ADVICE_ID.PINS }
+			});
+			assert.deepStrictEqual(sharedDetailsCreate(result).PreApplicationCase, { connect: { id: 'case-1' } });
+			assert.strictEqual(sharedDetailsCreate(result).preApplicationReference, undefined);
 		});
 
 		it('saves the trimmed reference for council advice, ignoring any case id', () => {
@@ -462,9 +478,11 @@ describe('S62aCaseMapper', () => {
 				preApplicationReference: '  COUNCIL-REF-1 '
 			});
 
-			assert.deepStrictEqual(result.PreApplicationAdvice, { connect: { id: PRE_APPLICATION_ADVICE_ID.COUNCIL } });
-			assert.strictEqual(result.PreApplicationCase, undefined);
-			assert.strictEqual(result.preApplicationReference, 'COUNCIL-REF-1');
+			assert.deepStrictEqual(sharedDetailsCreate(result).PreApplicationAdvice, {
+				connect: { id: PRE_APPLICATION_ADVICE_ID.COUNCIL }
+			});
+			assert.strictEqual(sharedDetailsCreate(result).PreApplicationCase, undefined);
+			assert.strictEqual(sharedDetailsCreate(result).preApplicationReference, 'COUNCIL-REF-1');
 		});
 
 		it('saves only the advice answer when no advice was requested', () => {
@@ -473,9 +491,11 @@ describe('S62aCaseMapper', () => {
 				preApplicationCaseId: 'left over'
 			});
 
-			assert.deepStrictEqual(result.PreApplicationAdvice, { connect: { id: PRE_APPLICATION_ADVICE_ID.NO } });
-			assert.strictEqual(result.PreApplicationCase, undefined);
-			assert.strictEqual(result.preApplicationReference, undefined);
+			assert.deepStrictEqual(sharedDetailsCreate(result).PreApplicationAdvice, {
+				connect: { id: PRE_APPLICATION_ADVICE_ID.NO }
+			});
+			assert.strictEqual(sharedDetailsCreate(result).PreApplicationCase, undefined);
+			assert.strictEqual(sharedDetailsCreate(result).preApplicationReference, undefined);
 		});
 
 		it('ignores pre-application advice answers on a pre-application case', () => {
@@ -485,16 +505,16 @@ describe('S62aCaseMapper', () => {
 				preApplicationCaseId: 'case-1'
 			});
 
-			assert.strictEqual(result.PreApplicationAdvice, undefined);
-			assert.strictEqual(result.PreApplicationCase, undefined);
+			assert.strictEqual(sharedDetailsCreate(result).PreApplicationAdvice, undefined);
+			assert.strictEqual(sharedDetailsCreate(result).PreApplicationCase, undefined);
 		});
 
 		it('saves nothing when the advice question is unanswered', () => {
 			const result = inputFor({});
 
-			assert.strictEqual(result.PreApplicationAdvice, undefined);
-			assert.strictEqual(result.PreApplicationCase, undefined);
-			assert.strictEqual(result.preApplicationReference, undefined);
+			assert.strictEqual(sharedDetailsCreate(result).PreApplicationAdvice, undefined);
+			assert.strictEqual(sharedDetailsCreate(result).PreApplicationCase, undefined);
+			assert.strictEqual(sharedDetailsCreate(result).preApplicationReference, undefined);
 		});
 	});
 

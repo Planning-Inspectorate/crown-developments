@@ -13,18 +13,20 @@ function expectedTermClause(term: string): Prisma.S62aCaseWhereInput {
 	return {
 		OR: [
 			{ reference: { contains: term } },
-			{ Lpa: { name: { contains: term } } },
-			{ SecondaryLpa: { name: { contains: term } } },
-			{ SiteAddress: { postcode: { contains: term } } },
+			{ SharedDetails: { Lpa: { name: { contains: term } } } },
+			{ SharedDetails: { SecondaryLpa: { name: { contains: term } } } },
+			{ SharedDetails: { SiteAddress: { postcode: { contains: term } } } },
 			{
-				S62aToApplicants: {
-					some: {
-						roleId: ORGANISATION_ROLES_ID.APPLICANT,
-						OR: [
-							{ Organisation: { name: { contains: term } } },
-							{ Contact: { firstName: { contains: term } } },
-							{ Contact: { lastName: { contains: term } } }
-						]
+				SharedDetails: {
+					S62aToApplicants: {
+						some: {
+							roleId: ORGANISATION_ROLES_ID.APPLICANT,
+							OR: [
+								{ Organisation: { name: { contains: term } } },
+								{ Contact: { firstName: { contains: term } } },
+								{ Contact: { lastName: { contains: term } } }
+							]
+						}
 					}
 				}
 			}
@@ -131,15 +133,18 @@ describe('list search', () => {
 		it('should only search applicants, not agents', () => {
 			const and = buildListWhere(now, 'agentco').AND as Prisma.S62aCaseWhereInput[];
 			const termOr = and[1].OR as Prisma.S62aCaseWhereInput[];
-			const applicantClause = termOr.find((clause) => clause.S62aToApplicants);
-			assert.deepStrictEqual(applicantClause?.S62aToApplicants?.some?.roleId, ORGANISATION_ROLES_ID.APPLICANT);
+			const applicantClause = termOr.find((clause) => clause.SharedDetails?.S62aToApplicants);
+			assert.deepStrictEqual(
+				applicantClause?.SharedDetails?.S62aToApplicants?.some?.roleId,
+				ORGANISATION_ROLES_ID.APPLICANT
+			);
 		});
 
 		it('should search both the primary and the secondary LPA', () => {
 			const and = buildListWhere(now, 'southmere').AND as Prisma.S62aCaseWhereInput[];
 			const termOr = and[1].OR as Prisma.S62aCaseWhereInput[];
-			assert.ok(termOr.some((clause) => clause.Lpa));
-			assert.ok(termOr.some((clause) => clause.SecondaryLpa));
+			assert.ok(termOr.some((clause) => clause.SharedDetails?.Lpa));
+			assert.ok(termOr.some((clause) => clause.SharedDetails?.SecondaryLpa));
 		});
 
 		it('should pass the term through as data, not as part of the query structure', () => {

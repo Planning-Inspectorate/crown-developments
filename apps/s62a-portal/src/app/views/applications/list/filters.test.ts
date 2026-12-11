@@ -37,13 +37,34 @@ describe('list filters', () => {
 			return { db, findMany };
 		}
 
-		it('should return each LPA with primary and secondary counts added together', async () => {
+		/** The shared details an LPA is on, each with its number of published cases */
+		const sharedDetailsWithCases = (...caseCounts: number[]) =>
+			caseCounts.map((count) => ({ _count: { Cases: count } }));
+
+		const now = new Date('2026-01-01T00:00:00.000Z');
+		const publishedCase = {
+			S62aDates: { publishDate: { lte: now } },
+			OR: [{ publishedToLegacyGovUk: false }, { publishedToLegacyGovUk: null }]
+		};
+		const withPublishedCase = { Cases: { some: publishedCase } };
+
+		it('should return each LPA with its primary and secondary published cases added together', async () => {
 			const { db } = dbReturning([
-				{ id: 'a', name: 'Alpha Council', _count: { S62aCases: 2, SecondaryS62aCases: 1 } },
-				{ id: 'b', name: 'Beta Council', _count: { S62aCases: 0, SecondaryS62aCases: 4 } }
+				{
+					id: 'a',
+					name: 'Alpha Council',
+					S62aSharedCaseDetails: sharedDetailsWithCases(1, 1),
+					SecondaryS62aSharedCaseDetails: sharedDetailsWithCases(1)
+				},
+				{
+					id: 'b',
+					name: 'Beta Council',
+					S62aSharedCaseDetails: [],
+					SecondaryS62aSharedCaseDetails: sharedDetailsWithCases(4)
+				}
 			]);
 
-			const result = await getLpaOptions(db, new Date('2026-01-01T00:00:00.000Z'));
+			const result = await getLpaOptions(db, now);
 
 			assert.deepStrictEqual(result, [
 				{ id: 'a', name: 'Alpha Council', count: 3 },
@@ -51,48 +72,59 @@ describe('list filters', () => {
 			]);
 		});
 
+		it('should count both cases of a connected application, so the count matches the list', async () => {
+			const { db } = dbReturning([
+				{
+					id: 'a',
+					name: 'Alpha Council',
+					// one planning permission case on its own, and a connected pair sharing one set of details
+					S62aSharedCaseDetails: sharedDetailsWithCases(1, 2),
+					SecondaryS62aSharedCaseDetails: []
+				}
+			]);
+
+			const result = await getLpaOptions(db, now);
+
+			assert.deepStrictEqual(result, [{ id: 'a', name: 'Alpha Council', count: 3 }]);
+		});
+
 		it('should return an empty array when there are no published LPAs', async () => {
 			const { db } = dbReturning([]);
-			assert.deepStrictEqual(await getLpaOptions(db, new Date()), []);
+			assert.deepStrictEqual(await getLpaOptions(db, now), []);
 		});
 
 		it('should only include LPAs on published cases, as primary or secondary', async () => {
-			const now = new Date('2026-01-01T00:00:00.000Z');
 			const { db, findMany } = dbReturning([]);
 
 			await getLpaOptions(db, now);
 
 			const args = findMany.mock.calls[0].arguments[0] as any;
-			const published = {
-				S62aDates: { publishDate: { lte: now } },
-				OR: [{ publishedToLegacyGovUk: false }, { publishedToLegacyGovUk: null }]
-			};
 			assert.deepStrictEqual(args.where, {
-				OR: [{ S62aCases: { some: published } }, { SecondaryS62aCases: { some: published } }]
+				OR: [
+					{ S62aSharedCaseDetails: { some: withPublishedCase } },
+					{ SecondaryS62aSharedCaseDetails: { some: withPublishedCase } }
+				]
 			});
 		});
 
-		it('should count only published cases', async () => {
-			const now = new Date('2026-01-01T00:00:00.000Z');
+		it('should count only published cases, as primary or secondary', async () => {
 			const { db, findMany } = dbReturning([]);
 
 			await getLpaOptions(db, now);
 
 			const args = findMany.mock.calls[0].arguments[0] as any;
-			const published = {
-				S62aDates: { publishDate: { lte: now } },
-				OR: [{ publishedToLegacyGovUk: false }, { publishedToLegacyGovUk: null }]
+			const publishedCaseCount = {
+				where: withPublishedCase,
+				select: { _count: { select: { Cases: { where: publishedCase } } } }
 			};
-			assert.deepStrictEqual(args.select._count.select, {
-				S62aCases: { where: published },
-				SecondaryS62aCases: { where: published }
-			});
+			assert.deepStrictEqual(args.select.S62aSharedCaseDetails, publishedCaseCount);
+			assert.deepStrictEqual(args.select.SecondaryS62aSharedCaseDetails, publishedCaseCount);
 		});
 
 		it('should sort by name', async () => {
 			const { db, findMany } = dbReturning([]);
 
-			await getLpaOptions(db, new Date());
+			await getLpaOptions(db, now);
 
 			assert.deepStrictEqual((findMany.mock.calls[0].arguments[0] as any).orderBy, { name: 'asc' });
 		});
@@ -100,7 +132,7 @@ describe('list filters', () => {
 		it('should not take search or filter into account, so counts stay the same', async () => {
 			const { db, findMany } = dbReturning([]);
 
-			await getLpaOptions(db, new Date());
+			await getLpaOptions(db, now);
 
 			// the function has no search or filter input, and the query has no lpa or search clauses
 			const where = JSON.stringify((findMany.mock.calls[0].arguments[0] as any).where);

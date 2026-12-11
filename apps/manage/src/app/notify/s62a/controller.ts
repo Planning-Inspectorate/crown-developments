@@ -20,7 +20,7 @@ interface ResolveAssociationsParams {
 	notificationId: string;
 }
 
-type S62aCaseWithRelations = NonNullable<Awaited<ReturnType<typeof fetchS62aApplication>>>;
+type S62aSharedCaseDetailsWithRelations = NonNullable<Awaited<ReturnType<typeof fetchS62aApplicationSharedDetails>>>;
 
 /**
  * Callback called by Notify after an email has been successfully sent,
@@ -118,15 +118,15 @@ async function resolveS62aNotificationAssociations({
 	if (IS_S62A_REPRESENTATION.test(reference)) {
 		contactId = await getRepresentationContactId(db, reference, emailAddress);
 	} else if (IS_S62A_APPLICATION.test(reference)) {
-		const s62aApp = await fetchS62aApplication(db, reference);
+		const sharedDetails = await fetchS62aApplicationSharedDetails(db, reference);
 
-		if (s62aApp?.Lpa?.email === emailAddress) {
+		if (sharedDetails?.Lpa?.email === emailAddress) {
 			logger.info(`Successfully linked ${notificationId} to S62A LPA`);
-			return { Lpa: { connect: { id: s62aApp.Lpa.id } } };
+			return { Lpa: { connect: { id: sharedDetails.Lpa.id } } };
 		}
 
-		if (s62aApp) {
-			contactId = getApplicationContactId(s62aApp, emailAddress);
+		if (sharedDetails) {
+			contactId = getApplicationContactId(sharedDetails, emailAddress);
 		}
 	} else {
 		logger.warn(`Unknown S62A reference source for notificationId: ${notificationId}`);
@@ -165,38 +165,46 @@ async function getRepresentationContactId(
 }
 
 /**
- * Finds s62a application based on the passed reference
+ * Finds the shared details of the s62a application with the passed reference, which holds its contacts
  */
-function fetchS62aApplication(db: ManageService['db'], reference: string) {
-	return db.s62aCase.findUnique({
+async function fetchS62aApplicationSharedDetails(db: ManageService['db'], reference: string) {
+	const s62aCase = await db.s62aCase.findUnique({
 		where: { reference },
-		include: {
-			Lpa: true,
-			LpaContact: true,
-			S62aToApplicants: {
+		select: {
+			SharedDetails: {
 				include: {
-					Contact: true,
-					Organisation: {
+					Lpa: true,
+					LpaContact: true,
+					S62aToApplicants: {
 						include: {
-							OrganisationToContact: { include: { Contact: true } }
+							Contact: true,
+							Organisation: {
+								include: {
+									OrganisationToContact: { include: { Contact: true } }
+								}
+							}
 						}
 					}
 				}
 			}
 		}
 	});
+	return s62aCase?.SharedDetails;
 }
 
 /**
  * Grabs the contact id of the associated email, this could
  * be an lpa, applicant, or applicant in an organisation
  */
-function getApplicationContactId(s62aApp: S62aCaseWithRelations, emailAddress: string): string | undefined {
-	if (s62aApp.LpaContact?.email === emailAddress) {
-		return s62aApp.lpaContactId ?? undefined;
+function getApplicationContactId(
+	sharedDetails: S62aSharedCaseDetailsWithRelations,
+	emailAddress: string
+): string | undefined {
+	if (sharedDetails.LpaContact?.email === emailAddress) {
+		return sharedDetails.lpaContactId ?? undefined;
 	}
 
-	for (const applicant of s62aApp.S62aToApplicants ?? []) {
+	for (const applicant of sharedDetails.S62aToApplicants ?? []) {
 		if (applicant.Contact?.email === emailAddress) {
 			return applicant.contactId ?? undefined;
 		}

@@ -31,6 +31,20 @@ import { BOOLEAN_OPTIONS, type Address } from '@planning-inspectorate/dynamic-fo
 import { addWeeks } from 'date-fns';
 import type { S62aCaseViewModel } from './view-model.ts';
 
+/**
+ * The mapper's changes to the case's shared details, which holds the details that aren't specific to one case
+ */
+function sharedDetailsUpdate(input: Prisma.S62aCaseUpdateInput) {
+	return (input.SharedDetails?.update ?? {}) as Prisma.S62aSharedCaseDetailsUpdateWithoutCasesInput;
+}
+
+/** The dates the mapper saves in the shared details' S62aSharedDates */
+function sharedDatesUpdate(input: Prisma.S62aCaseUpdateInput) {
+	const upsert = sharedDetailsUpdate(input).S62aSharedDates?.upsert;
+	assert.deepStrictEqual(upsert?.create, upsert?.update, 'shared dates are created and updated with the same values');
+	return (upsert?.update ?? {}) as Prisma.S62aSharedDatesUpdateWithoutSharedDetailsInput;
+}
+
 type PersistedList =
 	| 'manageWasteTypes'
 	| 'manageCaseTeamInspectors'
@@ -92,10 +106,10 @@ describe('S62aCaseUpdateMapper', () => {
 
 			const result = mapper.generateUpdateInput();
 
-			assert.strictEqual(result.description, 'Updated description');
-			assert.strictEqual(result.likelyIssues, 'Traffic');
+			assert.strictEqual(sharedDetailsUpdate(result).description, 'Updated description');
+			assert.strictEqual(sharedDetailsUpdate(result).likelyIssues, 'Traffic');
 			assert.strictEqual(result.expectedSubmissionDate, date);
-			assert.strictEqual(result.hasSecondaryLpa, true);
+			assert.strictEqual(sharedDetailsUpdate(result).hasSecondaryLpa, true);
 			assert.strictEqual(result.representationsPeriodStartDate, repStartDate);
 			assert.strictEqual(result.representationsPeriodEndDate, repEndDate);
 			assert.strictEqual(result.representationsPublishDate, publishDate);
@@ -110,8 +124,8 @@ describe('S62aCaseUpdateMapper', () => {
 
 			const result = mapper.generateUpdateInput();
 
-			assert.strictEqual(result.description, '');
-			assert.strictEqual(result.likelyIssues, null);
+			assert.strictEqual(sharedDetailsUpdate(result).description, '');
+			assert.strictEqual(sharedDetailsUpdate(result).likelyIssues, null);
 		});
 	});
 
@@ -125,8 +139,8 @@ describe('S62aCaseUpdateMapper', () => {
 
 			const result = mapper.generateUpdateInput();
 
-			assert.strictEqual(result.siteNorthing, 0);
-			assert.strictEqual(result.siteEasting, 12345);
+			assert.strictEqual(sharedDetailsUpdate(result).siteNorthing, 0);
+			assert.strictEqual(sharedDetailsUpdate(result).siteEasting, 12345);
 		});
 
 		it('clears site northing and easting when falsy (but not 0) is passed', () => {
@@ -138,8 +152,8 @@ describe('S62aCaseUpdateMapper', () => {
 
 			const result = mapper.generateUpdateInput();
 
-			assert.strictEqual(result.siteNorthing, null);
-			assert.strictEqual(result.siteEasting, null);
+			assert.strictEqual(sharedDetailsUpdate(result).siteNorthing, null);
+			assert.strictEqual(sharedDetailsUpdate(result).siteEasting, null);
 		});
 
 		it('maps site area in square metres and connects the unit', () => {
@@ -150,8 +164,10 @@ describe('S62aCaseUpdateMapper', () => {
 
 			const result = mapper.generateUpdateInput();
 
-			assert.strictEqual(result.siteAreaInSquareMetres, 2500);
-			assert.deepStrictEqual(result.SiteAreaOriginalUnit, { connect: { id: SITE_AREA_UNIT_ID.METRES_SQUARED } });
+			assert.strictEqual(sharedDetailsUpdate(result).siteAreaInSquareMetres, 2500);
+			assert.deepStrictEqual(sharedDetailsUpdate(result).SiteAreaOriginalUnit, {
+				connect: { id: SITE_AREA_UNIT_ID.METRES_SQUARED }
+			});
 		});
 
 		it('maps site area in hectares, converting to square metres via Decimal, and connects the unit', () => {
@@ -162,8 +178,10 @@ describe('S62aCaseUpdateMapper', () => {
 
 			const result = mapper.generateUpdateInput();
 
-			assert.deepStrictEqual(result.siteAreaInSquareMetres, new Prisma.Decimal(2.5).times(10000));
-			assert.deepStrictEqual(result.SiteAreaOriginalUnit, { connect: { id: SITE_AREA_UNIT_ID.HECTARES } });
+			assert.deepStrictEqual(sharedDetailsUpdate(result).siteAreaInSquareMetres, new Prisma.Decimal(2.5).times(10000));
+			assert.deepStrictEqual(sharedDetailsUpdate(result).SiteAreaOriginalUnit, {
+				connect: { id: SITE_AREA_UNIT_ID.HECTARES }
+			});
 		});
 
 		it('disconnects the site area unit and nulls the value if area fields are explicitly cleared', () => {
@@ -175,8 +193,8 @@ describe('S62aCaseUpdateMapper', () => {
 
 			const result = mapper.generateUpdateInput();
 
-			assert.strictEqual(result.siteAreaInSquareMetres, null);
-			assert.deepStrictEqual(result.SiteAreaOriginalUnit, { disconnect: true });
+			assert.strictEqual(sharedDetailsUpdate(result).siteAreaInSquareMetres, null);
+			assert.deepStrictEqual(sharedDetailsUpdate(result).SiteAreaOriginalUnit, { disconnect: true });
 		});
 	});
 
@@ -192,7 +210,7 @@ describe('S62aCaseUpdateMapper', () => {
 
 			assert.deepStrictEqual(result.S62aStatus, { connect: { id: 'status-123' } });
 			assert.deepStrictEqual(result.Type, { connect: { id: 'type-456' } });
-			assert.strictEqual(result.Lpa, undefined);
+			assert.strictEqual(sharedDetailsUpdate(result).Lpa, undefined);
 		});
 
 		it('connects optional lookup fields when a value is provided', () => {
@@ -216,7 +234,7 @@ describe('S62aCaseUpdateMapper', () => {
 			const result = mapper.generateUpdateInput();
 
 			assert.deepStrictEqual(result.ApplicationPhase, { disconnect: true });
-			assert.deepStrictEqual(result.Classification, { disconnect: true });
+			assert.deepStrictEqual(sharedDetailsUpdate(result).Classification, { disconnect: true });
 		});
 	});
 
@@ -230,12 +248,98 @@ describe('S62aCaseUpdateMapper', () => {
 
 			const result = mapper.generateUpdateInput();
 
-			assert.deepStrictEqual(result.SiteAddress, {
+			assert.deepStrictEqual(sharedDetailsUpdate(result).SiteAddress, {
 				upsert: {
 					create: expectedAddressData,
 					update: expectedAddressData
 				}
 			});
+		});
+	});
+
+	describe('case and shared details', () => {
+		it('saves the fields specific to the case on the case', () => {
+			const result = new S62aCaseUpdateMapper({
+				lpaReference: 'LPA/1',
+				expectedSubmissionDate: new Date('2026-03-01T00:00:00Z'),
+				s62aStatusId: 'validated'
+			}).generateUpdateInput();
+
+			assert.strictEqual(result.lpaReference, 'LPA/1');
+			assert.deepStrictEqual(result.expectedSubmissionDate, new Date('2026-03-01T00:00:00Z'));
+			assert.deepStrictEqual(result.S62aStatus, { connect: { id: 'validated' } });
+			assert.strictEqual(result.SharedDetails, undefined, 'nothing is written to the shared details');
+		});
+
+		it('saves the details shared by every case that shares them on the shared details', () => {
+			const result = new S62aCaseUpdateMapper({
+				developmentDescription: 'A new description',
+				lpaId: 'lpa-2',
+				isGreenBelt: true
+			} as unknown as UpdateCaseAnswers).generateUpdateInput();
+
+			assert.deepStrictEqual(result, {
+				SharedDetails: {
+					update: {
+						description: 'A new description',
+						Lpa: { connect: { id: 'lpa-2' } },
+						isGreenBelt: true
+					}
+				}
+			});
+		});
+
+		it('saves shared dates in the shared dates, creating them if the shared details have none yet', () => {
+			const decisionDate = new Date('2026-10-01T09:00:00Z');
+			const applicationValidDate = new Date('2026-07-01T10:00:00Z');
+			const result = new S62aCaseUpdateMapper({
+				decisionDate,
+				publishDate: applicationValidDate
+			}).generateUpdateInput();
+
+			assert.deepStrictEqual(result.SharedDetails, {
+				update: {
+					S62aSharedDates: { upsert: { create: { decisionDate }, update: { decisionDate } } }
+				}
+			});
+			assert.deepStrictEqual(result.S62aDates, {
+				upsert: { create: { publishDate: applicationValidDate }, update: { publishDate: applicationValidDate } }
+			});
+		});
+
+		it('splits a save that changes both', () => {
+			const result = new S62aCaseUpdateMapper({
+				developmentDescription: 'A new description',
+				lpaReference: 'LPA/1'
+			}).generateUpdateInput();
+
+			assert.strictEqual(result.lpaReference, 'LPA/1');
+			assert.strictEqual(sharedDetailsUpdate(result).description, 'A new description');
+			assert.strictEqual((result as Record<string, unknown>).description, undefined);
+		});
+
+		it('keeps the assessor inspector on the case and the rest of the team on the shared details', () => {
+			const result = new S62aCaseUpdateMapper({
+				assessorInspectorId: 'assessor-1',
+				caseOfficerId: 'officer-1'
+			}).generateUpdateInput();
+
+			assert.deepStrictEqual(result.AssessorInspector, {
+				connectOrCreate: { where: { idpUserId: 'assessor-1' }, create: { idpUserId: 'assessor-1' } }
+			});
+			assert.deepStrictEqual(sharedDetailsUpdate(result).CaseOfficer, {
+				connectOrCreate: { where: { idpUserId: 'officer-1' }, create: { idpUserId: 'officer-1' } }
+			});
+		});
+
+		it('keeps the press notice cost on the case and the notice details on the shared details', () => {
+			const result = new S62aCaseUpdateMapper({
+				pressNoticeCost: 100,
+				pressNoticePlaced: 'The Gazette'
+			} as unknown as UpdateCaseAnswers).generateUpdateInput();
+
+			assert.ok(result.pressNoticeCost);
+			assert.strictEqual(sharedDetailsUpdate(result).pressNoticePlaced, 'The Gazette');
 		});
 	});
 
@@ -268,11 +372,16 @@ describe('S62aCaseUpdateMapper', () => {
 			const mapper = new S62aCaseUpdateMapper({ applicationValidDate: validDate } as UpdateCaseAnswers);
 			const result = mapper.generateUpdateInput();
 
+			// The valid date is the case's own; the target dates are in the shared dates
 			assert.deepStrictEqual(result.S62aDates, {
 				upsert: {
-					create: { applicationValidDate: validDate, targetPublishDate: expectedTargetDate, targetDecisionDate: null },
-					update: { applicationValidDate: validDate, targetPublishDate: expectedTargetDate, targetDecisionDate: null }
+					create: { applicationValidDate: validDate },
+					update: { applicationValidDate: validDate }
 				}
+			});
+			assert.deepStrictEqual(sharedDatesUpdate(result), {
+				targetPublishDate: expectedTargetDate,
+				targetDecisionDate: null
 			});
 		};
 
@@ -300,10 +409,11 @@ describe('S62aCaseUpdateMapper', () => {
 
 			assert.deepStrictEqual(result.S62aDates, {
 				upsert: {
-					create: { applicationValidDate: null, targetPublishDate: null, targetDecisionDate: null },
-					update: { applicationValidDate: null, targetPublishDate: null, targetDecisionDate: null }
+					create: { applicationValidDate: null },
+					update: { applicationValidDate: null }
 				}
 			});
+			assert.deepStrictEqual(sharedDatesUpdate(result), { targetPublishDate: null, targetDecisionDate: null });
 		});
 
 		it('does not overwrite targetPublishDate if applicationValidDate is not in the payload', () => {
@@ -320,7 +430,7 @@ describe('S62aCaseUpdateMapper', () => {
 					update: { publishDate: date }
 				}
 			});
-			assert.strictEqual((result.S62aDates?.upsert.create as any).targetPublishDate, undefined);
+			assert.strictEqual(sharedDatesUpdate(result).targetPublishDate, undefined);
 		});
 
 		it('maps reconsultationDetailsDate to individual start and end dates', () => {
@@ -370,8 +480,8 @@ describe('S62aCaseUpdateMapper', () => {
 			const mapper = new S62aCaseUpdateMapper(answers);
 			const result = mapper.generateUpdateInput();
 
-			assert.strictEqual((result.S62aDates?.upsert?.create as any).targetDecisionDate, null);
-			assert.strictEqual((result.S62aDates?.upsert?.update as any).targetDecisionDate, null);
+			assert.strictEqual(sharedDatesUpdate(result).targetDecisionDate, null);
+			assert.strictEqual(sharedDatesUpdate(result).targetDecisionDate, null);
 		});
 
 		it('clears targetDecisionDate if a required field is explicitly removed', () => {
@@ -381,8 +491,8 @@ describe('S62aCaseUpdateMapper', () => {
 			const mapper = new S62aCaseUpdateMapper(answers);
 			const result = mapper.generateUpdateInput();
 
-			assert.strictEqual((result.S62aDates?.upsert?.create as any).targetDecisionDate, null);
-			assert.strictEqual((result.S62aDates?.upsert?.update as any).targetDecisionDate, null);
+			assert.strictEqual(sharedDatesUpdate(result).targetDecisionDate, null);
+			assert.strictEqual(sharedDatesUpdate(result).targetDecisionDate, null);
 		});
 
 		it('calculates 8 weeks (TARGET_DECISION_NON_MAJOR_BUFFER) for Non-major development with no EIA', () => {
@@ -395,7 +505,7 @@ describe('S62aCaseUpdateMapper', () => {
 			const mapper = new S62aCaseUpdateMapper(answers);
 			const result = mapper.generateUpdateInput();
 
-			assert.deepStrictEqual((result.S62aDates?.upsert?.create as any).targetDecisionDate, expectedDate);
+			assert.deepStrictEqual(sharedDatesUpdate(result).targetDecisionDate, expectedDate);
 		});
 
 		it('calculates 13 weeks (TARGET_DECISION_MAJOR_BUFFER) for Major development with no EIA', () => {
@@ -409,7 +519,7 @@ describe('S62aCaseUpdateMapper', () => {
 			const mapper = new S62aCaseUpdateMapper(answers);
 			const result = mapper.generateUpdateInput();
 
-			assert.deepStrictEqual((result.S62aDates?.upsert?.create as any).targetDecisionDate, expectedDate);
+			assert.deepStrictEqual(sharedDatesUpdate(result).targetDecisionDate, expectedDate);
 		});
 
 		it('calculates 16 weeks (TARGET_DECISION_EIA_BUFFER) for Major development requiring an EIA', () => {
@@ -423,7 +533,7 @@ describe('S62aCaseUpdateMapper', () => {
 			const mapper = new S62aCaseUpdateMapper(answers);
 			const result = mapper.generateUpdateInput();
 
-			assert.deepStrictEqual((result.S62aDates?.upsert?.create as any).targetDecisionDate, expectedDate);
+			assert.deepStrictEqual(sharedDatesUpdate(result).targetDecisionDate, expectedDate);
 		});
 
 		it('calculates 16 weeks (TARGET_DECISION_EIA_BUFFER) for Non-major development requiring an EIA', () => {
@@ -437,7 +547,7 @@ describe('S62aCaseUpdateMapper', () => {
 			const mapper = new S62aCaseUpdateMapper(answers);
 			const result = mapper.generateUpdateInput();
 
-			assert.deepStrictEqual((result.S62aDates?.upsert?.create as any).targetDecisionDate, expectedDate);
+			assert.deepStrictEqual(sharedDatesUpdate(result).targetDecisionDate, expectedDate);
 		});
 
 		it('moves the target decision date forward when it lands on a bank holiday', () => {
@@ -449,10 +559,7 @@ describe('S62aCaseUpdateMapper', () => {
 			};
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			assert.deepStrictEqual(
-				(result.S62aDates?.upsert?.create as any).targetDecisionDate,
-				new Date('2027-03-29T23:00:00.000Z')
-			);
+			assert.deepStrictEqual(sharedDatesUpdate(result).targetDecisionDate, new Date('2027-03-29T23:00:00.000Z'));
 		});
 
 		it('moves the target decision date past Christmas, the weekend and the substitute bank holiday', () => {
@@ -464,10 +571,7 @@ describe('S62aCaseUpdateMapper', () => {
 			};
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			assert.deepStrictEqual(
-				(result.S62aDates?.upsert?.create as any).targetDecisionDate,
-				new Date('2026-12-29T00:00:00.000Z')
-			);
+			assert.deepStrictEqual(sharedDatesUpdate(result).targetDecisionDate, new Date('2026-12-29T00:00:00.000Z'));
 		});
 
 		it('moves the target decision date to Monday when the valid date is a weekend', () => {
@@ -479,10 +583,7 @@ describe('S62aCaseUpdateMapper', () => {
 			};
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			assert.deepStrictEqual(
-				(result.S62aDates?.upsert?.create as any).targetDecisionDate,
-				new Date('2027-01-04T00:00:00.000Z')
-			);
+			assert.deepStrictEqual(sharedDatesUpdate(result).targetDecisionDate, new Date('2027-01-04T00:00:00.000Z'));
 		});
 
 		it('recalculates correctly using fallback values from existingCase when only a partial update occurs', () => {
@@ -501,8 +602,8 @@ describe('S62aCaseUpdateMapper', () => {
 			const mapper = new S62aCaseUpdateMapper(answers, existingCase);
 			const result = mapper.generateUpdateInput();
 
-			assert.deepStrictEqual((result.S62aDates?.upsert?.create as any).targetDecisionDate, expectedDate);
-			assert.deepStrictEqual((result.S62aDates?.upsert?.update as any).targetDecisionDate, expectedDate);
+			assert.deepStrictEqual(sharedDatesUpdate(result).targetDecisionDate, expectedDate);
+			assert.deepStrictEqual(sharedDatesUpdate(result).targetDecisionDate, expectedDate);
 		});
 	});
 
@@ -598,8 +699,8 @@ describe('S62aCaseUpdateMapper', () => {
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
 			assert.deepStrictEqual(result.Stage, { connect: { id: 'stage-1' } });
-			assert.deepStrictEqual(result.Category, { connect: { id: 'major-minerals' } });
-			assert.deepStrictEqual(result.Procedure, { connect: { id: 'hearing' } });
+			assert.deepStrictEqual(sharedDetailsUpdate(result).Category, { connect: { id: 'major-minerals' } });
+			assert.deepStrictEqual(sharedDetailsUpdate(result).Procedure, { connect: { id: 'hearing' } });
 		});
 
 		it('disconnects stage, category and procedure when cleared', () => {
@@ -611,8 +712,8 @@ describe('S62aCaseUpdateMapper', () => {
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
 			assert.deepStrictEqual(result.Stage, { disconnect: true });
-			assert.deepStrictEqual(result.Category, { disconnect: true });
-			assert.deepStrictEqual(result.Procedure, { disconnect: true });
+			assert.deepStrictEqual(sharedDetailsUpdate(result).Category, { disconnect: true });
+			assert.deepStrictEqual(sharedDetailsUpdate(result).Procedure, { disconnect: true });
 		});
 	});
 
@@ -627,7 +728,7 @@ describe('S62aCaseUpdateMapper', () => {
 
 			assert.strictEqual(result.lpaReference, 'LPA/123');
 			assert.strictEqual(result.listedBuildingReference, 'LBC/456');
-			assert.strictEqual(result.healthAndSafetyIssue, 'Asbestos present');
+			assert.strictEqual(sharedDetailsUpdate(result).healthAndSafetyIssue, 'Asbestos present');
 		});
 
 		it('clears reference and health & safety strings to null when empty', () => {
@@ -640,7 +741,7 @@ describe('S62aCaseUpdateMapper', () => {
 
 			assert.strictEqual(result.lpaReference, null);
 			assert.strictEqual(result.listedBuildingReference, null);
-			assert.strictEqual(result.healthAndSafetyIssue, null);
+			assert.strictEqual(sharedDetailsUpdate(result).healthAndSafetyIssue, null);
 		});
 	});
 
@@ -653,9 +754,9 @@ describe('S62aCaseUpdateMapper', () => {
 			} as unknown as UpdateCaseAnswers;
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			assert.strictEqual(result.isGreenBelt, false);
-			assert.strictEqual(result.cilLiable, false);
-			assert.strictEqual(result.bngExempt, false);
+			assert.strictEqual(sharedDetailsUpdate(result).isGreenBelt, false);
+			assert.strictEqual(sharedDetailsUpdate(result).cilLiable, false);
+			assert.strictEqual(sharedDetailsUpdate(result).bngExempt, false);
 		});
 
 		it('maps "Yes" (boolean true) to true', () => {
@@ -666,9 +767,9 @@ describe('S62aCaseUpdateMapper', () => {
 			} as unknown as UpdateCaseAnswers;
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			assert.strictEqual(result.isGreenBelt, true);
-			assert.strictEqual(result.cilLiable, true);
-			assert.strictEqual(result.bngExempt, true);
+			assert.strictEqual(sharedDetailsUpdate(result).isGreenBelt, true);
+			assert.strictEqual(sharedDetailsUpdate(result).cilLiable, true);
+			assert.strictEqual(sharedDetailsUpdate(result).bngExempt, true);
 		});
 
 		it('clears booleans to null when the value is null (remove and save)', () => {
@@ -679,9 +780,9 @@ describe('S62aCaseUpdateMapper', () => {
 			} as unknown as UpdateCaseAnswers;
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			assert.strictEqual(result.isGreenBelt, null);
-			assert.strictEqual(result.cilLiable, null);
-			assert.strictEqual(result.bngExempt, null);
+			assert.strictEqual(sharedDetailsUpdate(result).isGreenBelt, null);
+			assert.strictEqual(sharedDetailsUpdate(result).cilLiable, null);
+			assert.strictEqual(sharedDetailsUpdate(result).bngExempt, null);
 		});
 	});
 
@@ -690,21 +791,21 @@ describe('S62aCaseUpdateMapper', () => {
 			const answers: UpdateCaseAnswers = { cilAmount: 1500.5 };
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			assert.deepStrictEqual(result.cilAmount, new Prisma.Decimal(1500.5));
+			assert.deepStrictEqual(sharedDetailsUpdate(result).cilAmount, new Prisma.Decimal(1500.5));
 		});
 
 		it('maps a CIL amount of 0 rather than treating it as cleared', () => {
 			const answers: UpdateCaseAnswers = { cilAmount: 0 };
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			assert.deepStrictEqual(result.cilAmount, new Prisma.Decimal(0));
+			assert.deepStrictEqual(sharedDetailsUpdate(result).cilAmount, new Prisma.Decimal(0));
 		});
 
 		it('clears the CIL amount to null when empty/removed', () => {
 			const answers = { cilAmount: null } as unknown as UpdateCaseAnswers;
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			assert.strictEqual(result.cilAmount, null);
+			assert.strictEqual(sharedDetailsUpdate(result).cilAmount, null);
 		});
 	});
 	describe('LPA Contact Mapping', () => {
@@ -717,14 +818,14 @@ describe('S62aCaseUpdateMapper', () => {
 			const mapper = new S62aCaseUpdateMapper(answers);
 			const result = mapper.generateUpdateInput();
 
-			assert.deepStrictEqual(result.LpaContact, {
+			assert.deepStrictEqual(sharedDetailsUpdate(result).LpaContact, {
 				upsert: {
 					create: { firstName: 'John', lastName: 'Doe', email: null, telephoneNumber: null },
 					update: { firstName: 'John', lastName: 'Doe', email: null, telephoneNumber: null }
 				}
 			});
 
-			assert.deepStrictEqual(result.SecondaryLpaContact, {
+			assert.deepStrictEqual(sharedDetailsUpdate(result).SecondaryLpaContact, {
 				upsert: {
 					create: { firstName: null, lastName: null, email: 'jane@council.gov.uk', telephoneNumber: null },
 					update: { firstName: null, lastName: null, email: 'jane@council.gov.uk', telephoneNumber: null }
@@ -742,7 +843,7 @@ describe('S62aCaseUpdateMapper', () => {
 			const mapper = new S62aCaseUpdateMapper(answers, {} as S62aCaseViewModel);
 			const result = mapper.generateUpdateInput();
 
-			assert.deepStrictEqual(result.S62aToApplicants?.create, [
+			assert.deepStrictEqual(sharedDetailsUpdate(result).S62aToApplicants?.create, [
 				{
 					Role: { connect: { id: ORGANISATION_ROLES_ID.AGENT } },
 					Organisation: {
@@ -773,7 +874,7 @@ describe('S62aCaseUpdateMapper', () => {
 			const mapper = new S62aCaseUpdateMapper(answers, existingCase);
 			const result = mapper.generateUpdateInput();
 
-			assert.deepStrictEqual(result.S62aToApplicants?.update, [
+			assert.deepStrictEqual(sharedDetailsUpdate(result).S62aToApplicants?.update, [
 				{
 					where: { id: 'agent-rel-1' },
 					data: {
@@ -798,7 +899,7 @@ describe('S62aCaseUpdateMapper', () => {
 			const mapper = new S62aCaseUpdateMapper(answers as unknown as UpdateCaseAnswers, existingCase);
 			const result = mapper.generateUpdateInput();
 
-			assert.deepStrictEqual(result.S62aToApplicants?.update, [
+			assert.deepStrictEqual(sharedDetailsUpdate(result).S62aToApplicants?.update, [
 				{
 					where: { id: 'agent-rel-1' },
 					data: {
@@ -823,7 +924,7 @@ describe('S62aCaseUpdateMapper', () => {
 			const mapper = new S62aCaseUpdateMapper(answers, {} as S62aCaseViewModel);
 			const result = mapper.generateUpdateInput();
 
-			assert.deepStrictEqual(result.S62aToApplicants?.create, [
+			assert.deepStrictEqual(sharedDetailsUpdate(result).S62aToApplicants?.create, [
 				{
 					Role: { connect: { id: ORGANISATION_ROLES_ID.APPLICANT } },
 					Organisation: {
@@ -835,7 +936,7 @@ describe('S62aCaseUpdateMapper', () => {
 				}
 			]);
 
-			assert.deepStrictEqual(result.S62aToApplicants?.update, [
+			assert.deepStrictEqual(sharedDetailsUpdate(result).S62aToApplicants?.update, [
 				{
 					where: { id: 'rel-org-1' },
 					data: {
@@ -877,7 +978,7 @@ describe('S62aCaseUpdateMapper', () => {
 			const mapper = new S62aCaseUpdateMapper(answers, existingCase);
 			const result = mapper.generateUpdateInput();
 
-			assert.deepStrictEqual(result.S62aToApplicants?.update, [
+			assert.deepStrictEqual(sharedDetailsUpdate(result).S62aToApplicants?.update, [
 				{
 					where: { id: 'rel-org-A' },
 					data: { Organisation: { update: { OrganisationToContact: { deleteMany: [{ id: 'otc-1' }] } } } }
@@ -906,7 +1007,7 @@ describe('S62aCaseUpdateMapper', () => {
 			const mapper = new S62aCaseUpdateMapper(answers, existingCase);
 			const result = mapper.generateUpdateInput();
 
-			assert.deepStrictEqual(result.S62aToApplicants?.update, [
+			assert.deepStrictEqual(sharedDetailsUpdate(result).S62aToApplicants?.update, [
 				{
 					where: { id: 'rel-ind-1' },
 					data: {
@@ -915,7 +1016,7 @@ describe('S62aCaseUpdateMapper', () => {
 				}
 			]);
 
-			assert.deepStrictEqual(result.S62aToApplicants?.create, [
+			assert.deepStrictEqual(sharedDetailsUpdate(result).S62aToApplicants?.create, [
 				{
 					Role: { connect: { id: ORGANISATION_ROLES_ID.APPLICANT } },
 					Contact: { create: { firstName: 'New Bob', lastName: null, email: null, telephoneNumber: null } }
@@ -945,7 +1046,8 @@ describe('S62aCaseUpdateMapper', () => {
 			const mapper = new S62aCaseUpdateMapper(answers);
 			const result = mapper.generateUpdateInput();
 
-			const createOps = result.S62aToApplicants?.create as Prisma.S62aToApplicantCreateWithoutS62AInput[];
+			const createOps = sharedDetailsUpdate(result).S62aToApplicants
+				?.create as Prisma.S62aToApplicantCreateWithoutS62AInput[];
 			assert.strictEqual(createOps.length, 2);
 
 			assert.deepStrictEqual(createOps[0].Role?.connectOrCreate, {
@@ -987,7 +1089,7 @@ describe('S62aCaseUpdateMapper', () => {
 			const mapper = new S62aCaseUpdateMapper(answers);
 			const result = mapper.generateUpdateInput();
 
-			const updateOps = result.S62aToApplicants
+			const updateOps = sharedDetailsUpdate(result).S62aToApplicants
 				?.update as Prisma.S62aToApplicantUpdateWithWhereUniqueWithoutS62AInput[];
 			assert.strictEqual(updateOps.length, 1);
 
@@ -1008,8 +1110,8 @@ describe('S62aCaseUpdateMapper', () => {
 			} as unknown as UpdateCaseAnswers;
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			assert.strictEqual(result.eiaScreening, true);
-			assert.strictEqual(result.eiaScreeningOutcome, false);
+			assert.strictEqual(sharedDetailsUpdate(result).eiaScreening, true);
+			assert.strictEqual(sharedDetailsUpdate(result).eiaScreeningOutcome, false);
 		});
 
 		it('clears EIA booleans to null when the value is null (remove and save)', () => {
@@ -1019,48 +1121,42 @@ describe('S62aCaseUpdateMapper', () => {
 			} as unknown as UpdateCaseAnswers;
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			assert.strictEqual(result.eiaScreening, null);
-			assert.strictEqual(result.eiaScreeningOutcome, null);
+			assert.strictEqual(sharedDetailsUpdate(result).eiaScreening, null);
+			assert.strictEqual(sharedDetailsUpdate(result).eiaScreeningOutcome, null);
 		});
 
 		it('does not emit EIA fields when they are not in the payload', () => {
 			const result = new S62aCaseUpdateMapper({ likelyIssues: 'Traffic' }).generateUpdateInput();
 
-			assert.strictEqual(result.eiaScreening, undefined);
-			assert.strictEqual(result.eiaScreeningOutcome, undefined);
+			assert.strictEqual(sharedDetailsUpdate(result).eiaScreening, undefined);
+			assert.strictEqual(sharedDetailsUpdate(result).eiaScreeningOutcome, undefined);
 		});
 
 		it('Makes sure to wipe targetDecisionDate if eiaScreening is set to yes without an outcome', () => {
 			const answers = { eiaScreening: true } as unknown as UpdateCaseAnswers;
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			assert.strictEqual((result.S62aDates?.upsert?.create as any).targetDecisionDate, null);
-			assert.strictEqual((result.S62aDates?.upsert?.update as any).targetDecisionDate, null);
+			assert.strictEqual(sharedDatesUpdate(result).targetDecisionDate, null);
+			assert.strictEqual(sharedDatesUpdate(result).targetDecisionDate, null);
 		});
 
-		it('maps environmentalStatementReceivedDate into the S62aDates upsert', () => {
+		it('maps environmentalStatementReceivedDate into the shared dates upsert', () => {
 			const esDate = new Date('2026-09-01T09:00:00Z');
 			const answers: UpdateCaseAnswers = { environmentalStatementReceivedDate: esDate };
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			assert.deepStrictEqual(result.S62aDates, {
-				upsert: {
-					create: { environmentalStatementReceivedDate: esDate },
-					update: { environmentalStatementReceivedDate: esDate }
-				}
-			});
+			// Stored in the shared dates, so the case's own dates aren't touched
+			assert.deepStrictEqual(sharedDatesUpdate(result), { environmentalStatementReceivedDate: esDate });
+			assert.strictEqual(result.S62aDates, undefined);
 		});
 
 		it('nullifies environmentalStatementReceivedDate when cleared', () => {
 			const answers: UpdateCaseAnswers = { environmentalStatementReceivedDate: null };
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			assert.deepStrictEqual(result.S62aDates, {
-				upsert: {
-					create: { environmentalStatementReceivedDate: null },
-					update: { environmentalStatementReceivedDate: null }
-				}
-			});
+			// Stored in the shared dates, so the case's own dates aren't touched
+			assert.deepStrictEqual(sharedDatesUpdate(result), { environmentalStatementReceivedDate: null });
+			assert.strictEqual(result.S62aDates, undefined);
 		});
 	});
 
@@ -1076,8 +1172,8 @@ describe('S62aCaseUpdateMapper', () => {
 
 			assert.ok(result.pressNoticeCost instanceof Prisma.Decimal);
 			assert.strictEqual(result.pressNoticeCost?.toNumber(), 1500);
-			assert.strictEqual(result.pressNoticePlaced, 'Newspaper');
-			assert.strictEqual(result.pressNoticeReference, 'PN-12345');
+			assert.strictEqual(sharedDetailsUpdate(result).pressNoticePlaced, 'Newspaper');
+			assert.strictEqual(sharedDetailsUpdate(result).pressNoticeReference, 'PN-12345');
 		});
 
 		it('maps pressNoticeCost correctly when supplied as a string', () => {
@@ -1101,8 +1197,8 @@ describe('S62aCaseUpdateMapper', () => {
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
 			assert.strictEqual(result.pressNoticeCost, null);
-			assert.strictEqual(result.pressNoticePlaced, null);
-			assert.strictEqual(result.pressNoticeReference, null);
+			assert.strictEqual(sharedDetailsUpdate(result).pressNoticePlaced, null);
+			assert.strictEqual(sharedDetailsUpdate(result).pressNoticeReference, null);
 		});
 
 		it('normalises unexpected press notice values to null without throwing', () => {
@@ -1119,16 +1215,16 @@ describe('S62aCaseUpdateMapper', () => {
 			});
 
 			assert.strictEqual(result?.pressNoticeCost, null);
-			assert.strictEqual(result?.pressNoticePlaced, null);
-			assert.strictEqual(result?.pressNoticeReference, null);
+			assert.strictEqual(sharedDetailsUpdate(result).pressNoticePlaced, null);
+			assert.strictEqual(sharedDetailsUpdate(result).pressNoticeReference, null);
 		});
 
 		it('does not emit press notice fields when they are not in the payload', () => {
 			const result = new S62aCaseUpdateMapper({ likelyIssues: 'Traffic' }).generateUpdateInput();
 
 			assert.strictEqual(result.pressNoticeCost, undefined);
-			assert.strictEqual(result.pressNoticePlaced, undefined);
-			assert.strictEqual(result.pressNoticeReference, undefined);
+			assert.strictEqual(sharedDetailsUpdate(result).pressNoticePlaced, undefined);
+			assert.strictEqual(sharedDetailsUpdate(result).pressNoticeReference, undefined);
 		});
 	});
 
@@ -1144,16 +1240,16 @@ describe('S62aCaseUpdateMapper', () => {
 			};
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			assert.deepStrictEqual(result.CaseOfficer, {
+			assert.deepStrictEqual(sharedDetailsUpdate(result).CaseOfficer, {
 				connectOrCreate: { where: { idpUserId: 'entra-officer' }, create: { idpUserId: 'entra-officer' } }
 			});
 			assert.deepStrictEqual(result.AssessorInspector, {
 				connectOrCreate: { where: { idpUserId: 'entra-assessor' }, create: { idpUserId: 'entra-assessor' } }
 			});
-			assert.deepStrictEqual(result.PlanningOfficer, {
+			assert.deepStrictEqual(sharedDetailsUpdate(result).PlanningOfficer, {
 				connectOrCreate: { where: { idpUserId: 'entra-planning' }, create: { idpUserId: 'entra-planning' } }
 			});
-			assert.deepStrictEqual(result.Reader, {
+			assert.deepStrictEqual(sharedDetailsUpdate(result).Reader, {
 				connectOrCreate: { where: { idpUserId: 'entra-reader' }, create: { idpUserId: 'entra-reader' } }
 			});
 		});
@@ -1165,16 +1261,16 @@ describe('S62aCaseUpdateMapper', () => {
 			};
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			assert.deepStrictEqual(result.CaseOfficer, { disconnect: true });
-			assert.deepStrictEqual(result.Reader, { disconnect: true });
+			assert.deepStrictEqual(sharedDetailsUpdate(result).CaseOfficer, { disconnect: true });
+			assert.deepStrictEqual(sharedDetailsUpdate(result).Reader, { disconnect: true });
 		});
 
 		it('does not touch roles that are absent from the payload', () => {
 			const result = new S62aCaseUpdateMapper({ caseOfficerId: 'entra-officer' }).generateUpdateInput();
 
 			assert.strictEqual(result.AssessorInspector, undefined);
-			assert.strictEqual(result.PlanningOfficer, undefined);
-			assert.strictEqual(result.Reader, undefined);
+			assert.strictEqual(sharedDetailsUpdate(result).PlanningOfficer, undefined);
+			assert.strictEqual(sharedDetailsUpdate(result).Reader, undefined);
 		});
 
 		it('updates persisted inspector rows and deletes the rest', () => {
@@ -1194,7 +1290,7 @@ describe('S62aCaseUpdateMapper', () => {
 				persistedCase({ manageCaseTeamInspectors: ['inspector-row-1', 'inspector-row-2'] })
 			).generateUpdateInput();
 
-			assert.deepStrictEqual(result.Inspectors, {
+			assert.deepStrictEqual(sharedDetailsUpdate(result).Inspectors, {
 				deleteMany: {
 					id: { notIn: ['inspector-row-1', 'inspector-row-2'] }
 				},
@@ -1223,20 +1319,20 @@ describe('S62aCaseUpdateMapper', () => {
 			const answers: UpdateCaseAnswers = { manageCaseTeamInspectors: [] };
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			assert.deepStrictEqual(result.Inspectors, { deleteMany: {} });
+			assert.deepStrictEqual(sharedDetailsUpdate(result).Inspectors, { deleteMany: {} });
 		});
 
 		it('clears every inspector row when the list is null', () => {
 			const answers: UpdateCaseAnswers = { manageCaseTeamInspectors: null };
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			assert.deepStrictEqual(result.Inspectors, { deleteMany: {} });
+			assert.deepStrictEqual(sharedDetailsUpdate(result).Inspectors, { deleteMany: {} });
 		});
 
 		it('does not touch the inspector rows when the list is absent from the payload', () => {
 			const result = new S62aCaseUpdateMapper({ likelyIssues: 'Traffic' }).generateUpdateInput();
 
-			assert.strictEqual(result.Inspectors, undefined);
+			assert.strictEqual(sharedDetailsUpdate(result).Inspectors, undefined);
 		});
 
 		it('skips list items with no inspector selected', () => {
@@ -1252,9 +1348,9 @@ describe('S62aCaseUpdateMapper', () => {
 				persistedCase({ manageCaseTeamInspectors: ['inspector-row-1', 'inspector-row-2'] })
 			).generateUpdateInput();
 
-			assert.strictEqual(result.Inspectors?.update?.length, 1);
-			assert.strictEqual(result.Inspectors?.create, undefined);
-			assert.deepStrictEqual(result.Inspectors?.deleteMany, {
+			assert.strictEqual(sharedDetailsUpdate(result).Inspectors?.update?.length, 1);
+			assert.strictEqual(sharedDetailsUpdate(result).Inspectors?.create, undefined);
+			assert.deepStrictEqual(sharedDetailsUpdate(result).Inspectors?.deleteMany, {
 				id: { notIn: ['inspector-row-1'] }
 			});
 		});
@@ -1270,7 +1366,7 @@ describe('S62aCaseUpdateMapper', () => {
 				persistedCase({ manageCaseTeamInspectors: ['inspector-row-1'] })
 			).generateUpdateInput();
 
-			const updated = result.Inspectors?.update?.[0];
+			const updated = sharedDetailsUpdate(result).Inspectors?.update?.[0];
 
 			assert.ok(updated);
 			assert.ok(updated.data.assignedDate instanceof Date);
@@ -1290,7 +1386,7 @@ describe('S62aCaseUpdateMapper', () => {
 
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			assert.deepStrictEqual(result.Inspectors, {
+			assert.deepStrictEqual(sharedDetailsUpdate(result).Inspectors, {
 				deleteMany: {},
 				create: [
 					{
@@ -1317,9 +1413,9 @@ describe('S62aCaseUpdateMapper', () => {
 				persistedCase({ manageCaseTeamInspectors: ['inspector-row-1'] })
 			).generateUpdateInput();
 
-			assert.strictEqual(result.Inspectors?.update?.length, 1);
-			assert.strictEqual(result.Inspectors?.create?.length, 1);
-			assert.deepStrictEqual(result.Inspectors?.deleteMany, {
+			assert.strictEqual(sharedDetailsUpdate(result).Inspectors?.update?.length, 1);
+			assert.strictEqual(sharedDetailsUpdate(result).Inspectors?.create?.length, 1);
+			assert.deepStrictEqual(sharedDetailsUpdate(result).Inspectors?.deleteMany, {
 				id: { notIn: ['inspector-row-1'] }
 			});
 		});
@@ -1337,10 +1433,10 @@ describe('S62aCaseUpdateMapper', () => {
 				persistedCase({ manageCaseTeamInspectors: ['inspector-row-1'] })
 			).generateUpdateInput();
 
-			assert.strictEqual(result.Inspectors?.update?.length, 1);
-			assert.strictEqual(result.Inspectors?.update?.[0].where.id, 'inspector-row-1');
-			assert.strictEqual(result.Inspectors?.create?.length, 1);
-			assert.deepStrictEqual(result.Inspectors?.deleteMany, {
+			assert.strictEqual(sharedDetailsUpdate(result).Inspectors?.update?.length, 1);
+			assert.strictEqual(sharedDetailsUpdate(result).Inspectors?.update?.[0].where.id, 'inspector-row-1');
+			assert.strictEqual(sharedDetailsUpdate(result).Inspectors?.create?.length, 1);
+			assert.deepStrictEqual(sharedDetailsUpdate(result).Inspectors?.deleteMany, {
 				id: { notIn: ['inspector-row-1'] }
 			});
 		});
@@ -1354,7 +1450,7 @@ describe('S62aCaseUpdateMapper', () => {
 			const answers: UpdateCaseAnswers = { preApplicationAdviceId: PRE_APPLICATION_ADVICE_ID.COUNCIL };
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			assert.deepStrictEqual(result.PreApplicationAdvice, {
+			assert.deepStrictEqual(sharedDetailsUpdate(result).PreApplicationAdvice, {
 				connect: { id: PRE_APPLICATION_ADVICE_ID.COUNCIL }
 			});
 		});
@@ -1363,53 +1459,50 @@ describe('S62aCaseUpdateMapper', () => {
 			const answers: UpdateCaseAnswers = { preApplicationAdviceId: PRE_APPLICATION_ADVICE_ID.NO };
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			assert.deepStrictEqual(result.PreApplicationAdvice, {
+			assert.deepStrictEqual(sharedDetailsUpdate(result).PreApplicationAdvice, {
 				connect: { id: PRE_APPLICATION_ADVICE_ID.NO }
 			});
 		});
 
 		it('disconnects the advice lookup when cleared with null or an empty string', () => {
 			assert.deepStrictEqual(
-				new S62aCaseUpdateMapper({ preApplicationAdviceId: null }).generateUpdateInput().PreApplicationAdvice,
+				sharedDetailsUpdate(new S62aCaseUpdateMapper({ preApplicationAdviceId: null }).generateUpdateInput())
+					.PreApplicationAdvice,
 				{ disconnect: true }
 			);
 			assert.deepStrictEqual(
-				new S62aCaseUpdateMapper({ preApplicationAdviceId: '' }).generateUpdateInput().PreApplicationAdvice,
+				sharedDetailsUpdate(new S62aCaseUpdateMapper({ preApplicationAdviceId: '' }).generateUpdateInput())
+					.PreApplicationAdvice,
 				{ disconnect: true }
 			);
 		});
 
 		it('maps the reference, clearing to null when empty', () => {
 			assert.strictEqual(
-				new S62aCaseUpdateMapper({ preApplicationReference: 'PREAPP/123' }).generateUpdateInput()
+				sharedDetailsUpdate(new S62aCaseUpdateMapper({ preApplicationReference: 'PREAPP/123' }).generateUpdateInput())
 					.preApplicationReference,
 				'PREAPP/123'
 			);
 			assert.strictEqual(
-				new S62aCaseUpdateMapper({ preApplicationReference: '' }).generateUpdateInput().preApplicationReference,
+				sharedDetailsUpdate(new S62aCaseUpdateMapper({ preApplicationReference: '' }).generateUpdateInput())
+					.preApplicationReference,
 				null
 			);
 		});
 
-		it('maps both dates into the S62aDates upsert', () => {
+		it('maps both dates into the shared dates upsert', () => {
 			const answers: UpdateCaseAnswers = {
 				preApplicationReceivedDate: receivedDate,
 				preApplicationAdviceIssuedDate: issuedDate
 			};
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			assert.deepStrictEqual(result.S62aDates, {
-				upsert: {
-					create: {
-						preApplicationReceivedDate: receivedDate,
-						preApplicationAdviceIssuedDate: issuedDate
-					},
-					update: {
-						preApplicationReceivedDate: receivedDate,
-						preApplicationAdviceIssuedDate: issuedDate
-					}
-				}
+			// Stored in the shared dates, so the case's own dates aren't touched
+			assert.deepStrictEqual(sharedDatesUpdate(result), {
+				preApplicationReceivedDate: receivedDate,
+				preApplicationAdviceIssuedDate: issuedDate
 			});
+			assert.strictEqual(result.S62aDates, undefined);
 		});
 
 		it('nullifies the dates when cleared', () => {
@@ -1419,19 +1512,19 @@ describe('S62aCaseUpdateMapper', () => {
 			};
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			assert.deepStrictEqual(result.S62aDates, {
-				upsert: {
-					create: { preApplicationReceivedDate: null, preApplicationAdviceIssuedDate: null },
-					update: { preApplicationReceivedDate: null, preApplicationAdviceIssuedDate: null }
-				}
+			// Stored in the shared dates, so the case's own dates aren't touched
+			assert.deepStrictEqual(sharedDatesUpdate(result), {
+				preApplicationReceivedDate: null,
+				preApplicationAdviceIssuedDate: null
 			});
+			assert.strictEqual(result.S62aDates, undefined);
 		});
 
 		it('does not emit pre-application fields when absent from the payload', () => {
 			const result = new S62aCaseUpdateMapper({ likelyIssues: 'Traffic' }).generateUpdateInput();
 
-			assert.strictEqual(result.PreApplicationAdvice, undefined);
-			assert.strictEqual(result.preApplicationReference, undefined);
+			assert.strictEqual(sharedDetailsUpdate(result).PreApplicationAdvice, undefined);
+			assert.strictEqual(sharedDetailsUpdate(result).preApplicationReference, undefined);
 			assert.strictEqual(result.S62aDates, undefined);
 		});
 	});
@@ -1470,40 +1563,31 @@ describe('S62aCaseUpdateMapper', () => {
 			);
 		});
 
-		it('maps both dates into the S62aDates upsert', () => {
+		it('maps both dates into the shared dates upsert', () => {
 			const answers: UpdateCaseAnswers = { decisionDate, recoveredReportSentDate };
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			assert.deepStrictEqual(result.S62aDates, {
-				upsert: {
-					create: { decisionDate, recoveredReportSentDate },
-					update: { decisionDate, recoveredReportSentDate }
-				}
-			});
+			// Stored in the shared dates, so the case's own dates aren't touched
+			assert.deepStrictEqual(sharedDatesUpdate(result), { decisionDate, recoveredReportSentDate });
+			assert.strictEqual(result.S62aDates, undefined);
 		});
 
 		it('nullifies the dates when cleared', () => {
 			const answers: UpdateCaseAnswers = { decisionDate: null, recoveredReportSentDate: null };
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			assert.deepStrictEqual(result.S62aDates, {
-				upsert: {
-					create: { decisionDate: null, recoveredReportSentDate: null },
-					update: { decisionDate: null, recoveredReportSentDate: null }
-				}
-			});
+			// Stored in the shared dates, so the case's own dates aren't touched
+			assert.deepStrictEqual(sharedDatesUpdate(result), { decisionDate: null, recoveredReportSentDate: null });
+			assert.strictEqual(result.S62aDates, undefined);
 		});
 
 		it('does not touch recoveredDate when only recoveredReportSentDate is provided', () => {
 			const result = new S62aCaseUpdateMapper({ recoveredReportSentDate }).generateUpdateInput();
 
-			assert.deepStrictEqual(result.S62aDates, {
-				upsert: {
-					create: { recoveredReportSentDate },
-					update: { recoveredReportSentDate }
-				}
-			});
-			assert.strictEqual((result.S62aDates?.upsert.create as any).recoveredDate, undefined);
+			// Stored in the shared dates, so the case's own dates aren't touched
+			assert.deepStrictEqual(sharedDatesUpdate(result), { recoveredReportSentDate });
+			assert.strictEqual(result.S62aDates, undefined);
+			assert.strictEqual(sharedDatesUpdate(result).recoveredDate, undefined);
 		});
 
 		it('does not emit outcome fields when absent from the payload', () => {
@@ -1522,14 +1606,14 @@ describe('S62aCaseUpdateMapper', () => {
 		it('does not generate an S62aEvent update if no event answers are provided', () => {
 			const result = new S62aCaseUpdateMapper({}).generateUpdateInput();
 
-			assert.strictEqual(result.S62aEvent, undefined);
+			assert.strictEqual(sharedDetailsUpdate(result).S62aEvent, undefined);
 		});
 
 		it('maps event dates into the S62aEvent upsert', () => {
 			const answers: UpdateCaseAnswers = { hearingDate, siteVisitDate };
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			assert.deepStrictEqual(result.S62aEvent, {
+			assert.deepStrictEqual(sharedDetailsUpdate(result).S62aEvent, {
 				upsert: {
 					create: { hearingDate, siteVisitDate },
 					update: { hearingDate, siteVisitDate }
@@ -1545,7 +1629,7 @@ describe('S62aCaseUpdateMapper', () => {
 			} as unknown as UpdateCaseAnswers;
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			const created = (result.S62aEvent as any).upsert.create;
+			const created = (sharedDetailsUpdate(result).S62aEvent as any).upsert.create;
 			assert.deepStrictEqual(created.prepDuration, new Prisma.Decimal(2));
 			assert.deepStrictEqual(created.sittingDuration, new Prisma.Decimal(3.5));
 			assert.deepStrictEqual(created.reportingDuration, new Prisma.Decimal(0));
@@ -1555,16 +1639,18 @@ describe('S62aCaseUpdateMapper', () => {
 			const answers = { prepDuration: '' } as unknown as UpdateCaseAnswers;
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			assert.strictEqual((result.S62aEvent as any).upsert.create.prepDuration, null);
+			assert.strictEqual((sharedDetailsUpdate(result).S62aEvent as any).upsert.create.prepDuration, null);
 		});
 
 		it('maps the venue, clearing to null when empty', () => {
 			assert.strictEqual(
-				(new S62aCaseUpdateMapper({ venue: 'Town Hall' }).generateUpdateInput().S62aEvent as any).upsert.create.venue,
+				(sharedDetailsUpdate(new S62aCaseUpdateMapper({ venue: 'Town Hall' }).generateUpdateInput()).S62aEvent as any)
+					.upsert.create.venue,
 				'Town Hall'
 			);
 			assert.strictEqual(
-				(new S62aCaseUpdateMapper({ venue: '' }).generateUpdateInput().S62aEvent as any).upsert.create.venue,
+				(sharedDetailsUpdate(new S62aCaseUpdateMapper({ venue: '' }).generateUpdateInput()).S62aEvent as any).upsert
+					.create.venue,
 				null
 			);
 		});
@@ -1573,7 +1659,7 @@ describe('S62aCaseUpdateMapper', () => {
 			const answers: UpdateCaseAnswers = { siteVisitTypeId: SITE_VISIT_TYPE_ID.UNACCOMPANIED };
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			assert.deepStrictEqual((result.S62aEvent as any).upsert.create.SiteVisitType, {
+			assert.deepStrictEqual((sharedDetailsUpdate(result).S62aEvent as any).upsert.create.SiteVisitType, {
 				connect: { id: SITE_VISIT_TYPE_ID.UNACCOMPANIED }
 			});
 		});
@@ -1582,14 +1668,16 @@ describe('S62aCaseUpdateMapper', () => {
 			const answers: UpdateCaseAnswers = { siteVisitTypeId: null };
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			assert.deepStrictEqual((result.S62aEvent as any).upsert.update.SiteVisitType, { disconnect: true });
+			assert.deepStrictEqual((sharedDetailsUpdate(result).S62aEvent as any).upsert.update.SiteVisitType, {
+				disconnect: true
+			});
 		});
 
 		it('does not write the site visit type as a scalar column', () => {
 			const answers: UpdateCaseAnswers = { siteVisitTypeId: SITE_VISIT_TYPE_ID.ACCESS_REQUIRED };
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			assert.strictEqual((result.S62aEvent as any).upsert.create.siteVisitTypeId, undefined);
+			assert.strictEqual((sharedDetailsUpdate(result).S62aEvent as any).upsert.create.siteVisitTypeId, undefined);
 		});
 
 		it('does not put event fields on the case itself', () => {
@@ -1603,12 +1691,14 @@ describe('S62aCaseUpdateMapper', () => {
 	describe('Waste Tab', () => {
 		it('maps the description, clearing to null when empty', () => {
 			assert.strictEqual(
-				new S62aCaseUpdateMapper({ wasteActivitiesDescription: 'Sorting and baling' }).generateUpdateInput()
-					.wasteActivitiesDescription,
+				sharedDetailsUpdate(
+					new S62aCaseUpdateMapper({ wasteActivitiesDescription: 'Sorting and baling' }).generateUpdateInput()
+				).wasteActivitiesDescription,
 				'Sorting and baling'
 			);
 			assert.strictEqual(
-				new S62aCaseUpdateMapper({ wasteActivitiesDescription: '' }).generateUpdateInput().wasteActivitiesDescription,
+				sharedDetailsUpdate(new S62aCaseUpdateMapper({ wasteActivitiesDescription: '' }).generateUpdateInput())
+					.wasteActivitiesDescription,
 				null
 			);
 		});
@@ -1617,21 +1707,21 @@ describe('S62aCaseUpdateMapper', () => {
 			const answers = { isWasteManagementDevelopment: true } as unknown as UpdateCaseAnswers;
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			assert.strictEqual(result.isWasteManagementDevelopment, true);
+			assert.strictEqual(sharedDetailsUpdate(result).isWasteManagementDevelopment, true);
 		});
 
 		it('maps a false boolean rather than treating it as cleared', () => {
 			const answers = { isWasteManagementDevelopment: false } as unknown as UpdateCaseAnswers;
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			assert.strictEqual(result.isWasteManagementDevelopment, false);
+			assert.strictEqual(sharedDetailsUpdate(result).isWasteManagementDevelopment, false);
 		});
 
 		it('nullifies the boolean when cleared', () => {
 			const answers = { isWasteManagementDevelopment: null } as unknown as UpdateCaseAnswers;
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			assert.strictEqual(result.isWasteManagementDevelopment, null);
+			assert.strictEqual(sharedDetailsUpdate(result).isWasteManagementDevelopment, null);
 		});
 
 		it('updates existing waste type rows and deletes rows omitted from the payload', () => {
@@ -1653,7 +1743,7 @@ describe('S62aCaseUpdateMapper', () => {
 				persistedCase({ manageWasteTypes: ['row-1'] })
 			).generateUpdateInput();
 
-			assert.deepStrictEqual(result.WasteTypes, {
+			assert.deepStrictEqual(sharedDetailsUpdate(result).WasteTypes, {
 				deleteMany: {
 					id: { notIn: ['row-1'] }
 				},
@@ -1690,7 +1780,7 @@ describe('S62aCaseUpdateMapper', () => {
 				answers,
 				persistedCase({ manageWasteTypes: ['row-1'] })
 			).generateUpdateInput();
-			const updated = result.WasteTypes?.update?.[0];
+			const updated = sharedDetailsUpdate(result).WasteTypes?.update?.[0];
 
 			assert.ok(updated);
 			assert.deepStrictEqual(updated.data.voidCapacity, new Prisma.Decimal(12));
@@ -1712,7 +1802,7 @@ describe('S62aCaseUpdateMapper', () => {
 				answers,
 				persistedCase({ manageWasteTypes: ['row-1'] })
 			).generateUpdateInput();
-			const updated = result.WasteTypes?.update?.[0];
+			const updated = sharedDetailsUpdate(result).WasteTypes?.update?.[0];
 
 			assert.ok(updated);
 			assert.strictEqual(updated.data.maxAnnualThroughput, null);
@@ -1733,9 +1823,9 @@ describe('S62aCaseUpdateMapper', () => {
 				persistedCase({ manageWasteTypes: ['row-1', 'row-2'] })
 			).generateUpdateInput();
 
-			assert.strictEqual(result.WasteTypes?.update?.length, 1);
-			assert.strictEqual(result.WasteTypes?.create, undefined);
-			assert.deepStrictEqual(result.WasteTypes?.deleteMany, {
+			assert.strictEqual(sharedDetailsUpdate(result).WasteTypes?.update?.length, 1);
+			assert.strictEqual(sharedDetailsUpdate(result).WasteTypes?.create, undefined);
+			assert.deepStrictEqual(sharedDetailsUpdate(result).WasteTypes?.deleteMany, {
 				id: { notIn: ['row-1'] }
 			});
 		});
@@ -1744,20 +1834,20 @@ describe('S62aCaseUpdateMapper', () => {
 			const answers = { manageWasteTypes: [] } as unknown as UpdateCaseAnswers;
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			assert.deepStrictEqual(result.WasteTypes, { deleteMany: {} });
+			assert.deepStrictEqual(sharedDetailsUpdate(result).WasteTypes, { deleteMany: {} });
 		});
 
 		it('clears every waste type row when the list is null', () => {
 			const answers = { manageWasteTypes: null } as unknown as UpdateCaseAnswers;
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			assert.deepStrictEqual(result.WasteTypes, { deleteMany: {} });
+			assert.deepStrictEqual(sharedDetailsUpdate(result).WasteTypes, { deleteMany: {} });
 		});
 
 		it('does not touch the waste type rows when the list is absent from the payload', () => {
 			const result = new S62aCaseUpdateMapper({ likelyIssues: 'Traffic' }).generateUpdateInput();
 
-			assert.strictEqual(result.WasteTypes, undefined);
+			assert.strictEqual(sharedDetailsUpdate(result).WasteTypes, undefined);
 		});
 
 		it('creates a new waste type row when no row id is present', () => {
@@ -1773,7 +1863,7 @@ describe('S62aCaseUpdateMapper', () => {
 
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			assert.deepStrictEqual(result.WasteTypes, {
+			assert.deepStrictEqual(sharedDetailsUpdate(result).WasteTypes, {
 				deleteMany: {},
 				create: [
 					{
@@ -1800,9 +1890,9 @@ describe('S62aCaseUpdateMapper', () => {
 				persistedCase({ manageWasteTypes: ['row-1'] })
 			).generateUpdateInput();
 
-			assert.strictEqual(result.WasteTypes?.update?.length, 1);
-			assert.strictEqual(result.WasteTypes?.create?.length, 1);
-			assert.deepStrictEqual(result.WasteTypes?.deleteMany, {
+			assert.strictEqual(sharedDetailsUpdate(result).WasteTypes?.update?.length, 1);
+			assert.strictEqual(sharedDetailsUpdate(result).WasteTypes?.create?.length, 1);
+			assert.deepStrictEqual(sharedDetailsUpdate(result).WasteTypes?.deleteMany, {
 				id: { notIn: ['row-1'] }
 			});
 		});
@@ -1820,13 +1910,13 @@ describe('S62aCaseUpdateMapper', () => {
 				persistedCase({ manageWasteTypes: ['row-1'] })
 			).generateUpdateInput();
 
-			assert.strictEqual(result.WasteTypes?.update?.length, 1);
-			assert.strictEqual(result.WasteTypes?.update?.[0].where.id, 'row-1');
-			assert.strictEqual(result.WasteTypes?.create?.length, 1);
-			assert.deepStrictEqual(result.WasteTypes?.create?.[0].WasteType, {
+			assert.strictEqual(sharedDetailsUpdate(result).WasteTypes?.update?.length, 1);
+			assert.strictEqual(sharedDetailsUpdate(result).WasteTypes?.update?.[0].where.id, 'row-1');
+			assert.strictEqual(sharedDetailsUpdate(result).WasteTypes?.create?.length, 1);
+			assert.deepStrictEqual(sharedDetailsUpdate(result).WasteTypes?.create?.[0].WasteType, {
 				connect: { id: WASTE_TYPE_ID.INERT_LANDFILL }
 			});
-			assert.deepStrictEqual(result.WasteTypes?.deleteMany, {
+			assert.deepStrictEqual(sharedDetailsUpdate(result).WasteTypes?.deleteMany, {
 				id: { notIn: ['row-1'] }
 			});
 		});
@@ -1841,7 +1931,7 @@ describe('S62aCaseUpdateMapper', () => {
 
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			assert.deepStrictEqual(result.S62aResidential, {
+			assert.deepStrictEqual(sharedDetailsUpdate(result).S62aResidential, {
 				upsert: {
 					create: { hasResidentialUnitsChange: true, hasExistingHousing: false },
 					update: { hasResidentialUnitsChange: true, hasExistingHousing: false }
@@ -1853,13 +1943,13 @@ describe('S62aCaseUpdateMapper', () => {
 			const answers = { hasProposedHousing: null } as unknown as UpdateCaseAnswers;
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			assert.strictEqual((result.S62aResidential as any).upsert.create.hasProposedHousing, null);
+			assert.strictEqual((sharedDetailsUpdate(result).S62aResidential as any).upsert.create.hasProposedHousing, null);
 		});
 
 		it('does not generate an S62aResidential update when no residential answers are provided', () => {
 			const result = new S62aCaseUpdateMapper({ likelyIssues: 'Traffic' }).generateUpdateInput();
 
-			assert.strictEqual(result.S62aResidential, undefined);
+			assert.strictEqual(sharedDetailsUpdate(result).S62aResidential, undefined);
 		});
 
 		it('maps the housing entries into nested creates, connecting the lookups', () => {
@@ -1879,7 +1969,7 @@ describe('S62aCaseUpdateMapper', () => {
 			} as unknown as UpdateCaseAnswers;
 
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
-			const [created] = (result.S62aResidential as any).upsert.create.Housing.create;
+			const [created] = (sharedDetailsUpdate(result).S62aResidential as any).upsert.create.Housing.create;
 
 			assert.deepStrictEqual(created.HousingType, { connect: { id: HOUSING_TYPE_ID.PROPOSED } });
 			assert.deepStrictEqual(created.OccupancyType, { connect: { id: OCCUPANCY_TYPE_ID.MARKET_HOUSING } });
@@ -1918,7 +2008,7 @@ describe('S62aCaseUpdateMapper', () => {
 			} as unknown as UpdateCaseAnswers;
 
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
-			const [created] = (result.S62aResidential as any).upsert.create.Housing.create;
+			const [created] = (sharedDetailsUpdate(result).S62aResidential as any).upsert.create.Housing.create;
 
 			assert.strictEqual(created.bedroomsUnknown, 0, 'zero units recorded');
 			assert.strictEqual(created.bedroomsOne, null, 'band never answered');
@@ -1935,7 +2025,7 @@ describe('S62aCaseUpdateMapper', () => {
 				answers,
 				persistedCase({ manageProposedHousing: ['row-1'] })
 			).generateUpdateInput();
-			const { update } = (result.S62aResidential as any).upsert;
+			const { update } = (sharedDetailsUpdate(result).S62aResidential as any).upsert;
 
 			assert.deepStrictEqual(update.Housing.deleteMany, {
 				housingTypeId: { in: [HOUSING_TYPE_ID.PROPOSED] },
@@ -1948,7 +2038,7 @@ describe('S62aCaseUpdateMapper', () => {
 			const answers = { manageProposedHousing: [] } as unknown as UpdateCaseAnswers;
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			const { create } = (result.S62aResidential as any).upsert;
+			const { create } = (sharedDetailsUpdate(result).S62aResidential as any).upsert;
 			assert.deepStrictEqual(create.Housing, { create: [] });
 			assert.strictEqual(create.Housing.deleteMany, undefined);
 		});
@@ -1957,7 +2047,7 @@ describe('S62aCaseUpdateMapper', () => {
 			const answers = { manageProposedHousing: [] } as unknown as UpdateCaseAnswers;
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			assert.deepStrictEqual((result.S62aResidential as any).upsert.update.Housing, {
+			assert.deepStrictEqual((sharedDetailsUpdate(result).S62aResidential as any).upsert.update.Housing, {
 				deleteMany: {
 					housingTypeId: {
 						in: ['proposed']
@@ -1970,8 +2060,8 @@ describe('S62aCaseUpdateMapper', () => {
 			const answers = { hasProposedHousing: true } as unknown as UpdateCaseAnswers;
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			assert.strictEqual((result.S62aResidential as any).upsert.create.Housing, undefined);
-			assert.strictEqual((result.S62aResidential as any).upsert.update.Housing, undefined);
+			assert.strictEqual((sharedDetailsUpdate(result).S62aResidential as any).upsert.create.Housing, undefined);
+			assert.strictEqual((sharedDetailsUpdate(result).S62aResidential as any).upsert.update.Housing, undefined);
 		});
 
 		it('maps housing entries even when no booleans are in the payload', () => {
@@ -1983,7 +2073,7 @@ describe('S62aCaseUpdateMapper', () => {
 
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			assert.ok(result.S62aResidential, 'the upsert must still be generated');
+			assert.ok(sharedDetailsUpdate(result).S62aResidential, 'the upsert must still be generated');
 		});
 
 		it('maps the existing housing entries with the existing housing type', () => {
@@ -1994,7 +2084,7 @@ describe('S62aCaseUpdateMapper', () => {
 			} as unknown as UpdateCaseAnswers;
 
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
-			const [created] = (result.S62aResidential as any).upsert.create.Housing.create;
+			const [created] = (sharedDetailsUpdate(result).S62aResidential as any).upsert.create.Housing.create;
 
 			assert.deepStrictEqual(created.HousingType, { connect: { id: HOUSING_TYPE_ID.EXISTING } });
 		});
@@ -2007,8 +2097,9 @@ describe('S62aCaseUpdateMapper', () => {
 			} as unknown as UpdateCaseAnswers;
 
 			const { update } = (
-				new S62aCaseUpdateMapper(answers, persistedCase({ manageExistingHousing: ['row-1'] })).generateUpdateInput()
-					.S62aResidential as any
+				sharedDetailsUpdate(
+					new S62aCaseUpdateMapper(answers, persistedCase({ manageExistingHousing: ['row-1'] })).generateUpdateInput()
+				).S62aResidential as any
 			).upsert;
 
 			assert.deepStrictEqual(update.Housing.deleteMany, {
@@ -2032,10 +2123,12 @@ describe('S62aCaseUpdateMapper', () => {
 			} as unknown as UpdateCaseAnswers;
 
 			const { update } = (
-				new S62aCaseUpdateMapper(
-					answers,
-					persistedCase({ manageExistingHousing: ['row-1'], manageProposedHousing: ['row-2'] })
-				).generateUpdateInput().S62aResidential as any
+				sharedDetailsUpdate(
+					new S62aCaseUpdateMapper(
+						answers,
+						persistedCase({ manageExistingHousing: ['row-1'], manageProposedHousing: ['row-2'] })
+					).generateUpdateInput()
+				).S62aResidential as any
 			).upsert;
 
 			assert.deepStrictEqual(update.Housing.deleteMany, {
@@ -2056,7 +2149,9 @@ describe('S62aCaseUpdateMapper', () => {
 		it('leaves the other side alone when only one list is in the payload', () => {
 			const answers = { manageExistingHousing: [] } as unknown as UpdateCaseAnswers;
 
-			const { update } = (new S62aCaseUpdateMapper(answers).generateUpdateInput().S62aResidential as any).upsert;
+			const { update } = (
+				sharedDetailsUpdate(new S62aCaseUpdateMapper(answers).generateUpdateInput()).S62aResidential as any
+			).upsert;
 
 			assert.deepStrictEqual(update.Housing.deleteMany, {
 				housingTypeId: {
@@ -2077,7 +2172,7 @@ describe('S62aCaseUpdateMapper', () => {
 				answers,
 				persistedCase({ manageProposedHousing: ['row-1'] })
 			).generateUpdateInput();
-			const { update } = (result.S62aResidential as any).upsert;
+			const { update } = (sharedDetailsUpdate(result).S62aResidential as any).upsert;
 
 			assert.strictEqual(update.Housing.update.length, 1, '1 existing row updated');
 			assert.strictEqual(update.Housing.create.length, 1, '1 new row created');
@@ -2102,7 +2197,7 @@ describe('S62aCaseUpdateMapper', () => {
 				answers,
 				persistedCase({ manageProposedHousing: ['row-1'] })
 			).generateUpdateInput();
-			const { update } = (result.S62aResidential as any).upsert;
+			const { update } = (sharedDetailsUpdate(result).S62aResidential as any).upsert;
 
 			assert.strictEqual(update.Housing.update.length, 1);
 			assert.strictEqual(update.Housing.update[0].where.id, 'row-1');
@@ -2121,7 +2216,7 @@ describe('S62aCaseUpdateMapper', () => {
 		it('does not touch vehicle parking rows when absent from payload', () => {
 			const result = new S62aCaseUpdateMapper({ likelyIssues: 'Traffic' }).generateUpdateInput();
 
-			assert.strictEqual(result.VehicleParking, undefined);
+			assert.strictEqual(sharedDetailsUpdate(result).VehicleParking, undefined);
 		});
 
 		it('clears every vehicle parking row when the list is empty or null', () => {
@@ -2130,8 +2225,8 @@ describe('S62aCaseUpdateMapper', () => {
 				vehicleParking: null
 			} as unknown as UpdateCaseAnswers).generateUpdateInput();
 
-			assert.deepStrictEqual(resultEmpty.VehicleParking, { deleteMany: {} });
-			assert.deepStrictEqual(resultNull.VehicleParking, { deleteMany: {} });
+			assert.deepStrictEqual(sharedDetailsUpdate(resultEmpty).VehicleParking, { deleteMany: {} });
+			assert.deepStrictEqual(sharedDetailsUpdate(resultNull).VehicleParking, { deleteMany: {} });
 		});
 
 		it('updates existing vehicle parking rows and scopes deleteMany', () => {
@@ -2152,7 +2247,7 @@ describe('S62aCaseUpdateMapper', () => {
 				persistedCase({ vehicleParking: ['row-1'] })
 			).generateUpdateInput();
 
-			assert.deepStrictEqual(result.VehicleParking, {
+			assert.deepStrictEqual(sharedDetailsUpdate(result).VehicleParking, {
 				deleteMany: {
 					id: { notIn: ['row-1'] }
 				},
@@ -2183,7 +2278,7 @@ describe('S62aCaseUpdateMapper', () => {
 
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			assert.deepStrictEqual(result.VehicleParking, {
+			assert.deepStrictEqual(sharedDetailsUpdate(result).VehicleParking, {
 				deleteMany: {},
 				create: [
 					{
@@ -2209,9 +2304,9 @@ describe('S62aCaseUpdateMapper', () => {
 				persistedCase({ vehicleParking: ['row-1'] })
 			).generateUpdateInput();
 
-			assert.strictEqual(result.VehicleParking?.update?.length, 1);
-			assert.strictEqual(result.VehicleParking?.create?.length, 1);
-			assert.deepStrictEqual(result.VehicleParking?.deleteMany, {
+			assert.strictEqual(sharedDetailsUpdate(result).VehicleParking?.update?.length, 1);
+			assert.strictEqual(sharedDetailsUpdate(result).VehicleParking?.create?.length, 1);
+			assert.deepStrictEqual(sharedDetailsUpdate(result).VehicleParking?.deleteMany, {
 				id: { notIn: ['row-1'] }
 			});
 		});
@@ -2231,7 +2326,10 @@ describe('S62aCaseUpdateMapper', () => {
 
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			assert.strictEqual(result.VehicleParking?.create?.[0]?.otherVehicleType, 'Electric Scooters');
+			assert.strictEqual(
+				sharedDetailsUpdate(result).VehicleParking?.create?.[0]?.otherVehicleType,
+				'Electric Scooters'
+			);
 		});
 
 		it('skips items with neither vehicleType nor otherVehicleType', () => {
@@ -2244,8 +2342,8 @@ describe('S62aCaseUpdateMapper', () => {
 				persistedCase({ vehicleParking: ['row-1', 'row-2'] })
 			).generateUpdateInput();
 
-			assert.strictEqual(result.VehicleParking?.update?.length, 1);
-			assert.deepStrictEqual(result.VehicleParking?.deleteMany, {
+			assert.strictEqual(sharedDetailsUpdate(result).VehicleParking?.update?.length, 1);
+			assert.deepStrictEqual(sharedDetailsUpdate(result).VehicleParking?.deleteMany, {
 				id: { notIn: ['row-1'] }
 			});
 		});
@@ -2263,13 +2361,13 @@ describe('S62aCaseUpdateMapper', () => {
 				persistedCase({ vehicleParking: ['row-1'] })
 			).generateUpdateInput();
 
-			assert.strictEqual(result.VehicleParking?.update?.length, 1);
-			assert.strictEqual(result.VehicleParking?.update?.[0].where.id, 'row-1');
-			assert.strictEqual(result.VehicleParking?.create?.length, 1);
-			assert.deepStrictEqual(result.VehicleParking?.create?.[0].VehicleType, {
+			assert.strictEqual(sharedDetailsUpdate(result).VehicleParking?.update?.length, 1);
+			assert.strictEqual(sharedDetailsUpdate(result).VehicleParking?.update?.[0].where.id, 'row-1');
+			assert.strictEqual(sharedDetailsUpdate(result).VehicleParking?.create?.length, 1);
+			assert.deepStrictEqual(sharedDetailsUpdate(result).VehicleParking?.create?.[0].VehicleType, {
 				connect: { id: 'CYCLES' }
 			});
-			assert.deepStrictEqual(result.VehicleParking?.deleteMany, {
+			assert.deepStrictEqual(sharedDetailsUpdate(result).VehicleParking?.deleteMany, {
 				id: { notIn: ['row-1'] }
 			});
 		});
@@ -2278,8 +2376,9 @@ describe('S62aCaseUpdateMapper', () => {
 	describe('Non-residential Tab', () => {
 		/** The area rows created for the first entry. */
 		const areasFor = (answers: UpdateCaseAnswers) => {
-			const [created] = (new S62aCaseUpdateMapper(answers).generateUpdateInput().S62aNonResidential as any).upsert
-				.create.Floorspace.create;
+			const [created] = (
+				sharedDetailsUpdate(new S62aCaseUpdateMapper(answers).generateUpdateInput()).S62aNonResidential as any
+			).upsert.create.Floorspace.create;
 			return created.Areas?.create ?? [];
 		};
 
@@ -2293,17 +2392,19 @@ describe('S62aCaseUpdateMapper', () => {
 		/** The update branch of the upsert, for a case holding the given saved rows. */
 		const updateFor = (answers: UpdateCaseAnswers, savedIds: string[] = []) =>
 			(
-				new S62aCaseUpdateMapper(
-					answers,
-					persistedCase({ manageNonResidentialFloorspace: savedIds })
-				).generateUpdateInput().S62aNonResidential as any
+				sharedDetailsUpdate(
+					new S62aCaseUpdateMapper(
+						answers,
+						persistedCase({ manageNonResidentialFloorspace: savedIds })
+					).generateUpdateInput()
+				).S62aNonResidential as any
 			).upsert.update;
 
 		it('maps the boolean into the S62aNonResidential upsert', () => {
 			const answers = { hasNonResidentialFloorspaceChange: true } as unknown as UpdateCaseAnswers;
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			assert.deepStrictEqual(result.S62aNonResidential, {
+			assert.deepStrictEqual(sharedDetailsUpdate(result).S62aNonResidential, {
 				upsert: {
 					create: { hasNonResidentialFloorspaceChange: true },
 					update: { hasNonResidentialFloorspaceChange: true }
@@ -2315,27 +2416,33 @@ describe('S62aCaseUpdateMapper', () => {
 			const answers = { hasNonResidentialFloorspaceChange: false } as unknown as UpdateCaseAnswers;
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			assert.strictEqual((result.S62aNonResidential as any).upsert.create.hasNonResidentialFloorspaceChange, false);
+			assert.strictEqual(
+				(sharedDetailsUpdate(result).S62aNonResidential as any).upsert.create.hasNonResidentialFloorspaceChange,
+				false
+			);
 		});
 
 		it('nullifies the boolean when cleared', () => {
 			const answers = { hasNonResidentialFloorspaceChange: null } as unknown as UpdateCaseAnswers;
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			assert.strictEqual((result.S62aNonResidential as any).upsert.create.hasNonResidentialFloorspaceChange, null);
+			assert.strictEqual(
+				(sharedDetailsUpdate(result).S62aNonResidential as any).upsert.create.hasNonResidentialFloorspaceChange,
+				null
+			);
 		});
 
 		it('does not generate an S62aNonResidential update when no non-residential answers are provided', () => {
 			const result = new S62aCaseUpdateMapper({ likelyIssues: 'Traffic' }).generateUpdateInput();
 
-			assert.strictEqual(result.S62aNonResidential, undefined);
+			assert.strictEqual(sharedDetailsUpdate(result).S62aNonResidential, undefined);
 		});
 
 		it('does not touch the residential upsert', () => {
 			const answers = { hasNonResidentialFloorspaceChange: true } as unknown as UpdateCaseAnswers;
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			assert.strictEqual(result.S62aResidential, undefined);
+			assert.strictEqual(sharedDetailsUpdate(result).S62aResidential, undefined);
 		});
 
 		it('connects the use class lookup', () => {
@@ -2344,7 +2451,7 @@ describe('S62aCaseUpdateMapper', () => {
 			} as unknown as UpdateCaseAnswers;
 
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
-			const [created] = (result.S62aNonResidential as any).upsert.create.Floorspace.create;
+			const [created] = (sharedDetailsUpdate(result).S62aNonResidential as any).upsert.create.Floorspace.create;
 
 			assert.deepStrictEqual(created.UseClass, { connect: { id: USE_CLASS_ID.B2 } });
 		});
@@ -2359,10 +2466,12 @@ describe('S62aCaseUpdateMapper', () => {
 				manageNonResidentialFloorspace: [{ id: 'row-1', useClassId: USE_CLASS_ID.B2 }]
 			} as unknown as UpdateCaseAnswers;
 
-			const [withRow] = (new S62aCaseUpdateMapper(withSubtype).generateUpdateInput().S62aNonResidential as any).upsert
-				.create.Floorspace.create;
-			const [withoutRow] = (new S62aCaseUpdateMapper(withoutSubtype).generateUpdateInput().S62aNonResidential as any)
-				.upsert.create.Floorspace.create;
+			const [withRow] = (
+				sharedDetailsUpdate(new S62aCaseUpdateMapper(withSubtype).generateUpdateInput()).S62aNonResidential as any
+			).upsert.create.Floorspace.create;
+			const [withoutRow] = (
+				sharedDetailsUpdate(new S62aCaseUpdateMapper(withoutSubtype).generateUpdateInput()).S62aNonResidential as any
+			).upsert.create.Floorspace.create;
 
 			assert.deepStrictEqual(withRow.UseClassSubtype, { connect: { id: USE_CLASS_SUBTYPE_ID.E_OFFICE } });
 			assert.strictEqual(withoutRow.UseClassSubtype, undefined);
@@ -2376,8 +2485,9 @@ describe('S62aCaseUpdateMapper', () => {
 				]
 			} as unknown as UpdateCaseAnswers;
 
-			const [other, b2] = (new S62aCaseUpdateMapper(answers).generateUpdateInput().S62aNonResidential as any).upsert
-				.create.Floorspace.create;
+			const [other, b2] = (
+				sharedDetailsUpdate(new S62aCaseUpdateMapper(answers).generateUpdateInput()).S62aNonResidential as any
+			).upsert.create.Floorspace.create;
 
 			assert.strictEqual(other.otherTypeOfUse, 'Petrol station');
 			assert.strictEqual(b2.otherTypeOfUse, null, 'a stale free text must not survive a use class change');
@@ -2392,8 +2502,9 @@ describe('S62aCaseUpdateMapper', () => {
 				]
 			} as unknown as UpdateCaseAnswers;
 
-			const [yes, no, unanswered] = (new S62aCaseUpdateMapper(answers).generateUpdateInput().S62aNonResidential as any)
-				.upsert.create.Floorspace.create;
+			const [yes, no, unanswered] = (
+				sharedDetailsUpdate(new S62aCaseUpdateMapper(answers).generateUpdateInput()).S62aNonResidential as any
+			).upsert.create.Floorspace.create;
 
 			assert.strictEqual(yes.hasRoomsChange, true);
 			assert.strictEqual(no.hasRoomsChange, false);
@@ -2413,8 +2524,9 @@ describe('S62aCaseUpdateMapper', () => {
 				]
 			} as unknown as UpdateCaseAnswers;
 
-			const [created] = (new S62aCaseUpdateMapper(answers).generateUpdateInput().S62aNonResidential as any).upsert
-				.create.Floorspace.create;
+			const [created] = (
+				sharedDetailsUpdate(new S62aCaseUpdateMapper(answers).generateUpdateInput()).S62aNonResidential as any
+			).upsert.create.Floorspace.create;
 
 			assert.strictEqual(created.roomsLost, 4);
 			assert.strictEqual(created.roomsProposed, 0, 'zero rooms recorded');
@@ -2555,8 +2667,9 @@ describe('S62aCaseUpdateMapper', () => {
 				]
 			} as unknown as UpdateCaseAnswers;
 
-			const [created] = (new S62aCaseUpdateMapper(answers).generateUpdateInput().S62aNonResidential as any).upsert
-				.create.Floorspace.create;
+			const [created] = (
+				sharedDetailsUpdate(new S62aCaseUpdateMapper(answers).generateUpdateInput()).S62aNonResidential as any
+			).upsert.create.Floorspace.create;
 
 			assert.strictEqual(created.Areas, undefined, 'an entry with no figures carries no area rows');
 		});
@@ -2582,7 +2695,10 @@ describe('S62aCaseUpdateMapper', () => {
 
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			assert.strictEqual((result.S62aNonResidential as any).upsert.create.Floorspace.create.length, 1);
+			assert.strictEqual(
+				(sharedDetailsUpdate(result).S62aNonResidential as any).upsert.create.Floorspace.create.length,
+				1
+			);
 		});
 
 		it('updates a persisted entry rather than recreating it', () => {
@@ -2717,7 +2833,9 @@ describe('S62aCaseUpdateMapper', () => {
 
 		it('does not delete anything on create, as there is nothing to replace', () => {
 			const answers = { manageNonResidentialFloorspace: [] } as unknown as UpdateCaseAnswers;
-			const { create } = (new S62aCaseUpdateMapper(answers).generateUpdateInput().S62aNonResidential as any).upsert;
+			const { create } = (
+				sharedDetailsUpdate(new S62aCaseUpdateMapper(answers).generateUpdateInput()).S62aNonResidential as any
+			).upsert;
 
 			assert.deepStrictEqual(create.Floorspace, { create: [] });
 			assert.strictEqual(create.Floorspace.deleteMany, undefined);
@@ -2734,8 +2852,8 @@ describe('S62aCaseUpdateMapper', () => {
 			const answers = { hasNonResidentialFloorspaceChange: true } as unknown as UpdateCaseAnswers;
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			assert.strictEqual((result.S62aNonResidential as any).upsert.create.Floorspace, undefined);
-			assert.strictEqual((result.S62aNonResidential as any).upsert.update.Floorspace, undefined);
+			assert.strictEqual((sharedDetailsUpdate(result).S62aNonResidential as any).upsert.create.Floorspace, undefined);
+			assert.strictEqual((sharedDetailsUpdate(result).S62aNonResidential as any).upsert.update.Floorspace, undefined);
 		});
 
 		it('maps floorspace entries even when the boolean is not in the payload', () => {
@@ -2745,44 +2863,46 @@ describe('S62aCaseUpdateMapper', () => {
 
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			assert.ok(result.S62aNonResidential, 'the upsert must still be generated');
+			assert.ok(sharedDetailsUpdate(result).S62aNonResidential, 'the upsert must still be generated');
 		});
 	});
 	describe('pre-application link', () => {
 		const inputFor = (answers: UpdateCaseAnswers) => new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
 		it('connects the chosen pre-application case', () => {
-			assert.deepStrictEqual(inputFor({ preApplicationCaseId: 'pre-1' }).PreApplicationCase, {
+			assert.deepStrictEqual(sharedDetailsUpdate(inputFor({ preApplicationCaseId: 'pre-1' })).PreApplicationCase, {
 				connect: { id: 'pre-1' }
 			});
 		});
 
 		it('disconnects the case on Remove and save', () => {
-			assert.deepStrictEqual(inputFor({ preApplicationCaseId: null }).PreApplicationCase, { disconnect: true });
+			assert.deepStrictEqual(sharedDetailsUpdate(inputFor({ preApplicationCaseId: null })).PreApplicationCase, {
+				disconnect: true
+			});
 		});
 
 		it('leaves the link alone when the reference was not submitted', () => {
-			assert.strictEqual(inputFor({ likelyIssues: 'unrelated' }).PreApplicationCase, undefined);
+			assert.strictEqual(sharedDetailsUpdate(inputFor({ likelyIssues: 'unrelated' })).PreApplicationCase, undefined);
 		});
 
 		describe('when the advice changes', () => {
 			it('unlinks the case when the advice is no longer PINS', () => {
 				const input = inputFor({ preApplicationAdviceId: PRE_APPLICATION_ADVICE_ID.COUNCIL });
 
-				assert.deepStrictEqual(input.PreApplicationCase, { disconnect: true });
+				assert.deepStrictEqual(sharedDetailsUpdate(input).PreApplicationCase, { disconnect: true });
 			});
 
 			it('clears the council reference when the advice is no longer council', () => {
 				const input = inputFor({ preApplicationAdviceId: PRE_APPLICATION_ADVICE_ID.PINS });
 
-				assert.strictEqual(input.preApplicationReference, null);
+				assert.strictEqual(sharedDetailsUpdate(input).preApplicationReference, null);
 			});
 
 			it('clears both when no advice was requested', () => {
 				const input = inputFor({ preApplicationAdviceId: PRE_APPLICATION_ADVICE_ID.NO });
 
-				assert.deepStrictEqual(input.PreApplicationCase, { disconnect: true });
-				assert.strictEqual(input.preApplicationReference, null);
+				assert.deepStrictEqual(sharedDetailsUpdate(input).PreApplicationCase, { disconnect: true });
+				assert.strictEqual(sharedDetailsUpdate(input).preApplicationReference, null);
 			});
 
 			it('keeps the council reference when the advice is council', () => {
@@ -2791,7 +2911,7 @@ describe('S62aCaseUpdateMapper', () => {
 					preApplicationReference: 'COUNCIL-REF-1'
 				});
 
-				assert.strictEqual(input.preApplicationReference, 'COUNCIL-REF-1');
+				assert.strictEqual(sharedDetailsUpdate(input).preApplicationReference, 'COUNCIL-REF-1');
 			});
 		});
 	});
@@ -2807,7 +2927,8 @@ describe('S62aCaseUpdateMapper statutory consultee and councillor contacts', () 
 				manageAdditionalContacts: [{ firstName: 'Sam', emailAddress: 'sam@example.com', additionalContactType: roleId }]
 			} as UpdateCaseAnswers).generateUpdateInput();
 
-			const createOps = result.S62aToApplicants?.create as Prisma.S62aToApplicantCreateWithoutS62AInput[];
+			const createOps = sharedDetailsUpdate(result).S62aToApplicants
+				?.create as Prisma.S62aToApplicantCreateWithoutS62AInput[];
 			assert.deepStrictEqual(createOps[0].Role?.connectOrCreate, {
 				where: { id: roleId },
 				create: { id: roleId, displayName }

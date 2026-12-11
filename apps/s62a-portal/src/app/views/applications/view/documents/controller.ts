@@ -48,16 +48,21 @@ function getS62aIncludes(dynamicDocumentWhere: DocumentWhereInput, skip: number,
 	return {
 		S62aDates: true,
 		Type: true,
-		Lpa: true,
-		SecondaryLpa: true,
-		S62aToApplicants: {
-			include: { Organisation: true, Contact: true }
-		},
-		ApplicantType: true,
-		SiteAddress: true,
-		Procedure: true,
-		S62aEvent: true,
 		DecisionOutcome: true,
+		SharedDetails: {
+			include: {
+				Lpa: true,
+				SecondaryLpa: true,
+				S62aToApplicants: {
+					include: { Organisation: true, Contact: true }
+				},
+				ApplicantType: true,
+				SiteAddress: true,
+				Procedure: true,
+				S62aEvent: true,
+				S62aSharedDates: true
+			}
+		},
 		Documents: {
 			where: whereForInclude,
 			include: { DocumentCategory: true },

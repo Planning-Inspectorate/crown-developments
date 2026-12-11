@@ -70,7 +70,7 @@ export interface CasePartiesModel {
 }
 
 export interface CreateInputOptions {
-	applicants?: Prisma.S62aToApplicantCreateWithoutS62AInput[];
+	applicants?: Prisma.S62aToApplicantCreateWithoutSharedDetailsInput[];
 }
 
 /**
@@ -99,30 +99,37 @@ export class S62aCaseMapper {
 	public generateCreateInput(): Prisma.S62aCaseCreateInput {
 		this.validateRequiredFields();
 
-		const input: Prisma.S62aCaseCreateInput = {
-			reference: this.reference,
+		// The details that aren't specific to this case are created on its shared details
+		const sharedDetails: Prisma.S62aSharedCaseDetailsCreateWithoutCasesInput = {
 			description: this.answers.developmentDescription || '',
 			hasAgent: yesNoToBoolean(this.answers.hasAgent),
 			hasSecondaryLpa: yesNoToBoolean(this.answers.hasSecondaryLpa),
 
-			Type: { connect: { id: this.answers.applicationType } },
 			Lpa: { connect: { id: this.answers.lpaId } },
 
 			siteEasting: this.answers.siteEasting ? parseInt(this.answers.siteEasting, 10) : undefined,
 			siteNorthing: this.answers.siteNorthing ? parseInt(this.answers.siteNorthing, 10) : undefined,
 
+			ApplicantType: { connect: { id: this.answers.applicantType } }
+		};
+
+		const input: Prisma.S62aCaseCreateInput = {
+			reference: this.reference,
+
+			Type: { connect: { id: this.answers.applicationType } },
+
 			expectedSubmissionDate: new Date(this.answers.expectedSubmissionDate),
 
 			S62aStatus: { connect: { id: this.startingStatus } },
 
-			ApplicantType: { connect: { id: this.answers.applicantType } }
+			SharedDetails: { create: sharedDetails }
 		};
 
-		this.mapLookups(input);
-		this.mapPreApplicationAdvice(input);
-		this.mapLpaContacts(input);
-		this.mapSiteDetails(input);
-		this.mapApplicantsAndAgents(input);
+		this.mapLookups(input, sharedDetails);
+		this.mapPreApplicationAdvice(sharedDetails);
+		this.mapLpaContacts(sharedDetails);
+		this.mapSiteDetails(sharedDetails);
+		this.mapApplicantsAndAgents(sharedDetails);
 		this.mapDates(input);
 
 		return input;
@@ -157,9 +164,12 @@ export class S62aCaseMapper {
 		}
 	}
 
-	private mapLookups(input: Prisma.S62aCaseCreateInput): void {
+	private mapLookups(
+		input: Prisma.S62aCaseCreateInput,
+		sharedDetails: Prisma.S62aSharedCaseDetailsCreateWithoutCasesInput
+	): void {
 		if (this.answers.applicationClassification) {
-			input.Classification = { connect: { id: this.answers.applicationClassification } };
+			sharedDetails.Classification = { connect: { id: this.answers.applicationClassification } };
 		}
 
 		if (this.answers.applicationPhase) {
@@ -167,22 +177,22 @@ export class S62aCaseMapper {
 		}
 	}
 
-	private mapPreApplicationAdvice(input: Prisma.S62aCaseCreateInput): void {
+	private mapPreApplicationAdvice(sharedDetails: Prisma.S62aSharedCaseDetailsCreateWithoutCasesInput): void {
 		if (this.answers.applicationPhase !== PRE_APPLICATION_OR_APPLICATION_ID.APPLICATION) return;
 
 		const adviceId = this.answers.preApplicationAdviceId;
 		if (!adviceId) return;
 
-		input.PreApplicationAdvice = { connect: { id: adviceId } };
+		sharedDetails.PreApplicationAdvice = { connect: { id: adviceId } };
 
 		if (adviceId === PRE_APPLICATION_ADVICE_ID.PINS && this.answers.preApplicationCaseId) {
-			input.PreApplicationCase = { connect: { id: this.answers.preApplicationCaseId } };
+			sharedDetails.PreApplicationCase = { connect: { id: this.answers.preApplicationCaseId } };
 		} else if (adviceId === PRE_APPLICATION_ADVICE_ID.COUNCIL && this.answers.preApplicationReference) {
-			input.preApplicationReference = this.answers.preApplicationReference.trim();
+			sharedDetails.preApplicationReference = this.answers.preApplicationReference.trim();
 		}
 	}
 
-	private mapLpaContacts(input: Prisma.S62aCaseCreateInput): void {
+	private mapLpaContacts(sharedDetails: Prisma.S62aSharedCaseDetailsCreateWithoutCasesInput): void {
 		const lpaContact = this.buildLpaContactCreate(
 			this.answers.lpaFirstName,
 			this.answers.lpaLastName,
@@ -191,11 +201,11 @@ export class S62aCaseMapper {
 		);
 
 		if (lpaContact) {
-			input.LpaContact = lpaContact;
+			sharedDetails.LpaContact = lpaContact;
 		}
 
 		if (yesNoToBoolean(this.answers.hasSecondaryLpa) && this.answers.secondaryLpaId) {
-			input.SecondaryLpa = { connect: { id: this.answers.secondaryLpaId } };
+			sharedDetails.SecondaryLpa = { connect: { id: this.answers.secondaryLpaId } };
 
 			const secondaryLpaContact = this.buildLpaContactCreate(
 				this.answers.secondaryLpaFirstName,
@@ -205,7 +215,7 @@ export class S62aCaseMapper {
 			);
 
 			if (secondaryLpaContact) {
-				input.SecondaryLpaContact = secondaryLpaContact;
+				sharedDetails.SecondaryLpaContact = secondaryLpaContact;
 			}
 		}
 	}
@@ -227,25 +237,25 @@ export class S62aCaseMapper {
 		return hasAnyContactDetail ? { create: contact } : undefined;
 	}
 
-	private mapSiteDetails(input: Prisma.S62aCaseCreateInput): void {
+	private mapSiteDetails(sharedDetails: Prisma.S62aSharedCaseDetailsCreateWithoutCasesInput): void {
 		if (this.hasAnswer('siteAddress') && this.answers.siteAddress) {
-			input.SiteAddress = {
+			sharedDetails.SiteAddress = {
 				create: this.toAddressInput(this.answers.siteAddress)
 			};
 		}
 
 		if (this.answers.siteAreaHectares) {
-			input.siteAreaInSquareMetres = new Prisma.Decimal(this.answers.siteAreaHectares).times(10000);
-			input.SiteAreaOriginalUnit = { connect: { id: SITE_AREA_UNIT_ID.HECTARES } };
+			sharedDetails.siteAreaInSquareMetres = new Prisma.Decimal(this.answers.siteAreaHectares).times(10000);
+			sharedDetails.SiteAreaOriginalUnit = { connect: { id: SITE_AREA_UNIT_ID.HECTARES } };
 		} else if (this.answers.siteAreaSquareMetres) {
-			input.siteAreaInSquareMetres = new Prisma.Decimal(this.answers.siteAreaSquareMetres);
-			input.SiteAreaOriginalUnit = { connect: { id: SITE_AREA_UNIT_ID.METRES_SQUARED } };
+			sharedDetails.siteAreaInSquareMetres = new Prisma.Decimal(this.answers.siteAreaSquareMetres);
+			sharedDetails.SiteAreaOriginalUnit = { connect: { id: SITE_AREA_UNIT_ID.METRES_SQUARED } };
 		}
 	}
 
-	private mapApplicantsAndAgents(input: Prisma.S62aCaseCreateInput): void {
+	private mapApplicantsAndAgents(sharedDetails: Prisma.S62aSharedCaseDetailsCreateWithoutCasesInput): void {
 		if (this.options.applicants) {
-			input.S62aToApplicants = { create: this.options.applicants };
+			sharedDetails.S62aToApplicants = { create: this.options.applicants };
 			return;
 		}
 
@@ -253,7 +263,7 @@ export class S62aCaseMapper {
 		const applicantsCreate = this.toNestedApplicantCreates(model);
 
 		if (applicantsCreate.length > 0) {
-			input.S62aToApplicants = { create: applicantsCreate };
+			sharedDetails.S62aToApplicants = { create: applicantsCreate };
 		}
 	}
 
@@ -354,8 +364,8 @@ export class S62aCaseMapper {
 		};
 	}
 
-	private toNestedApplicantCreates(model: CasePartiesModel): Prisma.S62aToApplicantCreateWithoutS62AInput[] {
-		const creates: Prisma.S62aToApplicantCreateWithoutS62AInput[] = [];
+	private toNestedApplicantCreates(model: CasePartiesModel): Prisma.S62aToApplicantCreateWithoutSharedDetailsInput[] {
+		const creates: Prisma.S62aToApplicantCreateWithoutSharedDetailsInput[] = [];
 
 		for (const party of model.parties) {
 			if (party.type === APPLICANT_TYPE_ID.ORGANISATION && party.organisation) {

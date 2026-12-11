@@ -3,7 +3,21 @@ import { describe, it } from 'node:test';
 import { APPLICATION_PUBLISH_STATUS } from '@pins/crowndev-lib/util/applications.ts';
 import { APPLICATION_PROCEDURE_ID, ORGANISATION_ROLES_ID } from '@pins/crowndev-database/src/seed/data-static.ts';
 import { APPLICANT_TYPE_ID, OUTCOME_TYPE_ID } from '@pins/crowndev-database/src/seed/s62a/data-static.ts';
-import { s62aCaseToRawViewModel, s62aCaseToViewModel, type S62aCaseWithRelations } from './view-model.ts';
+import {
+	s62aCaseToRawViewModel as toRawViewModel,
+	s62aCaseToViewModel as toViewModel,
+	type S62aCaseWithRelations
+} from './view-model.ts';
+import { nestSharedDetails } from '@pins/crowndev-lib/testing/s62a-shared-details.ts';
+
+/**
+ * Fixtures below are written flat for readability; these build the case and its shared details
+ * (which holds the details that aren't specific to one case) as the database returns them.
+ */
+const s62aCaseToViewModel = (flatCase: S62aCaseWithRelations) =>
+	toViewModel(nestSharedDetails<S62aCaseWithRelations>(flatCase));
+const s62aCaseToRawViewModel = (flatCase: S62aCaseWithRelations) =>
+	toRawViewModel(nestSharedDetails<S62aCaseWithRelations>(flatCase));
 
 describe('s62aCaseToViewModel', () => {
 	it('should map base fields correctly', () => {

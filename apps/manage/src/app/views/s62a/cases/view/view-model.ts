@@ -16,6 +16,7 @@ import type {
 	ApplicantOrganisationAnswer
 } from '../util/party-types.ts';
 import type { S62A_VIEW_SELECT_INCLUDE } from './constants.ts';
+import { flattenSharedDetails, type WithSharedDetails } from '@pins/crowndev-lib/util/s62a-shared-details.ts';
 
 export const S62A_DATE_FIELDS = Object.freeze([
 	'notificationReceivedDate',
@@ -48,6 +49,38 @@ export const S62A_DATE_FIELDS = Object.freeze([
 	'decisionDate',
 	'recoveredReportSentDate'
 ] as const);
+
+/**
+ * The S62A_DATE_FIELDS stored in the shared details' S62aSharedDates, because they're the same for every case
+ * that shares those details. The rest are stored on the case's S62aDates.
+ */
+export const S62A_SHARED_DATE_FIELDS = Object.freeze([
+	'applicationReceivedDate',
+	'lpaQuestionnaireSentDate',
+	'targetPublishDate',
+	'pressNoticeDate',
+	'siteNoticeByLpaDate',
+	'interimFindingsDate',
+	'targetDecisionDate',
+	'extendedTargetDecisionDate',
+	'recoveredDate',
+	'withdrawnDate',
+	'turnedAwayDate',
+	'environmentalStatementReceivedDate',
+	'preApplicationReceivedDate',
+	'preApplicationAdviceIssuedDate',
+	'decisionDate',
+	'recoveredReportSentDate'
+] as const satisfies readonly (typeof S62A_DATE_FIELDS)[number][]);
+
+export type S62aSharedDateField = (typeof S62A_SHARED_DATE_FIELDS)[number];
+
+/**
+ * Is this date stored in the shared details' S62aSharedDates, rather than the case's S62aDates?
+ */
+export function isSharedDateField(field: string): field is S62aSharedDateField {
+	return (S62A_SHARED_DATE_FIELDS as readonly string[]).includes(field);
+}
 
 export const FEE_BOOLEAN_FIELDS = Object.freeze([
 	'hasPreApplicationFee',
@@ -132,7 +165,14 @@ export type S62aCaseDbModel = Prisma.S62aCaseGetPayload<{
 	include: typeof S62A_VIEW_SELECT_INCLUDE;
 }>;
 
-export type S62aResidentialHousingDbModel = NonNullable<S62aCaseDbModel['S62aResidential']>['Housing'][number];
+export type S62aResidentialHousingDbModel = NonNullable<
+	S62aCaseDbModel['SharedDetails']['S62aResidential']
+>['Housing'][number];
+
+/**
+ * A case with its shared details alongside its own fields, which is how the (flat) view model reads them.
+ */
+export type S62aCaseWithSharedDetails = WithSharedDetails<S62aCaseDbModel>;
 
 export interface WasteTypeItem {
 	id: string;
@@ -479,10 +519,10 @@ type DirectUnmappedField =
  */
 function assignNullableDirectField<K extends DirectUnmappedField>(
 	viewModel: S62aCaseViewModel,
-	dbCase: S62aCaseDbModel,
+	s62aCase: S62aCaseWithSharedDetails,
 	field: K
 ) {
-	const value = dbCase[field];
+	const value = s62aCase[field];
 	viewModel[field] = (value === null ? undefined : value) as S62aCaseViewModel[K];
 }
 
@@ -490,159 +530,162 @@ function assignNullableDirectField<K extends DirectUnmappedField>(
  * Pure function to map a database record back to the frontend View Model.
  */
 export function s62aCaseToViewModel(dbCase: S62aCaseDbModel): S62aCaseViewModel {
+	const s62aCase = flattenSharedDetails(dbCase);
+
 	const viewModel: S62aCaseViewModel = {
-		id: dbCase.id,
-		reference: dbCase.reference,
-		historicalReference: dbCase.historicalReference,
-		developmentDescription: dbCase.description,
-		publishedToLegacyGovUk: dbCase.publishedToLegacyGovUk === true,
-		typeId: dbCase.typeId,
-		lpaId: dbCase.lpaId,
-		hasSecondaryLpa: booleanToYesNoValue(dbCase.hasSecondaryLpa),
-		expectedSubmissionDate: dbCase.expectedSubmissionDate,
-		applicantType: dbCase.applicantTypeId
+		id: s62aCase.id,
+		reference: s62aCase.reference,
+		historicalReference: s62aCase.historicalReference,
+		developmentDescription: s62aCase.description,
+		publishedToLegacyGovUk: s62aCase.publishedToLegacyGovUk === true,
+		typeId: s62aCase.typeId,
+		lpaId: s62aCase.lpaId,
+		hasSecondaryLpa: booleanToYesNoValue(s62aCase.hasSecondaryLpa),
+		expectedSubmissionDate: s62aCase.expectedSubmissionDate,
+		applicantType: s62aCase.applicantTypeId
 	};
 
 	for (const field of BOOLEAN_FIELDS) {
-		viewModel[field] = typeof dbCase[field] === 'boolean' ? booleanToYesNoValue(dbCase[field]) : undefined;
+		viewModel[field] = typeof s62aCase[field] === 'boolean' ? booleanToYesNoValue(s62aCase[field]) : undefined;
 	}
 
 	for (const field of [...RELATION_ID_FIELDS, ...DIRECT_UNMAPPED_FIELDS, ...INTEGER_STRING_FIELDS]) {
-		assignNullableDirectField(viewModel, dbCase, field);
+		assignNullableDirectField(viewModel, s62aCase, field);
 	}
 
 	// A PINS-linked case has no free-text reference; show the linked case's own
 	// reference instead, which the summary row then renders as a link.
-	if (dbCase.PreApplicationCase) {
-		viewModel.preApplicationReference = dbCase.PreApplicationCase.reference;
+	if (s62aCase.PreApplicationCase) {
+		viewModel.preApplicationReference = s62aCase.PreApplicationCase.reference;
 	}
 
-	if (dbCase.representationsPeriodStartDate || dbCase.representationsPeriodEndDate) {
+	if (s62aCase.representationsPeriodStartDate || s62aCase.representationsPeriodEndDate) {
 		viewModel.representationsPeriod = {};
 
-		if (dbCase.representationsPeriodStartDate) {
-			viewModel.representationsPeriod.start = dbCase.representationsPeriodStartDate;
+		if (s62aCase.representationsPeriodStartDate) {
+			viewModel.representationsPeriod.start = s62aCase.representationsPeriodStartDate;
 		}
-		if (dbCase.representationsPeriodEndDate) {
-			viewModel.representationsPeriod.end = dbCase.representationsPeriodEndDate;
+		if (s62aCase.representationsPeriodEndDate) {
+			viewModel.representationsPeriod.end = s62aCase.representationsPeriodEndDate;
 		}
 	}
 
-	if (dbCase.siteAreaInSquareMetres) {
-		if (dbCase.siteAreaOriginalUnitId === SITE_AREA_UNIT_ID.METRES_SQUARED) {
-			viewModel.siteAreaSquareMetres = dbCase.siteAreaInSquareMetres.toNumber();
+	if (s62aCase.siteAreaInSquareMetres) {
+		if (s62aCase.siteAreaOriginalUnitId === SITE_AREA_UNIT_ID.METRES_SQUARED) {
+			viewModel.siteAreaSquareMetres = s62aCase.siteAreaInSquareMetres.toNumber();
 		} else {
-			viewModel.siteAreaHectares = Number(dbCase.siteAreaInSquareMetres.dividedBy(10000).toFixed(4));
+			viewModel.siteAreaHectares = Number(s62aCase.siteAreaInSquareMetres.dividedBy(10000).toFixed(4));
 		}
 	}
 
-	if (dbCase.cilAmount) {
-		viewModel.cilAmount = dbCase.cilAmount.toNumber();
+	if (s62aCase.cilAmount) {
+		viewModel.cilAmount = s62aCase.cilAmount.toNumber();
 	}
 
-	if (dbCase.SiteAddress) {
-		viewModel.siteAddress = addressToViewModel(dbCase.SiteAddress);
+	if (s62aCase.SiteAddress) {
+		viewModel.siteAddress = addressToViewModel(s62aCase.SiteAddress);
 	}
 
-	if (dbCase.S62aDates) {
-		for (const field of S62A_DATE_FIELDS) {
-			const dateValue = dbCase.S62aDates[field];
-			if (dateValue) {
-				viewModel[field] = dateValue;
-			}
+	// Dates that are the same for every case that shares them are stored on it, the rest on the case
+	for (const field of S62A_DATE_FIELDS) {
+		const dateValue = isSharedDateField(field) ? s62aCase.S62aSharedDates?.[field] : s62aCase.S62aDates?.[field];
+		if (dateValue) {
+			viewModel[field] = dateValue;
 		}
+	}
 
-		if (dbCase.S62aDates.reconsultationDetailsSentDate || dbCase.S62aDates.reconsultationDetailsDeadlineDate) {
+	if (s62aCase.S62aDates) {
+		if (s62aCase.S62aDates.reconsultationDetailsSentDate || s62aCase.S62aDates.reconsultationDetailsDeadlineDate) {
 			viewModel.reconsultationDetailsDate = {};
 
-			if (dbCase.S62aDates.reconsultationDetailsSentDate) {
-				viewModel.reconsultationDetailsDate.start = dbCase.S62aDates.reconsultationDetailsSentDate;
+			if (s62aCase.S62aDates.reconsultationDetailsSentDate) {
+				viewModel.reconsultationDetailsDate.start = s62aCase.S62aDates.reconsultationDetailsSentDate;
 			}
-			if (dbCase.S62aDates.reconsultationDetailsDeadlineDate) {
-				viewModel.reconsultationDetailsDate.end = dbCase.S62aDates.reconsultationDetailsDeadlineDate;
+			if (s62aCase.S62aDates.reconsultationDetailsDeadlineDate) {
+				viewModel.reconsultationDetailsDate.end = s62aCase.S62aDates.reconsultationDetailsDeadlineDate;
 			}
 		}
 	}
 
-	if (dbCase.S62aFees) {
+	if (s62aCase.S62aFees) {
 		for (const field of FEE_BOOLEAN_FIELDS) {
-			const val = dbCase.S62aFees[field];
+			const val = s62aCase.S62aFees[field];
 			if (typeof val === 'boolean') {
 				viewModel[field] = booleanToYesNoValue(val);
 			}
 		}
 
 		for (const field of FEE_NUMBER_FIELDS) {
-			const val = dbCase.S62aFees[field];
+			const val = s62aCase.S62aFees[field];
 			if (val) {
 				viewModel[field] = val.toNumber();
 			}
 		}
 
 		for (const field of FEE_DATE_FIELDS) {
-			const val = dbCase.S62aFees[field];
+			const val = s62aCase.S62aFees[field];
 			if (val) {
 				viewModel[field] = val;
 			}
 		}
 
 		for (const field of FEE_STRING_FIELDS) {
-			const val = dbCase.S62aFees[field];
+			const val = s62aCase.S62aFees[field];
 			if (val) {
 				viewModel[field] = val;
 			}
 		}
 	}
 
-	if (dbCase.S62aEvent) {
+	if (s62aCase.S62aEvent) {
 		for (const field of EVENT_DATE_FIELDS) {
-			const val = dbCase.S62aEvent[field];
+			const val = s62aCase.S62aEvent[field];
 			if (val) {
 				viewModel[field] = val;
 			}
 		}
 
 		for (const field of EVENT_NUMBER_FIELDS) {
-			const val = dbCase.S62aEvent[field];
+			const val = s62aCase.S62aEvent[field];
 			if (val) {
 				viewModel[field] = val.toNumber();
 			}
 		}
 
 		for (const field of EVENT_STRING_FIELDS) {
-			const val = dbCase.S62aEvent[field];
+			const val = s62aCase.S62aEvent[field];
 			if (val) {
 				viewModel[field] = val;
 			}
 		}
 
-		if (dbCase.S62aEvent.siteVisitTypeId) {
-			viewModel.siteVisitTypeId = dbCase.S62aEvent.siteVisitTypeId;
+		if (s62aCase.S62aEvent.siteVisitTypeId) {
+			viewModel.siteVisitTypeId = s62aCase.S62aEvent.siteVisitTypeId;
 		}
 	}
 
-	if (dbCase.S62aResidential) {
+	if (s62aCase.S62aResidential) {
 		for (const field of RESIDENTIAL_BOOLEAN_FIELDS) {
-			const val = dbCase.S62aResidential[field];
+			const val = s62aCase.S62aResidential[field];
 			if (val !== null && val !== undefined) {
 				viewModel[field] = booleanToYesNoValue(val);
 			}
 		}
 
-		const housing = dbCase.S62aResidential.Housing ?? [];
+		const housing = s62aCase.S62aResidential.Housing ?? [];
 		viewModel.manageExistingHousing = housingToViewModel(housing, HOUSING_TYPE_ID.EXISTING);
 		viewModel.manageProposedHousing = housingToViewModel(housing, HOUSING_TYPE_ID.PROPOSED);
 	}
 
-	if (dbCase.S62aNonResidential) {
+	if (s62aCase.S62aNonResidential) {
 		for (const field of NON_RESIDENTIAL_BOOLEAN_FIELDS) {
-			const val = dbCase.S62aNonResidential[field];
+			const val = s62aCase.S62aNonResidential[field];
 			if (val !== null && val !== undefined) {
 				viewModel[field] = booleanToYesNoValue(val);
 			}
 		}
 
-		viewModel.manageNonResidentialFloorspace = (dbCase.S62aNonResidential.Floorspace ?? []).map((entry) => {
+		viewModel.manageNonResidentialFloorspace = (s62aCase.S62aNonResidential.Floorspace ?? []).map((entry) => {
 			const item: NonResidentialFloorspaceItem = {
 				id: entry.id,
 				useClassId: entry.useClassId,
@@ -667,38 +710,38 @@ export function s62aCaseToViewModel(dbCase: S62aCaseDbModel): S62aCaseViewModel 
 		});
 	}
 
-	if (dbCase.Lpa) {
-		viewModel.lpaAddress = addressToViewModel(dbCase.Lpa.Address);
+	if (s62aCase.Lpa) {
+		viewModel.lpaAddress = addressToViewModel(s62aCase.Lpa.Address);
 	}
 
-	if (dbCase.SecondaryLpa) {
-		viewModel.secondaryLpaAddress = addressToViewModel(dbCase.SecondaryLpa.Address);
+	if (s62aCase.SecondaryLpa) {
+		viewModel.secondaryLpaAddress = addressToViewModel(s62aCase.SecondaryLpa.Address);
 	}
 
-	if (dbCase.LpaContact) {
-		viewModel.lpaFirstName = dbCase.LpaContact.firstName || undefined;
-		viewModel.lpaLastName = dbCase.LpaContact.lastName || undefined;
-		viewModel.lpaEmailAddress = dbCase.LpaContact.email || undefined;
-		viewModel.lpaPhoneNumber = dbCase.LpaContact.telephoneNumber || undefined;
+	if (s62aCase.LpaContact) {
+		viewModel.lpaFirstName = s62aCase.LpaContact.firstName || undefined;
+		viewModel.lpaLastName = s62aCase.LpaContact.lastName || undefined;
+		viewModel.lpaEmailAddress = s62aCase.LpaContact.email || undefined;
+		viewModel.lpaPhoneNumber = s62aCase.LpaContact.telephoneNumber || undefined;
 	}
 
-	if (dbCase.SecondaryLpaContact) {
-		viewModel.secondaryLpaFirstName = dbCase.SecondaryLpaContact.firstName || undefined;
-		viewModel.secondaryLpaLastName = dbCase.SecondaryLpaContact.lastName || undefined;
-		viewModel.secondaryLpaEmailAddress = dbCase.SecondaryLpaContact.email || undefined;
-		viewModel.secondaryLpaPhoneNumber = dbCase.SecondaryLpaContact.telephoneNumber || undefined;
+	if (s62aCase.SecondaryLpaContact) {
+		viewModel.secondaryLpaFirstName = s62aCase.SecondaryLpaContact.firstName || undefined;
+		viewModel.secondaryLpaLastName = s62aCase.SecondaryLpaContact.lastName || undefined;
+		viewModel.secondaryLpaEmailAddress = s62aCase.SecondaryLpaContact.email || undefined;
+		viewModel.secondaryLpaPhoneNumber = s62aCase.SecondaryLpaContact.telephoneNumber || undefined;
 	}
 
-	if (dbCase.pressNoticeCost) {
-		viewModel.pressNoticeCost = dbCase.pressNoticeCost.toNumber();
+	if (s62aCase.pressNoticeCost) {
+		viewModel.pressNoticeCost = s62aCase.pressNoticeCost.toNumber();
 	}
 
-	if (dbCase.S62aToApplicants && dbCase.S62aToApplicants.length > 0) {
-		const agentRecords = dbCase.S62aToApplicants.filter((x) => x.roleId === ORGANISATION_ROLES_ID.AGENT);
-		const applicantRecords = dbCase.S62aToApplicants.filter((x) => x.roleId === ORGANISATION_ROLES_ID.APPLICANT);
+	if (s62aCase.S62aToApplicants && s62aCase.S62aToApplicants.length > 0) {
+		const agentRecords = s62aCase.S62aToApplicants.filter((x) => x.roleId === ORGANISATION_ROLES_ID.AGENT);
+		const applicantRecords = s62aCase.S62aToApplicants.filter((x) => x.roleId === ORGANISATION_ROLES_ID.APPLICANT);
 
 		// Anything that is not agent or applicant must be "additional" for s62a
-		const additionalContactRecords = dbCase.S62aToApplicants.filter(
+		const additionalContactRecords = s62aCase.S62aToApplicants.filter(
 			(join) => join.roleId !== ORGANISATION_ROLES_ID.AGENT && join.roleId !== ORGANISATION_ROLES_ID.APPLICANT
 		);
 
@@ -730,7 +773,7 @@ export function s62aCaseToViewModel(dbCase: S62aCaseDbModel): S62aCaseViewModel 
 		}
 
 		if (applicantRecords.length > 0) {
-			const isOrganisation = dbCase.applicantTypeId === APPLICANT_TYPE_ID.ORGANISATION;
+			const isOrganisation = s62aCase.applicantTypeId === APPLICANT_TYPE_ID.ORGANISATION;
 
 			if (isOrganisation) {
 				viewModel.manageApplicantOrganisations = [];
@@ -807,7 +850,7 @@ export function s62aCaseToViewModel(dbCase: S62aCaseDbModel): S62aCaseViewModel 
 		}
 	}
 
-	viewModel.vehicleParking = (dbCase.VehicleParking ?? []).map((vp) => {
+	viewModel.vehicleParking = (s62aCase.VehicleParking ?? []).map((vp) => {
 		return {
 			id: vp.id,
 			vehicleParkingRelationId: vp.id,
@@ -819,11 +862,11 @@ export function s62aCaseToViewModel(dbCase: S62aCaseDbModel): S62aCaseViewModel 
 	});
 
 	for (const { field, relation } of CASE_TEAM_USER_RELATIONS) {
-		viewModel[field] = dbCase[relation]?.idpUserId ?? undefined;
+		viewModel[field] = s62aCase[relation]?.idpUserId ?? undefined;
 	}
 
-	if (dbCase.Inspectors && dbCase.Inspectors.length > 0) {
-		viewModel.manageCaseTeamInspectors = (dbCase.Inspectors ?? []).map((inspector) => ({
+	if (s62aCase.Inspectors && s62aCase.Inspectors.length > 0) {
+		viewModel.manageCaseTeamInspectors = (s62aCase.Inspectors ?? []).map((inspector) => ({
 			id: inspector.id,
 			inspectorId: inspector.User.idpUserId ?? undefined,
 			inspectorAssignedDate: inspector.assignedDate ?? undefined,
@@ -831,7 +874,7 @@ export function s62aCaseToViewModel(dbCase: S62aCaseDbModel): S62aCaseViewModel 
 		}));
 	}
 
-	viewModel.manageWasteTypes = (dbCase.WasteTypes ?? []).map((wt) => ({
+	viewModel.manageWasteTypes = (s62aCase.WasteTypes ?? []).map((wt) => ({
 		id: wt.id,
 		wasteTypeId: wt.wasteTypeId,
 		voidCapacity: wt.voidCapacity?.toNumber(),
@@ -849,12 +892,12 @@ export function s62aCaseToViewModel(dbCase: S62aCaseDbModel): S62aCaseViewModel 
 	}));
 
 	// Generic flag used to determine whether we have "something" that constitutes an address
-	if (dbCase.SiteAddress || (dbCase.siteEasting && dbCase.siteNorthing)) {
+	if (s62aCase.SiteAddress || (s62aCase.siteEasting && s62aCase.siteNorthing)) {
 		viewModel.hasSiteLocation = true;
 	}
 
 	// Generic flag used to determine whether we have fully completed the fee check (yes + fee, or no + no fee)
-	const fees = dbCase.S62aFees;
+	const fees = s62aCase.S62aFees;
 	viewModel.isApplicationFeeComplete =
 		fees?.hasApplicationFee === false || (fees?.hasApplicationFee === true && fees.applicationFee !== null);
 

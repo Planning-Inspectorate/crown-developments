@@ -48,7 +48,10 @@ describe('pre-application util', () => {
 				AND: [
 					notWithdrawn,
 					{
-						OR: [{ LinkedApplications: { none: {} } }, { LinkedApplications: { some: { id: 'case-123' } } }]
+						OR: [
+							{ LinkedApplications: { none: {} } },
+							{ LinkedApplications: { some: { Cases: { some: { id: 'case-123' } } } } }
+						]
 					}
 				]
 			});

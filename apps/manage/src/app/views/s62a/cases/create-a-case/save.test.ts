@@ -191,9 +191,9 @@ describe('S62A Save Controller Module', () => {
 			const result = toCreateInput(mockAnswers, mockRef);
 
 			assert.strictEqual(result.reference, mockRef);
-			assert.strictEqual(result.description, 'Test development');
+			assert.strictEqual(result.SharedDetails?.create?.description, 'Test development');
 			assert.deepStrictEqual(result.Type, { connect: { id: 'planning-permission' } });
-			assert.deepStrictEqual(result.Lpa, { connect: { id: 'lpa-123' } });
+			assert.deepStrictEqual(result.SharedDetails?.create?.Lpa, { connect: { id: 'lpa-123' } });
 		});
 	});
 

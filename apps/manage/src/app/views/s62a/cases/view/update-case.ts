@@ -98,10 +98,13 @@ export function buildS62aUpdateCase(service: ManageService, clearAnswer = false)
 			const mapper = new S62aCaseUpdateMapper(answers, viewModel);
 			const updateInput = mapper.generateUpdateInput();
 
-			// All S62A derived fields are currently on S62aDates. A derived field on
-			// another table needs its own getDerivedAnswers call against that table's
-			// update, otherwise it won't be found and won't be audited.
-			derivedAnswers = getDerivedAnswers(updateInput.S62aDates?.upsert?.update, S62A_DERIVED_FIELDS);
+			// All S62A derived fields (the target dates) are currently in the shared details' S62aSharedDates. A
+			// derived field on another table needs its own getDerivedAnswers call against that table's update,
+			// otherwise it won't be found and won't be audited.
+			derivedAnswers = getDerivedAnswers(
+				updateInput.SharedDetails?.update?.S62aSharedDates?.upsert?.update,
+				S62A_DERIVED_FIELDS
+			);
 
 			if (Object.keys(updateInput).length === 0) {
 				logger.info({ id }, 'No valid database fields mapped for update');

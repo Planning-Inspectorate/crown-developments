@@ -17,7 +17,14 @@ import {
 	USE_CLASS_ID,
 	USE_CLASS_SUBTYPE_ID
 } from '@pins/crowndev-database/src/seed/s62a/data-static.ts';
-import { areaFieldName, s62aCaseToViewModel, type S62aCaseDbModel } from './view-model.ts';
+import { areaFieldName, s62aCaseToViewModel as toViewModel, type S62aCaseDbModel } from './view-model.ts';
+import { nestSharedDetails } from '@pins/crowndev-lib/testing/s62a-shared-details.ts';
+
+/**
+ * Fixtures below are written flat for readability; this builds the case and its shared details
+ * (which holds the details that aren't specific to one case) as the database returns them.
+ */
+const s62aCaseToViewModel = (flatCase: S62aCaseDbModel) => toViewModel(nestSharedDetails<S62aCaseDbModel>(flatCase));
 import { Prisma } from '@pins/crowndev-database/src/client/client.ts';
 
 const mockDate = new Date('2026-07-14T12:00:00Z');
@@ -27,6 +34,56 @@ const createMockDecimal = (value: number) => ({
 	dividedBy: (divisor: number) => ({
 		toFixed: (decimals: number) => (value / divisor).toFixed(decimals)
 	})
+});
+
+describe('reading a case and its shared details', () => {
+	const nestedCase = {
+		id: 'case-1',
+		reference: 'S62A/2026/0000001',
+		lpaReference: 'LPA/1',
+		expectedSubmissionDate: new Date('2026-03-01T00:00:00Z'),
+		S62aDates: { applicationValidDate: new Date('2026-02-01T00:00:00Z') },
+		SharedDetails: {
+			id: 'shared-details-1',
+			description: 'Shared description',
+			lpaId: 'lpa-1',
+			hasSecondaryLpa: false,
+			S62aSharedDates: { targetDecisionDate: new Date('2026-05-01T00:00:00Z') }
+		}
+	} as unknown as S62aCaseDbModel;
+
+	it('maps the shared details fields into the view model', () => {
+		const result = toViewModel(nestedCase);
+
+		assert.strictEqual(result.id, 'case-1');
+		assert.strictEqual(result.developmentDescription, 'Shared description');
+		assert.strictEqual(result.lpaId, 'lpa-1');
+		assert.strictEqual(result.lpaReference, 'LPA/1');
+	});
+
+	it('reads shared dates from the shared dates and the rest from the case', () => {
+		const result = toViewModel(nestedCase);
+
+		assert.deepStrictEqual(result.targetDecisionDate, new Date('2026-05-01T00:00:00Z'));
+		assert.deepStrictEqual(result.applicationValidDate, new Date('2026-02-01T00:00:00Z'));
+	});
+
+	it('reads shared dates even when the case has no dates of its own', () => {
+		const result = toViewModel({ ...nestedCase, S62aDates: null } as unknown as S62aCaseDbModel);
+
+		assert.deepStrictEqual(result.targetDecisionDate, new Date('2026-05-01T00:00:00Z'));
+		assert.strictEqual(result.applicationValidDate, undefined);
+	});
+
+	it('leaves the shared dates empty when the shared details have none yet', () => {
+		const result = toViewModel({
+			...nestedCase,
+			SharedDetails: { ...nestedCase.SharedDetails, S62aSharedDates: null }
+		} as unknown as S62aCaseDbModel);
+
+		assert.strictEqual(result.targetDecisionDate, undefined);
+		assert.deepStrictEqual(result.applicationValidDate, new Date('2026-02-01T00:00:00Z'));
+	});
 });
 
 describe('s62aCaseToViewModel', () => {

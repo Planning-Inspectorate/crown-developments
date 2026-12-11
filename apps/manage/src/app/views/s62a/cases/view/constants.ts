@@ -26,10 +26,10 @@ export const CASE_DETAILS_QUESTION_TEXT = {
 };
 
 /**
- * The consistent select query that is used when generating
- * the view model for the case details page.
+ * The shared details loaded with a case: everything that isn't specific to one case.
  */
-export const S62A_VIEW_SELECT_INCLUDE = {
+export const S62A_SHARED_DETAILS_VIEW_INCLUDE = {
+	S62aSharedDates: true,
 	Lpa: {
 		include: {
 			Address: true
@@ -40,10 +40,7 @@ export const S62A_VIEW_SELECT_INCLUDE = {
 			Address: true
 		}
 	},
-	S62aStatus: true,
 	SiteAddress: true,
-	S62aDates: true,
-	S62aFees: true,
 	S62aEvent: true,
 	S62aResidential: {
 		include: {
@@ -116,11 +113,24 @@ export const S62A_VIEW_SELECT_INCLUDE = {
 	VehicleParking: {
 		orderBy: { id: 'asc' }
 	},
-	AssessorInspector: true,
 	CaseOfficer: true,
 	PlanningOfficer: true,
 	Reader: true,
 	PreApplicationCase: {
 		select: { id: true, reference: true }
+	}
+} as const satisfies Prisma.S62aSharedCaseDetailsInclude;
+
+/**
+ * The consistent select query that is used when generating
+ * the view model for the case details page.
+ */
+export const S62A_VIEW_SELECT_INCLUDE = {
+	S62aStatus: true,
+	S62aDates: true,
+	S62aFees: true,
+	AssessorInspector: true,
+	SharedDetails: {
+		include: S62A_SHARED_DETAILS_VIEW_INCLUDE
 	}
 } as const satisfies Prisma.S62aCaseInclude;

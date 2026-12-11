@@ -53,10 +53,14 @@ export class S62aPortalNotificationService {
 			where: { id: caseId },
 			select: {
 				reference: true,
-				description: true,
-				SiteAddress: true,
-				siteEasting: true,
-				siteNorthing: true
+				SharedDetails: {
+					select: {
+						description: true,
+						SiteAddress: true,
+						siteEasting: true,
+						siteNorthing: true
+					}
+				}
 			}
 		});
 
@@ -65,16 +69,17 @@ export class S62aPortalNotificationService {
 			return { wasSent: false };
 		}
 
-		const formattedAddress = s62aCase.SiteAddress
-			? formatAddress(s62aCase.SiteAddress)
-			: 'Easting: ' + s62aCase.siteEasting + ', Northing: ' + s62aCase.siteNorthing;
+		const sharedDetails = s62aCase.SharedDetails;
+		const formattedAddress = sharedDetails.SiteAddress
+			? formatAddress(sharedDetails.SiteAddress)
+			: 'Easting: ' + sharedDetails.siteEasting + ', Northing: ' + sharedDetails.siteNorthing;
 
 		const representationData: RepresentationDetails = {
 			caseReference: s62aCase.reference,
 			representationReference,
 			representationReceivedDate: formatDateForDisplay(new Date(), { format: 'd MMMM yyyy' }),
 			siteAddress: formattedAddress,
-			applicationDescription: s62aCase.description ?? ''
+			applicationDescription: sharedDetails.description ?? ''
 		};
 
 		try {

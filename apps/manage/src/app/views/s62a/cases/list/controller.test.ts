@@ -6,6 +6,7 @@ import type { ManageService } from '#service';
 import type { BaseLogger } from 'pino';
 import type { Request, Response } from 'express';
 import { configureNunjucks } from '../../../../nunjucks.js';
+import { nestSharedDetails } from '@pins/crowndev-lib/testing/s62a-shared-details.ts';
 
 const PAGINATION_TEST_CASES = [
 	{
@@ -83,7 +84,7 @@ const createMockCases = (count: number) => {
 			}
 		});
 	}
-	return cases;
+	return cases.map((s62aCase) => nestSharedDetails(s62aCase));
 };
 
 describe('case list', () => {
@@ -105,40 +106,42 @@ describe('case list', () => {
 
 			const mockDb = {
 				s62aCase: {
-					findMany: mock.fn(() => [
-						{
-							id: 'id-1',
-							reference: 'S62A/1',
-							ApplicantContact: {
-								orgName: 'John Smith'
+					findMany: mock.fn(() =>
+						[
+							{
+								id: 'id-1',
+								reference: 'S62A/1',
+								ApplicantContact: {
+									orgName: 'John Smith'
+								},
+								Lpa: {
+									name: 'System Test Borough Council'
+								},
+								Stage: {
+									displayName: 'Inquiry'
+								},
+								Type: {
+									displayName: 'Planning permission'
+								}
 							},
-							Lpa: {
-								name: 'System Test Borough Council'
-							},
-							Stage: {
-								displayName: 'Inquiry'
-							},
-							Type: {
-								displayName: 'Planning permission'
+							{
+								id: 'id-2',
+								reference: 'S62A/2',
+								ApplicantContact: {
+									orgName: 'Dave James'
+								},
+								Lpa: {
+									name: 'System Test Borough Council'
+								},
+								Stage: {
+									displayName: 'Hearing'
+								},
+								Type: {
+									displayName: 'Outline planning permission with some matters reserved'
+								}
 							}
-						},
-						{
-							id: 'id-2',
-							reference: 'S62A/2',
-							ApplicantContact: {
-								orgName: 'Dave James'
-							},
-							Lpa: {
-								name: 'System Test Borough Council'
-							},
-							Stage: {
-								displayName: 'Hearing'
-							},
-							Type: {
-								displayName: 'Outline planning permission with some matters reserved'
-							}
-						}
-					]),
+						].map((s62aCase) => nestSharedDetails(s62aCase))
+					),
 					count: mock.fn(() => 2)
 				}
 			} as unknown;
@@ -215,10 +218,12 @@ describe('case list', () => {
 			} as unknown as Request;
 			const mockDb = {
 				s62aCase: {
-					findMany: mock.fn(() => [
-						{ id: 'id-1', reference: 'S62A/1' },
-						{ id: 'id-2', reference: 'S62A/2' }
-					]),
+					findMany: mock.fn(() =>
+						[
+							{ id: 'id-1', reference: 'S62A/1' },
+							{ id: 'id-2', reference: 'S62A/2' }
+						].map((s62aCase) => nestSharedDetails(s62aCase))
+					),
 					count: mock.fn(() => 2)
 				}
 			} as unknown;

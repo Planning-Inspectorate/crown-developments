@@ -1,6 +1,7 @@
 import type { PrismaClient } from '@pins/crowndev-database/src/client/client.ts';
 import type { AnswerValidationError } from '@pins/crowndev-lib/util/types.ts';
 import { APPLICANT_TYPE_ID } from '@pins/crowndev-database/src/seed/s62a/data-static.ts';
+import { flattenSharedDetails } from '@pins/crowndev-lib/util/s62a-shared-details.ts';
 
 /**
  * Cases already published on the legacy GOV.UK service can't be published or unpublished here.
@@ -25,13 +26,17 @@ export async function fetchS62aPublishCase(db: PrismaClient, id: string) {
 	const fetchedCase = await db.s62aCase.findUnique({
 		where: { id },
 		include: {
-			Lpa: { include: { Address: true } },
-			SiteAddress: true,
 			S62aDates: true,
-			S62aToApplicants: {
+			SharedDetails: {
 				include: {
-					Organisation: true,
-					Contact: true
+					Lpa: { include: { Address: true } },
+					SiteAddress: true,
+					S62aToApplicants: {
+						include: {
+							Organisation: true,
+							Contact: true
+						}
+					}
 				}
 			}
 		}
@@ -41,7 +46,8 @@ export async function fetchS62aPublishCase(db: PrismaClient, id: string) {
 
 export type FetchedS62aCase = Awaited<ReturnType<typeof fetchS62aPublishCase>>;
 
-export function answerValidation(fetchedCase: NonNullable<FetchedS62aCase>, id: string): AnswerValidationError[] {
+export function answerValidation(dbCase: NonNullable<FetchedS62aCase>, id: string): AnswerValidationError[] {
+	const fetchedCase = flattenSharedDetails(dbCase);
 	// We only care about applicant contact types, not agents or anything else.
 	const allApplicants = fetchedCase.S62aToApplicants?.filter((a) => a.roleId === 'applicant') || [];
 

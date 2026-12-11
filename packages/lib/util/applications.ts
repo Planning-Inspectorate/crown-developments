@@ -98,23 +98,37 @@ export async function fetchPublishedS62aApplication({
 		{ OR: [{ publishedToLegacyGovUk: false }, { publishedToLegacyGovUk: null }] }
 	];
 
+	// The withdrawn date is needed for the application status. It's in the shared details' S62aSharedDates.
 	if (normalisedArgs.select) {
-		const existingDatesSelect =
-			typeof normalisedArgs.select.S62aDates === 'object' ? normalisedArgs.select.S62aDates.select : {};
+		const existingSharedDetails = normalisedArgs.select.SharedDetails;
+		const existingSharedDetailsSelect = typeof existingSharedDetails === 'object' ? existingSharedDetails.select : {};
+		const existingSharedDates = existingSharedDetailsSelect?.S62aSharedDates;
+		const existingSharedDatesSelect = typeof existingSharedDates === 'object' ? existingSharedDates.select : {};
 
 		normalisedArgs.select = {
 			...normalisedArgs.select,
-			S62aDates: {
+			SharedDetails: {
 				select: {
-					...existingDatesSelect,
-					withdrawnDate: true
+					...existingSharedDetailsSelect,
+					// `true` already selects every date, including the withdrawn date
+					S62aSharedDates:
+						existingSharedDates === true ? true : { select: { ...existingSharedDatesSelect, withdrawnDate: true } }
 				}
 			}
 		};
 	} else {
+		const existingSharedDetails = normalisedArgs.include?.SharedDetails;
+		const existingSharedDetailsInclude = typeof existingSharedDetails === 'object' ? existingSharedDetails.include : {};
+
 		normalisedArgs.include = {
 			...normalisedArgs.include,
-			S62aDates: true
+			S62aDates: true,
+			SharedDetails: {
+				include: {
+					...existingSharedDetailsInclude,
+					S62aSharedDates: true
+				}
+			}
 		};
 	}
 

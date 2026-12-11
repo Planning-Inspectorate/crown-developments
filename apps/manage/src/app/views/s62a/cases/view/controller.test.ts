@@ -20,6 +20,7 @@ import type { ResidentialAnswers } from '../util/residential-totals.ts';
 import { linkablePreApplicationWhere, showPreApplicationTab } from '../util/pre-application.ts';
 import { ORGANISATION_ROLES_ID } from '@pins/crowndev-database/src/seed/data-static.ts';
 import CustomMultiFieldInputQuestion from '@pins/crowndev-lib/forms/custom-components/custom-multi-field-input/question.js';
+import { nestSharedDetails } from '@pins/crowndev-lib/testing/s62a-shared-details.ts';
 
 type HousingInclude = {
 	include: { HousingType: boolean; OccupancyType: boolean; UnitType: boolean };
@@ -76,10 +77,10 @@ describe('S62A Controller Middleware', () => {
 			await handler(req, { locals: {} } as unknown as Response, () => {});
 
 			const include = dbFindUniqueCalls[0].include as {
-				S62aResidential: { include: { Housing: HousingInclude } };
+				SharedDetails: { include: { S62aResidential: { include: { Housing: HousingInclude } } } };
 			};
 
-			return include.S62aResidential.include.Housing;
+			return include.SharedDetails.include.S62aResidential.include.Housing;
 		}
 
 		beforeEach(() => {
@@ -89,12 +90,12 @@ describe('S62A Controller Middleware', () => {
 					s62aCase: {
 						findUnique: async (args: Prisma.S62aCaseFindUniqueArgs) => {
 							dbFindUniqueCalls.push(args);
-							return {
+							return nestSharedDetails({
 								id: 'case-123',
 								reference: 'S62A/2026/0001',
 								description: 'Test',
 								S62aStatus: { id: 'NEW', name: 'New' }
-							};
+							});
 						}
 					}
 				},
@@ -160,16 +161,17 @@ describe('S62A Controller Middleware', () => {
 
 			/** Runs the question middleware on a new applicant contact, returning the organisation radio's checked values. */
 			async function checkedOrganisations(query: Record<string, unknown> | undefined): Promise<string[]> {
-				mockService.db.s62aCase.findUnique = (async () => ({
-					id: 'case-123',
-					reference: 'S62A/2026/0001',
-					applicantTypeId: APPLICANT_TYPE_ID.ORGANISATION,
-					S62aToApplicants: [orgA, orgB].map((org) => ({
-						id: `rel-${org.id}`,
-						roleId: ORGANISATION_ROLES_ID.APPLICANT,
-						Organisation: { id: org.id, name: org.name, addressId: null, Address: null, OrganisationToContact: [] }
-					}))
-				})) as unknown as ManageService['db']['s62aCase']['findUnique'];
+				mockService.db.s62aCase.findUnique = (async () =>
+					nestSharedDetails({
+						id: 'case-123',
+						reference: 'S62A/2026/0001',
+						applicantTypeId: APPLICANT_TYPE_ID.ORGANISATION,
+						S62aToApplicants: [orgA, orgB].map((org) => ({
+							id: `rel-${org.id}`,
+							roleId: ORGANISATION_ROLES_ID.APPLICANT,
+							Organisation: { id: org.id, name: org.name, addressId: null, Address: null, OrganisationToContact: [] }
+						}))
+					})) as unknown as ManageService['db']['s62aCase']['findUnique'];
 
 				const handler = buildGetJourneyMiddleware(mockService, true);
 				const req = {
@@ -594,8 +596,10 @@ describe('S62A Controller Middleware', () => {
 
 			await buildGetJourneyMiddleware(mockService, false)(req, { locals: {} } as unknown as Response, () => {});
 
-			const include = dbFindUniqueCalls[0].include as { PreApplicationCase?: unknown };
-			assert.deepStrictEqual(include.PreApplicationCase, { select: { id: true, reference: true } });
+			const include = dbFindUniqueCalls[0].include as { SharedDetails: { include: { PreApplicationCase?: unknown } } };
+			assert.deepStrictEqual(include.SharedDetails.include.PreApplicationCase, {
+				select: { id: true, reference: true }
+			});
 		});
 
 		describe('pre-application reference options', () => {
@@ -609,13 +613,14 @@ describe('S62A Controller Middleware', () => {
 					...mockService,
 					db: {
 						s62aCase: {
-							findUnique: async () => ({
-								id: 'case-123',
-								reference: 'S62A/2026/0001',
-								description: 'Test',
-								S62aStatus: { id: 'NEW', name: 'New' },
-								...caseFields
-							}),
+							findUnique: async () =>
+								nestSharedDetails({
+									id: 'case-123',
+									reference: 'S62A/2026/0001',
+									description: 'Test',
+									S62aStatus: { id: 'NEW', name: 'New' },
+									...caseFields
+								}),
 							findMany
 						}
 					}

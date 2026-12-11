@@ -6,6 +6,7 @@ import { S62APortalService } from '#service';
 import type { BaseLogger } from 'pino';
 import type { Request, Response } from 'express';
 import { assertIncludesObject } from '@pins/crowndev-lib/testing/custom-asserts.js';
+import { nestSharedDetails } from '@pins/crowndev-lib/testing/s62a-shared-details.ts';
 // Note: Copied across from portal app - Edits made to reflect changes to folder structure
 
 const PAGINATION_TEST_CASES = [
@@ -86,7 +87,7 @@ const createMockCases = (count: number) => {
 			}
 		});
 	}
-	return cases;
+	return cases.map((s62aCase) => nestSharedDetails(s62aCase));
 };
 
 describe('case list', () => {
@@ -110,56 +111,58 @@ describe('case list', () => {
 			const mockDb = {
 				lpa: { findMany: mock.fn(() => []) },
 				s62aCase: {
-					findMany: mock.fn(() => [
-						{
-							id: 'id-1',
-							reference: 'S62A/1',
-							ApplicantContact: {
-								orgName: 'John Smith'
-							},
-							Lpa: {
-								name: 'System Test Borough Council'
-							},
-							Stage: {
-								displayName: 'Inquiry'
-							},
-							Type: {
-								displayName: 'Planning permission'
-							},
-							S62aToApplicants: [
-								{
-									roleId: 'applicant',
-									Organisation: {
-										name: 'Applicant organisation 1'
+					findMany: mock.fn(() =>
+						[
+							{
+								id: 'id-1',
+								reference: 'S62A/1',
+								ApplicantContact: {
+									orgName: 'John Smith'
+								},
+								Lpa: {
+									name: 'System Test Borough Council'
+								},
+								Stage: {
+									displayName: 'Inquiry'
+								},
+								Type: {
+									displayName: 'Planning permission'
+								},
+								S62aToApplicants: [
+									{
+										roleId: 'applicant',
+										Organisation: {
+											name: 'Applicant organisation 1'
+										}
 									}
-								}
-							]
-						},
-						{
-							id: 'id-2',
-							reference: 'S62A/2',
-							ApplicantContact: {
-								orgName: 'Dave James'
+								]
 							},
-							Lpa: {
-								name: 'System Test Borough Council'
-							},
-							Stage: {
-								displayName: 'Hearing'
-							},
-							Type: {
-								displayName: 'Outline planning permission with some matters reserved'
-							},
-							S62aToApplicants: [
-								{
-									roleId: 'applicant',
-									Organisation: {
-										name: 'Applicant organisation 2'
+							{
+								id: 'id-2',
+								reference: 'S62A/2',
+								ApplicantContact: {
+									orgName: 'Dave James'
+								},
+								Lpa: {
+									name: 'System Test Borough Council'
+								},
+								Stage: {
+									displayName: 'Hearing'
+								},
+								Type: {
+									displayName: 'Outline planning permission with some matters reserved'
+								},
+								S62aToApplicants: [
+									{
+										roleId: 'applicant',
+										Organisation: {
+											name: 'Applicant organisation 2'
+										}
 									}
-								}
-							]
-						}
-					]),
+								]
+							}
+						].map((s62aCase) => nestSharedDetails(s62aCase))
+					),
 					count: mock.fn(() => 2)
 				}
 			} as unknown;
@@ -335,12 +338,14 @@ describe('case list', () => {
 				const bristol = {
 					id: '1A76F67E-5828-4532-BD6F-AA7EF40A13CA',
 					name: 'Bristol City Council',
-					_count: { S62aCases: 2, SecondaryS62aCases: 1 }
+					S62aSharedCaseDetails: [{ _count: { Cases: 2 } }],
+					SecondaryS62aSharedCaseDetails: [{ _count: { Cases: 1 } }]
 				};
 				const stAlbans = {
 					id: '8DBF5DD6-DB68-4273-9ED4-D4FBF3011A21',
 					name: 'St Albans City and District Council',
-					_count: { S62aCases: 2, SecondaryS62aCases: 0 }
+					S62aSharedCaseDetails: [{ _count: { Cases: 1 } }, { _count: { Cases: 1 } }],
+					SecondaryS62aSharedCaseDetails: []
 				};
 
 				it('should list every published LPA with a count of primary plus secondary cases', async () => {
@@ -361,7 +366,7 @@ describe('case list', () => {
 					const { findManyArgs, countArgs, renderArgs } = await run({ lpa: id }, [bristol, stAlbans]);
 
 					assert.deepStrictEqual(findManyArgs.where.AND[1], {
-						OR: [{ lpaId: { in: [id] } }, { secondaryLpaId: { in: [id] } }]
+						SharedDetails: { OR: [{ lpaId: { in: [id] } }, { secondaryLpaId: { in: [id] } }] }
 					});
 					assert.deepStrictEqual(countArgs.where, findManyArgs.where);
 					assert.strictEqual(renderArgs.lpaFilterSections[0].open, true);

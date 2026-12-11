@@ -15,6 +15,7 @@ import {
 } from './controller.ts';
 import type { S62APortalService } from '#service';
 import { APPLICATION_PUBLISH_STATUS } from '@pins/crowndev-lib/util/applications.ts';
+import { nestSharedDetails } from '@pins/crowndev-lib/testing/s62a-shared-details.ts';
 
 const validUuid = '123e4567-e89b-12d3-a456-426614174000';
 // 22:59Z on 30 October 2026 is 11:59pm in London (BST)
@@ -133,7 +134,7 @@ describe('hasHaveYourSaySessionExpired', () => {
 
 describe('buildLoadHaveYourSayCase', () => {
 	function mockService(context: TestContext, dbCase: unknown) {
-		const findUnique = context.mock.fn(async () => dbCase);
+		const findUnique = context.mock.fn(async () => nestSharedDetails(dbCase));
 		const service = { db: { s62aCase: { findUnique } } } as unknown as S62APortalService;
 		return { service, findUnique };
 	}

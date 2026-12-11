@@ -8,11 +8,12 @@ import { STAGE_STATUS } from '@pins/crowndev-lib/application-stage/stage-entity.
 import type { Prisma } from '@pins/crowndev-database/src/client/client.ts';
 
 export type PublishedS62aApplication = Prisma.S62aCaseGetPayload<{
-	select: { stageId: true; procedureId: true; decisionOutcomeId: true };
-}> & {
-	/** Optional because the fetch's return type doesn't carry its include, though the page always loads it */
-	S62aDates?: { decisionDate: Date | null } | null;
-};
+	select: {
+		stageId: true;
+		decisionOutcomeId: true;
+		SharedDetails: { select: { procedureId: true; S62aSharedDates: { select: { decisionDate: true } } } };
+	};
+}>;
 
 /**
  * Builds the application stages for an S62A application, resolving the current stage and any mismatches between the stageId and procedureId.
@@ -22,7 +23,7 @@ export function buildApplicationStages(applicationDetails: PublishedS62aApplicat
 	const applicationStages = new ApplicationStageFactory(stages, {
 		stageId: getStageId(applicationDetails, stages),
 		decisionOutcomeId: applicationDetails.decisionOutcomeId,
-		decisionDate: applicationDetails.S62aDates?.decisionDate
+		decisionDate: applicationDetails.SharedDetails.S62aSharedDates?.decisionDate
 	});
 	return applicationStages;
 }
@@ -58,13 +59,13 @@ function resolveS62AStages(applicationDetails: PublishedS62aApplication): StageI
 			stageId: S62A_STAGE_ID.WRITTEN_REPRESENTATIONS,
 			stageDisplayName: getStageDisplayName(S62A_STAGE_ID.WRITTEN_REPRESENTATIONS),
 			detailsTemplate: `${DETAILS_PATH}/written-representation.njk`,
-			shouldDisplay: applicationDetails.procedureId === APPLICATION_PROCEDURE_ID.WRITTEN_REPS
+			shouldDisplay: applicationDetails.SharedDetails.procedureId === APPLICATION_PROCEDURE_ID.WRITTEN_REPS
 		},
 		{
 			stageId: S62A_STAGE_ID.HEARING,
 			stageDisplayName: getStageDisplayName(S62A_STAGE_ID.HEARING),
 			detailsTemplate: `${DETAILS_PATH}/hearing.njk`,
-			shouldDisplay: applicationDetails.procedureId === APPLICATION_PROCEDURE_ID.HEARING
+			shouldDisplay: applicationDetails.SharedDetails.procedureId === APPLICATION_PROCEDURE_ID.HEARING
 		},
 		{
 			stageId: S62A_STAGE_ID.DECISION,
@@ -92,11 +93,11 @@ function getStageDisplayName(stageId: string): string {
  * And pre-application that is in the S62A_STAGES list
  */
 function getStageId(applicationDetails: PublishedS62aApplication, stages: StageItem[]): string {
-	if (applicationDetails.procedureId) {
+	if (applicationDetails.SharedDetails.procedureId) {
 		const hasProcedureAndStageMismatch =
-			(applicationDetails.procedureId === APPLICATION_PROCEDURE_ID.WRITTEN_REPS &&
+			(applicationDetails.SharedDetails.procedureId === APPLICATION_PROCEDURE_ID.WRITTEN_REPS &&
 				applicationDetails.stageId === S62A_STAGE_ID.HEARING) ||
-			(applicationDetails.procedureId === APPLICATION_PROCEDURE_ID.HEARING &&
+			(applicationDetails.SharedDetails.procedureId === APPLICATION_PROCEDURE_ID.HEARING &&
 				applicationDetails.stageId === S62A_STAGE_ID.WRITTEN_REPRESENTATIONS);
 		if (hasProcedureAndStageMismatch) {
 			return S62A_STAGE_ID.PROCEDURE_DECISION;
