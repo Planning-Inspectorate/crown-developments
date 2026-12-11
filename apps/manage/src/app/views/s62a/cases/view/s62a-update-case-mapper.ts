@@ -8,6 +8,7 @@ import {
 	FLOORSPACE_SET_ID,
 	USE_CLASS_ID,
 	PRE_APPLICATION_ADVICE_ID,
+	PRE_APPLICATION_OR_APPLICATION_ID,
 	MAJOR_OR_NON_MAJOR_ID
 } from '@pins/crowndev-database/src/seed/s62a/data-static.ts';
 import { viewModelToAddressUpdateInput } from '@pins/crowndev-lib/util/address.ts';
@@ -257,6 +258,38 @@ export class S62aCaseUpdateMapper {
 	}
 
 	/**
+	 * The application phase isn't editable, so a change here means the request
+	 * bypassed the form.
+	 */
+	private assertApplicationPhaseIsUnchanged(): void {
+		if (this.answers.applicationPhaseId !== this.existingCase?.applicationPhaseId) {
+			throw new Error('Cannot update S62aCase: the application phase cannot be changed');
+		}
+	}
+
+	/**
+	 * Every case needs a classification, so it can't be cleared.
+	 */
+	private assertClassificationIsPresent(): void {
+		if (!this.answers.classificationId) {
+			throw new Error('Cannot update S62aCase: a classification is required');
+		}
+	}
+
+	/**
+	 * Pre-applications are always major. The question isn't editable for them,
+	 * so any other value here means the request bypassed the form.
+	 */
+	private assertPreApplicationClassificationIsMajor(): void {
+		if (
+			this.existingCase?.applicationPhaseId === PRE_APPLICATION_OR_APPLICATION_ID.PRE_APPLICATION &&
+			this.answers.classificationId !== MAJOR_OR_NON_MAJOR_ID.MAJOR
+		) {
+			throw new Error('Cannot update S62aCase: a pre-application must be classified as major');
+		}
+	}
+
+	/**
 	 * Transforms the partial update payload into a Prisma Update Input.
 	 */
 	public generateUpdateInput(): Prisma.S62aCaseUpdateInput {
@@ -410,13 +443,13 @@ export class S62aCaseUpdateMapper {
 		if (ans.applicantType) input.ApplicantType = { connect: { id: ans.applicantType } };
 
 		if (this.hasAnswer('applicationPhaseId')) {
-			input.ApplicationPhase = ans.applicationPhaseId
-				? { connect: { id: ans.applicationPhaseId } }
-				: { disconnect: true };
+			this.assertApplicationPhaseIsUnchanged();
 		}
 
 		if (this.hasAnswer('classificationId')) {
-			input.Classification = ans.classificationId ? { connect: { id: ans.classificationId } } : { disconnect: true };
+			this.assertClassificationIsPresent();
+			this.assertPreApplicationClassificationIsMajor();
+			input.Classification = { connect: { id: ans.classificationId as string } };
 		}
 
 		if (this.hasAnswer('secondaryLpaId')) {
