@@ -4,6 +4,7 @@ import type { Logger } from 'pino';
 
 import { S62aGovNotifyClient } from './s62a-gov-notify-client.ts';
 import { mockLogger } from '@planning-inspectorate/core/testing';
+import { PRE_APPLICATION_OR_APPLICATION_ID } from '@pins/crowndev-database/src/seed/s62a/data-static.ts';
 
 describe('S62aGovNotifyClient', () => {
 	describe('sendTestEmail', () => {
@@ -50,10 +51,14 @@ describe('S62aGovNotifyClient', () => {
 	});
 
 	describe('sendAcknowledgePreNotification', () => {
-		it('should log a warning and throw an error if the template is not configured', async (ctx) => {
+		const templateIds = {
+			acknowledgePreNotification: 'ack-pre-notify-789',
+			acknowledgePreNotificationPreApplication: 'ack-pre-notify-pre-app-123'
+		};
+
+		it('should log a warning and throw an error if neither template is configured', async (ctx) => {
 			const logger = mockLogger() as any;
-			const templateIds = {};
-			const client = new S62aGovNotifyClient(logger as unknown as Logger, 'fake-api-key', templateIds);
+			const client = new S62aGovNotifyClient(logger as unknown as Logger, 'fake-api-key', {});
 
 			const sendEmailWithAuditMock = ctx.mock.method(client as any, 'sendEmailWithAudit', async () => ({
 				notifyId: 'id',
@@ -64,7 +69,11 @@ describe('S62aGovNotifyClient', () => {
 				() =>
 					client.sendAcknowledgePreNotification(
 						{ email: 'applicant@test.com' },
-						{ reference: 'REF-123', s62aEmail: 'major@s62a.gov.uk' }
+						{
+							reference: 'REF-123',
+							s62aEmail: 'major@s62a.gov.uk',
+							applicationPhase: PRE_APPLICATION_OR_APPLICATION_ID.APPLICATION
+						}
 					),
 				{
 					name: 'Error',
@@ -79,16 +88,81 @@ describe('S62aGovNotifyClient', () => {
 			assert.strictEqual(sendEmailWithAuditMock.mock.callCount(), 0);
 		});
 
-		it('should call super.sendEmailWithAudit with the correct arguments and return the audit result', async (ctx) => {
+		it('should log a warning and throw an error if only the application template is configured', async (ctx) => {
 			const logger = mockLogger() as any;
-			const templateIds = { acknowledgePreNotification: 'ack-pre-notify-789' };
+			const client = new S62aGovNotifyClient(logger as unknown as Logger, 'fake-api-key', {
+				acknowledgePreNotification: 'ack-pre-notify-789'
+			});
+
+			const sendEmailWithAuditMock = ctx.mock.method(client as any, 'sendEmailWithAudit', async () => ({
+				notifyId: 'id',
+				body: 'body'
+			}));
+
+			await assert.rejects(
+				() =>
+					client.sendAcknowledgePreNotification(
+						{ email: 'applicant@test.com' },
+						{
+							reference: 'REF-123',
+							s62aEmail: 'major@s62a.gov.uk',
+							applicationPhase: PRE_APPLICATION_OR_APPLICATION_ID.APPLICATION
+						}
+					),
+				{
+					name: 'Error',
+					message: 'Acknowledge pre-notification pre-app template not enabled.'
+				}
+			);
+
+			assert.strictEqual(logger.warn.mock.callCount(), 1);
+			assert.strictEqual(sendEmailWithAuditMock.mock.callCount(), 0);
+		});
+
+		it('should log a warning and throw an error if only the pre-application template is configured', async (ctx) => {
+			const logger = mockLogger() as any;
+			const client = new S62aGovNotifyClient(logger as unknown as Logger, 'fake-api-key', {
+				acknowledgePreNotificationPreApplication: 'ack-pre-notify-pre-app-123'
+			});
+
+			const sendEmailWithAuditMock = ctx.mock.method(client as any, 'sendEmailWithAudit', async () => ({
+				notifyId: 'id',
+				body: 'body'
+			}));
+
+			await assert.rejects(
+				() =>
+					client.sendAcknowledgePreNotification(
+						{ email: 'applicant@test.com' },
+						{
+							reference: 'REF-123',
+							s62aEmail: 'major@s62a.gov.uk',
+							applicationPhase: PRE_APPLICATION_OR_APPLICATION_ID.PRE_APPLICATION
+						}
+					),
+				{
+					name: 'Error',
+					message: 'Acknowledge pre-notification template not enabled.'
+				}
+			);
+
+			assert.strictEqual(logger.warn.mock.callCount(), 1);
+			assert.strictEqual(sendEmailWithAuditMock.mock.callCount(), 0);
+		});
+
+		it('should use the application template and return the audit result when applicationPhase is APPLICATION', async (ctx) => {
+			const logger = mockLogger() as any;
 			const client = new S62aGovNotifyClient(logger as unknown as Logger, 'fake-api-key', templateIds);
 
 			const mockAuditResult = { notifyId: 'mock-notify-id-123', body: 'Rendered email body' };
 			const sendEmailWithAuditMock = ctx.mock.method(client as any, 'sendEmailWithAudit', async () => mockAuditResult);
 
 			const notificationData = { email: 'applicant@test.com', firstName: 'Jane', lastName: 'Doe' };
-			const sharedData = { reference: 'REF-456', s62aEmail: 'major@s62a.gov.uk' };
+			const sharedData = {
+				reference: 'REF-456',
+				s62aEmail: 'major@s62a.gov.uk',
+				applicationPhase: PRE_APPLICATION_OR_APPLICATION_ID.APPLICATION
+			};
 
 			const result = await client.sendAcknowledgePreNotification(notificationData, sharedData);
 
@@ -110,9 +184,42 @@ describe('S62aGovNotifyClient', () => {
 			]);
 		});
 
+		it('should use the pre-application template and return the audit result when applicationPhase is PRE_APPLICATION', async (ctx) => {
+			const logger = mockLogger() as any;
+			const client = new S62aGovNotifyClient(logger as unknown as Logger, 'fake-api-key', templateIds);
+
+			const mockAuditResult = { notifyId: 'mock-notify-id-123', body: 'Rendered email body' };
+			const sendEmailWithAuditMock = ctx.mock.method(client as any, 'sendEmailWithAudit', async () => mockAuditResult);
+
+			const notificationData = { email: 'applicant@test.com', firstName: 'John', lastName: 'Smith' };
+			const sharedData = {
+				reference: 'REF-456',
+				s62aEmail: 'major@s62a.gov.uk',
+				applicationPhase: PRE_APPLICATION_OR_APPLICATION_ID.PRE_APPLICATION
+			};
+
+			const result = await client.sendAcknowledgePreNotification(notificationData, sharedData);
+
+			assert.deepStrictEqual(result, mockAuditResult);
+			assert.strictEqual(sendEmailWithAuditMock.mock.callCount(), 1);
+
+			const args = sendEmailWithAuditMock.mock.calls[0].arguments;
+			assert.deepStrictEqual(args, [
+				'ack-pre-notify-pre-app-123',
+				'applicant@test.com',
+				{
+					personalisation: {
+						applicantName: 'John Smith',
+						caseReference: 'REF-456',
+						section62aEmail: 'major@s62a.gov.uk'
+					},
+					reference: 'REF-456'
+				}
+			]);
+		});
+
 		it('should correctly format the applicant name if only the first name is provided', async (ctx) => {
 			const logger = mockLogger() as any;
-			const templateIds = { acknowledgePreNotification: 'ack-pre-notify-789' };
 			const client = new S62aGovNotifyClient(logger as unknown as Logger, 'fake-api-key', templateIds);
 
 			const sendEmailWithAuditMock = ctx.mock.method(client as any, 'sendEmailWithAudit', async () => ({
@@ -121,19 +228,49 @@ describe('S62aGovNotifyClient', () => {
 			}));
 
 			const notificationData = { email: 'applicant2@test.com', firstName: 'John' };
-			const sharedData = { reference: 'REF-789', s62aEmail: 'minor@s62a.gov.uk' };
+			const sharedData = {
+				reference: 'REF-789',
+				s62aEmail: 'minor@s62a.gov.uk',
+				applicationPhase: PRE_APPLICATION_OR_APPLICATION_ID.APPLICATION
+			};
 
 			await client.sendAcknowledgePreNotification(notificationData, sharedData);
 
 			const args = sendEmailWithAuditMock.mock.calls[0].arguments;
 			assert.strictEqual(args[2].personalisation.applicantName, 'John');
 		});
+
+		it('should correctly format the applicant name as an empty string when no names are provided', async (ctx) => {
+			const logger = mockLogger() as any;
+			const client = new S62aGovNotifyClient(logger as unknown as Logger, 'fake-api-key', templateIds);
+
+			const sendEmailWithAuditMock = ctx.mock.method(client as any, 'sendEmailWithAudit', async () => ({
+				notifyId: 'id',
+				body: 'body'
+			}));
+
+			const notificationData = { email: 'applicant2@test.com' };
+			const sharedData = {
+				reference: 'REF-789',
+				s62aEmail: 'minor@s62a.gov.uk',
+				applicationPhase: PRE_APPLICATION_OR_APPLICATION_ID.APPLICATION
+			};
+
+			await client.sendAcknowledgePreNotification(notificationData, sharedData);
+
+			const args = sendEmailWithAuditMock.mock.calls[0].arguments;
+			assert.strictEqual(args[2].personalisation.applicantName, '');
+		});
 	});
 
 	describe('sendAcknowledgePreNotificationToMany', () => {
+		const templateIds = {
+			acknowledgePreNotification: 'ack-pre-notify-789',
+			acknowledgePreNotificationPreApplication: 'ack-pre-notify-pre-app-123'
+		};
+
 		it('should call super.sendToManyWithAudit with the mapped emails and correct error message', async (ctx) => {
 			const logger = mockLogger() as any;
-			const templateIds = { acknowledgePreNotification: 'ack-pre-notify-789' };
 			const client = new S62aGovNotifyClient(logger as unknown as Logger, 'fake-api-key', templateIds);
 
 			const mockAuditRecords = [
@@ -150,7 +287,11 @@ describe('S62aGovNotifyClient', () => {
 				{ email: 'agent1@test.com', firstName: 'Alice' },
 				{ email: 'agent2@test.com', firstName: 'Bob' }
 			];
-			const sharedData = { reference: 'REF-999', s62aEmail: 'major@s62a.gov.uk' };
+			const sharedData = {
+				reference: 'REF-999',
+				s62aEmail: 'major@s62a.gov.uk',
+				applicationPhase: PRE_APPLICATION_OR_APPLICATION_ID.APPLICATION
+			};
 
 			const result = await client.sendAcknowledgePreNotificationToMany(contacts, sharedData);
 
@@ -163,9 +304,8 @@ describe('S62aGovNotifyClient', () => {
 			assert.strictEqual(args[2], 'Failed to send acknowledge pre-notification to one or more email addresses.');
 		});
 
-		it('should invoke sendAcknowledgePreNotification for each contact in the sendToManyWithAudit callback', async (ctx) => {
+		it('should invoke sendAcknowledgePreNotification for each contact with sharedData including applicationPhase', async (ctx) => {
 			const logger = mockLogger() as any;
-			const templateIds = { acknowledgePreNotification: 'ack-pre-notify-789' };
 			const client = new S62aGovNotifyClient(logger as unknown as Logger, 'fake-api-key', templateIds);
 
 			const sendAcknowledgePreNotificationMock = ctx.mock.method(
@@ -191,7 +331,11 @@ describe('S62aGovNotifyClient', () => {
 				{ email: 'userA@test.com', firstName: 'User', lastName: 'A' },
 				{ email: 'userB@test.com', firstName: 'User', lastName: 'B' }
 			];
-			const sharedData = { reference: 'REF-MULTIPLE', s62aEmail: 'major@s62a.gov.uk' };
+			const sharedData = {
+				reference: 'REF-MULTIPLE',
+				s62aEmail: 'major@s62a.gov.uk',
+				applicationPhase: PRE_APPLICATION_OR_APPLICATION_ID.PRE_APPLICATION
+			};
 
 			const results = await client.sendAcknowledgePreNotificationToMany(contacts, sharedData);
 
@@ -202,6 +346,45 @@ describe('S62aGovNotifyClient', () => {
 				{ email: 'userA@test.com', notifyId: 'id', body: 'body' },
 				{ email: 'userB@test.com', notifyId: 'id', body: 'body' }
 			]);
+		});
+
+		it('should select the pre-application template for all contacts when applicationPhase is PRE_APPLICATION', async (ctx) => {
+			const logger = mockLogger() as any;
+			const client = new S62aGovNotifyClient(logger as unknown as Logger, 'fake-api-key', templateIds);
+
+			const sendEmailWithAuditMock = ctx.mock.method(client as any, 'sendEmailWithAudit', async () => ({
+				notifyId: 'id',
+				body: 'body'
+			}));
+
+			ctx.mock.method(
+				client as any,
+				'sendToManyWithAudit',
+				async (emails: string[], cb: (email: string) => Promise<{ notifyId: string; body: string }>) => {
+					const results = [];
+					for (const email of emails) {
+						const audit = await cb(email);
+						results.push({ email, ...audit });
+					}
+					return results;
+				}
+			);
+
+			const contacts = [
+				{ email: 'userA@test.com', firstName: 'User', lastName: 'A' },
+				{ email: 'userB@test.com', firstName: 'User', lastName: 'B' }
+			];
+			const sharedData = {
+				reference: 'REF-PRE-APP',
+				s62aEmail: 'major@s62a.gov.uk',
+				applicationPhase: PRE_APPLICATION_OR_APPLICATION_ID.PRE_APPLICATION
+			};
+
+			await client.sendAcknowledgePreNotificationToMany(contacts, sharedData);
+
+			assert.strictEqual(sendEmailWithAuditMock.mock.callCount(), 2);
+			assert.strictEqual(sendEmailWithAuditMock.mock.calls[0].arguments[0], 'ack-pre-notify-pre-app-123');
+			assert.strictEqual(sendEmailWithAuditMock.mock.calls[1].arguments[0], 'ack-pre-notify-pre-app-123');
 		});
 	});
 

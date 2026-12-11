@@ -105,10 +105,12 @@ export function buildSaveController(service: ManageService): AsyncRequestHandler
 			logContext: { caseId: id }
 		});
 
-		const emailPromise = notificationService.processAcknowledgementPreNotification(answers, reference, {
-			major: service.s62aMajorContactEmail,
-			nonMajor: service.s62aNonMajorContactEmail
-		});
+		const emailPromise = notificationService.processAcknowledgementPreNotification(
+			answers,
+			reference,
+			{ major: service.s62aMajorContactEmail, nonMajor: service.s62aNonMajorContactEmail },
+			true
+		);
 
 		sendS62aNotificationAndUpdateFlag(
 			emailPromise,
