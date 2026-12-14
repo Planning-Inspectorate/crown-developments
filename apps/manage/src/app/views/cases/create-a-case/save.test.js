@@ -3,6 +3,7 @@ import assert from 'node:assert';
 import { buildSaveController, buildSuccessController, newReference } from './save.js';
 import { mockLogger } from '@planning-inspectorate/core/testing';
 import { toCreateInput } from './save.js';
+import { crownDevelopmentOdwInclude } from '../../../../service/messaging/mappers/crown-development.mapper.ts';
 
 describe('save', () => {
 	const today = new Date();
@@ -48,6 +49,7 @@ describe('save', () => {
 				appSharePointDrive: null,
 				appEntraClient: appEntraMock(),
 				notifyClient: null,
+				odwPublisher: { publish: mock.fn() },
 				audit: {
 					record: mock.fn(() => Promise.resolve())
 				}
@@ -208,6 +210,112 @@ describe('save', () => {
 			});
 			assert.deepStrictEqual(linkedCaseData.SubType, { connect: { id: 'listed-building-consent' } });
 			assert.deepStrictEqual(linkedCaseData.ParentCrownDevelopment, { connect: { id: 'id-1' } });
+		});
+		it('should publish the created case to ODW', async () => {
+			const service = mockService();
+			const save = buildSaveController(service);
+			const res = {
+				redirect: mock.fn(),
+				locals: {
+					journeyResponse: { answers: { developmentDescription: 'Project', typeOfApplication: 'type', lpaId: 'lpa' } }
+				}
+			};
+
+			await save({}, res);
+
+			assert.deepStrictEqual(
+				service.db.crownDevelopment.create.mock.calls[0].arguments[0].include,
+				crownDevelopmentOdwInclude
+			);
+			assert.strictEqual(service.odwPublisher.publish.mock.callCount(), 1);
+			assert.deepStrictEqual(service.odwPublisher.publish.mock.calls[0].arguments, [
+				'crown-development',
+				{ id: 'id-1' },
+				'create'
+			]);
+		});
+		it('should publish both linked cases to ODW', async () => {
+			const service = mockService();
+			service.db.crownDevelopment.create.mock.mockImplementationOnce(() => ({ id: 'id-2', linkedParentId: 'id-1' }), 1);
+			const save = buildSaveController(service);
+			const res = {
+				redirect: mock.fn(),
+				locals: {
+					journeyResponse: {
+						answers: {
+							developmentDescription: 'Project',
+							typeOfApplication: 'planning-permission-and-listed-building-consent',
+							lpaId: 'lpa'
+						}
+					}
+				}
+			};
+
+			await save({}, res);
+
+			assert.deepStrictEqual(
+				service.odwPublisher.publish.mock.calls.map((call) => call.arguments),
+				[
+					['crown-development', { id: 'id-1' }, 'create'],
+					['crown-development', { id: 'id-2', linkedParentId: 'id-1' }, 'create']
+				]
+			);
+		});
+		it('should publish only after the transaction commits', async () => {
+			const service = mockService();
+			let committed = false;
+			service.db.$transaction = async function (fn) {
+				const result = await fn(this);
+				assert.strictEqual(service.odwPublisher.publish.mock.callCount(), 0);
+				committed = true;
+				return result;
+			};
+			service.odwPublisher.publish.mock.mockImplementation(() => assert.strictEqual(committed, true));
+			const save = buildSaveController(service);
+			const res = {
+				redirect: mock.fn(),
+				locals: {
+					journeyResponse: { answers: { developmentDescription: 'Project', typeOfApplication: 'type', lpaId: 'lpa' } }
+				}
+			};
+
+			await save({}, res);
+			assert.strictEqual(service.odwPublisher.publish.mock.callCount(), 1);
+		});
+		it('should not publish if the transaction fails', async () => {
+			const service = mockService();
+			service.db.$transaction = async function (fn) {
+				await fn(this);
+				throw new Error('transaction failed');
+			};
+			const save = buildSaveController(service);
+			const res = {
+				redirect: mock.fn(),
+				locals: {
+					journeyResponse: { answers: { developmentDescription: 'Project', typeOfApplication: 'type', lpaId: 'lpa' } }
+				}
+			};
+
+			await assert.rejects(() => save({}, res), /transaction failed/);
+			assert.strictEqual(service.odwPublisher.publish.mock.callCount(), 0);
+		});
+		it('should publish the committed case before attempting SharePoint setup', async () => {
+			const service = mockService();
+			service.appSharePointDrive = {
+				copyDriveItem: mock.fn(() => {
+					throw new Error('SharePoint failed');
+				})
+			};
+			const save = buildSaveController(service);
+			const res = {
+				redirect: mock.fn(),
+				locals: {
+					journeyResponse: { answers: { developmentDescription: 'Project', typeOfApplication: 'type', lpaId: 'lpa' } }
+				}
+			};
+
+			await assert.rejects(() => save({}, res), /SharePoint failed/);
+			assert.strictEqual(service.odwPublisher.publish.mock.callCount(), 1);
 		});
 		it('should record a CASE_CREATED audit event after the case is created', async () => {
 			const service = mockService();
@@ -1808,6 +1916,7 @@ describe('save', () => {
 				logger: mockLogger(),
 				appSharePointDrive: null,
 				notifyClient: null,
+				odwPublisher: { publish: mock.fn() },
 				audit: {
 					record: mock.fn(() => Promise.resolve())
 				}

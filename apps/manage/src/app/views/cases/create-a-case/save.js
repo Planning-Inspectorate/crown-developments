@@ -17,6 +17,7 @@ import { AUDIT_ACTIONS } from '@pins/crowndev-lib/audit/index.ts';
 import { retryGrantPermissions } from '#util/sharepoint.js';
 import { CASE_DATA_MODEL } from '@pins/crowndev-lib/util/types.ts';
 import { getAnswers } from '@pins/crowndev-lib/util/answers.ts';
+import { crownDevelopmentOdwInclude } from '../../../../service/messaging/mappers/crown-development.mapper.ts';
 
 /**
  * @typedef {import('./types.d.ts').CrownCreateCaseAnswers} CrownCreateCaseAnswers
@@ -32,7 +33,7 @@ import { getAnswers } from '@pins/crowndev-lib/util/answers.ts';
  * @returns {import('express').Handler}
  */
 export function buildSaveController(service) {
-	const { db, appSharePointDrive, logger, notifyClient, audit } = service;
+	const { db, appSharePointDrive, logger, notifyClient, audit, odwPublisher } = service;
 	return async (req, res) => {
 		/** @type {import('./types.d.ts').CrownCreateCaseAnswers} */
 		const answers = getAnswers(res);
@@ -41,13 +42,13 @@ export function buildSaveController(service) {
 		let id;
 		const isPlanningAndLbcCase = answers.typeOfApplication === APPLICATION_TYPE_ID.PLANNING_AND_LISTED_BUILDING_CONSENT;
 		// create a new case in a transaction to ensure reference generation is safe
-		await db.$transaction(async ($tx) => {
+		const createdCases = await db.$transaction(async ($tx) => {
 			/**
 			 * @typedef {import('@pins/crowndev-database').Prisma.CrownDevelopmentCreateArgs['data']} CrownDevelopmentData
 			 */
 
 			/**
-			 * @typedef {import('@pins/crowndev-database').Prisma.CrownDevelopmentGetPayload<{ include: {} }>} CreatedCrownDevelopment
+			 * @typedef {import('../../../../service/messaging/mappers/crown-development.mapper.ts').CrownDevelopmentOdwPayload} CreatedCrownDevelopment
 			 */
 
 			/**
@@ -61,7 +62,7 @@ export function buildSaveController(service) {
 				const input = toCreateInput(answers, reference, subType, { organisations });
 				Object.assign(input, extraData);
 				logger.info({ reference }, 'creating a new case');
-				const created = await $tx.crownDevelopment.create({ data: input });
+				const created = await $tx.crownDevelopment.create({ data: input, include: crownDevelopmentOdwInclude });
 				logger.info({ reference }, 'created a new case');
 				return created;
 			}
@@ -77,9 +78,10 @@ export function buildSaveController(service) {
 
 			const created = await createCase(reference, subType, {}, sharedOrganisations);
 			id = created.id;
+			const cases = [created];
 
 			if (isPlanningAndLbcCase) {
-				await createCase(
+				const linkedCase = await createCase(
 					lbcReference,
 					APPLICATION_SUB_TYPE_ID.LISTED_BUILDING_CONSENT,
 					{
@@ -87,7 +89,9 @@ export function buildSaveController(service) {
 					},
 					sharedOrganisations
 				);
+				cases.push(linkedCase);
 			}
+			return cases;
 		});
 
 		if (!reference || !lbcReference) {
@@ -96,6 +100,10 @@ export function buildSaveController(service) {
 
 		if (!id) {
 			throw new Error('Failed to create case');
+		}
+
+		for (const createdCase of createdCases) {
+			await odwPublisher.publish('crown-development', createdCase, 'create');
 		}
 
 		// Record case creation after the transaction has committed.
