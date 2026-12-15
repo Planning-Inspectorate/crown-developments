@@ -244,46 +244,6 @@ model S62aCase {
   hearingNotificationEmailSent            Boolean? @default(false)
   siteVisitNotificationEmailSent          Boolean? @default(false)
 
-  /// Deprecated: these columns moved to S62aSharedCaseDetails. They are kept, unused, until the copied data has been
-  /// checked in every environment, then dropped in a follow-up migration. Do not read or write them.
-  deprecatedDescription                  String?  @map("description") @db.NVarChar(2000)
-  deprecatedLikelyIssues                 String?  @map("likelyIssues") @db.NVarChar(1000)
-  deprecatedClassificationId             String?  @map("classificationId")
-  deprecatedSpecialismId                 String?  @map("specialismId")
-  deprecatedCategoryId                   String?  @map("categoryId")
-  deprecatedProcedureId                  String?  @map("procedureId")
-  deprecatedApplicantTypeId              String?  @map("applicantTypeId")
-  deprecatedHasAgent                     Boolean  @default(false) @map("hasAgent")
-  deprecatedLpaId                        String?  @map("lpaId") @db.UniqueIdentifier
-  deprecatedLpaContactId                 String?  @map("lpaContactId") @db.UniqueIdentifier
-  deprecatedHasSecondaryLpa              Boolean  @default(false) @map("hasSecondaryLpa")
-  deprecatedSecondaryLpaId               String?  @map("secondaryLpaId") @db.UniqueIdentifier
-  deprecatedSecondaryLpaContactId        String?  @map("secondaryLpaContactId") @db.UniqueIdentifier
-  deprecatedInspectorBandId              String?  @map("inspectorBandId")
-  deprecatedEiaScreening                 Boolean? @map("eiaScreening")
-  deprecatedEiaScreeningOutcome          Boolean? @map("eiaScreeningOutcome")
-  deprecatedPressNoticePlaced            String?  @map("pressNoticePlaced") @db.NVarChar(250)
-  deprecatedPressNoticeReference         String?  @map("pressNoticeReference") @db.NVarChar(250)
-  deprecatedSiteAddressId                String?  @map("siteAddressId") @db.UniqueIdentifier
-  deprecatedSiteEasting                  Int?     @map("siteEasting")
-  deprecatedSiteNorthing                 Int?     @map("siteNorthing")
-  deprecatedSiteAreaInSquareMetres       Decimal? @map("siteAreaInSquareMetres")
-  deprecatedSiteAreaOriginalUnitId       String?  @map("siteAreaOriginalUnitId")
-  deprecatedSiteIsVisibleFromPublicLand  Boolean? @map("siteIsVisibleFromPublicLand")
-  deprecatedIsGreenBelt                  Boolean? @map("isGreenBelt")
-  deprecatedHealthAndSafetyIssue         String?  @map("healthAndSafetyIssue") @db.NVarChar(2000)
-  deprecatedCilLiable                    Boolean? @map("cilLiable")
-  deprecatedCilAmount                    Decimal? @map("cilAmount") @db.Decimal(12, 2)
-  deprecatedBngExempt                    Boolean? @map("bngExempt")
-  deprecatedCaseOfficerId                String?  @map("caseOfficerId") @db.UniqueIdentifier
-  deprecatedPlanningOfficerId            String?  @map("planningOfficerId") @db.UniqueIdentifier
-  deprecatedReaderId                     String?  @map("readerId") @db.UniqueIdentifier
-  deprecatedPreApplicationAdviceId       String?  @map("preApplicationAdviceId")
-  deprecatedPreApplicationReference      String?  @map("preApplicationReference")
-  deprecatedPreApplicationCaseId         String?  @map("preApplicationCaseId") @db.UniqueIdentifier
-  deprecatedWasteActivitiesDescription   String?  @map("wasteActivitiesDescription") @db.NVarChar(1000)
-  deprecatedIsWasteManagementDevelopment Boolean? @map("isWasteManagementDevelopment")
-
   @@index([sharedDetailsId])
 }
 
@@ -402,11 +362,9 @@ model S62aVehicleParkingCategory {
 
 /// Vehicle parking entries for S62A cases (manage-list)
 model S62aVehicleParking {
-  id                   String                @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
-  sharedDetailsId      String                @db.UniqueIdentifier
-  SharedDetails        S62aSharedCaseDetails @relation(fields: [sharedDetailsId], references: [id], onUpdate: NoAction, onDelete: NoAction)
-  /// Deprecated: replaced by sharedDetailsId and dropped in a follow-up migration. Do not use.
-  deprecatedS62aCaseId String?               @map("s62aCaseId") @db.UniqueIdentifier
+  id              String                @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
+  sharedDetailsId String                @db.UniqueIdentifier
+  SharedDetails   S62aSharedCaseDetails @relation(fields: [sharedDetailsId], references: [id], onUpdate: NoAction, onDelete: NoAction)
 
   vehicleType      String                     @db.NVarChar(50)
   VehicleType      S62aVehicleParkingCategory @relation(fields: [vehicleType], references: [id], onUpdate: NoAction, onDelete: NoAction)
@@ -466,25 +424,6 @@ model S62aDates {
   reconsultationDetailsSentDate            DateTime?
   reconsultationDetailsDeadlineDate        DateTime?
   s106SubmittedDate                        DateTime?
-
-  /// Deprecated: these columns moved to S62aSharedDates. They are kept, unused, until the copied data has been
-  /// checked in every environment, then dropped in a follow-up migration. Do not read or write them.
-  deprecatedApplicationReceivedDate            DateTime? @map("applicationReceivedDate")
-  deprecatedLpaQuestionnaireSentDate           DateTime? @map("lpaQuestionnaireSentDate")
-  deprecatedTargetPublishDate                  DateTime? @map("targetPublishDate")
-  deprecatedPressNoticeDate                    DateTime? @map("pressNoticeDate")
-  deprecatedSiteNoticeByLpaDate                DateTime? @map("siteNoticeByLpaDate")
-  deprecatedInterimFindingsDate                DateTime? @map("interimFindingsDate")
-  deprecatedTargetDecisionDate                 DateTime? @map("targetDecisionDate")
-  deprecatedExtendedTargetDecisionDate         DateTime? @map("extendedTargetDecisionDate")
-  deprecatedRecoveredDate                      DateTime? @map("recoveredDate")
-  deprecatedWithdrawnDate                      DateTime? @map("withdrawnDate")
-  deprecatedTurnedAwayDate                     DateTime? @map("turnedAwayDate")
-  deprecatedEnvironmentalStatementReceivedDate DateTime? @map("environmentalStatementReceivedDate")
-  deprecatedPreApplicationReceivedDate         DateTime? @map("preApplicationReceivedDate")
-  deprecatedPreApplicationAdviceIssuedDate     DateTime? @map("preApplicationAdviceIssuedDate")
-  deprecatedDecisionDate                       DateTime? @map("decisionDate")
-  deprecatedRecoveredReportSentDate            DateTime? @map("recoveredReportSentDate")
 }
 
 /// Dates that are the same for every case that shares the same S62aSharedCaseDetails
@@ -513,11 +452,9 @@ model S62aSharedDates {
 
 /// Event details for an S62A case (hearing and site visit)
 model S62aEvent {
-  id                   String                @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
-  sharedDetailsId      String                @unique @db.UniqueIdentifier
-  SharedDetails        S62aSharedCaseDetails @relation(fields: [sharedDetailsId], references: [id])
-  /// Deprecated: replaced by sharedDetailsId and dropped in a follow-up migration. Do not use.
-  deprecatedS62aCaseId String?               @map("s62aCaseId") @db.UniqueIdentifier
+  id              String                @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
+  sharedDetailsId String                @unique @db.UniqueIdentifier
+  SharedDetails   S62aSharedCaseDetails @relation(fields: [sharedDetailsId], references: [id])
 
   procedureNotificationDate    DateTime?
   hearingDate                  DateTime?
@@ -541,11 +478,9 @@ model S62aEvent {
 
 /// A waste type applicable to an S62A development, with its capacity and throughput
 model S62aCaseWasteType {
-  id                   String                @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
-  sharedDetailsId      String                @db.UniqueIdentifier
-  SharedDetails        S62aSharedCaseDetails @relation(fields: [sharedDetailsId], references: [id], onUpdate: NoAction, onDelete: NoAction)
-  /// Deprecated: replaced by sharedDetailsId and dropped in a follow-up migration. Do not use.
-  deprecatedS62aCaseId String?               @map("s62aCaseId") @db.UniqueIdentifier
+  id              String                @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
+  sharedDetailsId String                @db.UniqueIdentifier
+  SharedDetails   S62aSharedCaseDetails @relation(fields: [sharedDetailsId], references: [id], onUpdate: NoAction, onDelete: NoAction)
 
   wasteTypeId String
   WasteType   S62aWasteType @relation(fields: [wasteTypeId], references: [id], onUpdate: NoAction, onDelete: NoAction)
@@ -582,11 +517,9 @@ model S62aWasteUnit {
 
 /// Residential details for an S62A case
 model S62aResidential {
-  id                   String                @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
-  sharedDetailsId      String                @unique @db.UniqueIdentifier
-  SharedDetails        S62aSharedCaseDetails @relation(fields: [sharedDetailsId], references: [id])
-  /// Deprecated: replaced by sharedDetailsId and dropped in a follow-up migration. Do not use.
-  deprecatedS62aCaseId String?               @map("s62aCaseId") @db.UniqueIdentifier
+  id              String                @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
+  sharedDetailsId String                @unique @db.UniqueIdentifier
+  SharedDetails   S62aSharedCaseDetails @relation(fields: [sharedDetailsId], references: [id])
 
   hasResidentialUnitsChange Boolean?
   hasExistingHousing        Boolean?
@@ -597,11 +530,9 @@ model S62aResidential {
 
 /// Non-residential floorspace details for an S62A case
 model S62aNonResidential {
-  id                   String                @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
-  sharedDetailsId      String                @unique @db.UniqueIdentifier
-  SharedDetails        S62aSharedCaseDetails @relation(fields: [sharedDetailsId], references: [id])
-  /// Deprecated: replaced by sharedDetailsId and dropped in a follow-up migration. Do not use.
-  deprecatedS62aCaseId String?               @map("s62aCaseId") @db.UniqueIdentifier
+  id              String                @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
+  sharedDetailsId String                @unique @db.UniqueIdentifier
+  SharedDetails   S62aSharedCaseDetails @relation(fields: [sharedDetailsId], references: [id])
 
   /// Gates the four derived total rows and the Type of use row on the tab
   hasNonResidentialFloorspaceChange Boolean?
@@ -861,15 +792,13 @@ model User {
 /// Inspectors assigned to an S62A case. Applications may have many;
 /// pre-applications are limited to one — enforced in the journey, not the DB.
 model S62aCaseInspector {
-  id                   String                @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
-  sharedDetailsId      String                @db.UniqueIdentifier
-  SharedDetails        S62aSharedCaseDetails @relation(fields: [sharedDetailsId], references: [id], onUpdate: NoAction, onDelete: NoAction)
-  /// Deprecated: replaced by sharedDetailsId and dropped in a follow-up migration. Do not use.
-  deprecatedS62aCaseId String?               @map("s62aCaseId") @db.UniqueIdentifier
-  userId               String                @db.UniqueIdentifier
-  User                 User                  @relation(fields: [userId], references: [id], onUpdate: NoAction, onDelete: NoAction)
-  assignedDate         DateTime?
-  appointedDate        DateTime?
+  id              String                @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
+  sharedDetailsId String                @db.UniqueIdentifier
+  SharedDetails   S62aSharedCaseDetails @relation(fields: [sharedDetailsId], references: [id], onUpdate: NoAction, onDelete: NoAction)
+  userId          String                @db.UniqueIdentifier
+  User            User                  @relation(fields: [userId], references: [id], onUpdate: NoAction, onDelete: NoAction)
+  assignedDate    DateTime?
+  appointedDate   DateTime?
 
   @@unique([sharedDetailsId, userId])
   @@index([sharedDetailsId])
@@ -889,10 +818,8 @@ model S62aToApplicantRole {
 model S62aToApplicant {
   id String @id @default(dbgenerated("newid()")) @db.UniqueIdentifier
 
-  sharedDetailsId  String                @db.UniqueIdentifier
-  SharedDetails    S62aSharedCaseDetails @relation(fields: [sharedDetailsId], references: [id], onUpdate: NoAction, onDelete: NoAction)
-  /// Deprecated: replaced by sharedDetailsId and dropped in a follow-up migration. Do not use.
-  deprecatedS62aId String?               @map("s62aId") @db.UniqueIdentifier
+  sharedDetailsId String                @db.UniqueIdentifier
+  SharedDetails   S62aSharedCaseDetails @relation(fields: [sharedDetailsId], references: [id], onUpdate: NoAction, onDelete: NoAction)
 
   organisationId String?       @db.UniqueIdentifier
   Organisation   Organisation? @relation(fields: [organisationId], references: [id], onUpdate: NoAction, onDelete: NoAction)
