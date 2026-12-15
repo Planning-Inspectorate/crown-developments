@@ -30,9 +30,9 @@ apps_config = {
 
   feature_flags = {
     portal_not_live                = false
-    s62a_portal_not_live           = true
+    s62a_portal_not_live           = false
     s62a_manage_not_live           = false
-    s62a_notify_call_back_not_live = true
+    s62a_notify_call_back_not_live = false
     case_notes_not_live            = false
     audit_not_live                 = true
     upload_docs_not_live           = false
@@ -74,7 +74,7 @@ apps_config = {
   }
 
   s62a_gov_notify = {
-    disabled = true
+    disabled = false
     templates = {
       test_template_id                        = ""
       pre_ack_template_id                     = "c01e9c05-ecb9-4517-a7ee-a8f971b7f7ff"
