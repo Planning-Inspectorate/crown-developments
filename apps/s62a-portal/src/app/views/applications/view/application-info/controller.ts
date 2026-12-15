@@ -33,19 +33,24 @@ export function buildApplicationInformationPage(service: S62APortalService): Asy
 				include: {
 					S62aDates: true,
 					Type: true,
-					Lpa: true,
-					SecondaryLpa: true,
-					S62aToApplicants: {
+					DecisionOutcome: true,
+					SharedDetails: {
 						include: {
-							Organisation: true,
-							Contact: true
+							Lpa: true,
+							SecondaryLpa: true,
+							S62aToApplicants: {
+								include: {
+									Organisation: true,
+									Contact: true
+								}
+							},
+							ApplicantType: true,
+							SiteAddress: true,
+							Procedure: true,
+							S62aEvent: true,
+							S62aSharedDates: true
 						}
-					},
-					ApplicantType: true,
-					SiteAddress: true,
-					Procedure: true,
-					S62aEvent: true,
-					DecisionOutcome: true
+					}
 				}
 			}
 		});
@@ -78,7 +83,7 @@ export function buildApplicationInformationPage(service: S62APortalService): Asy
 
 		const reference = s62aFields.reference;
 
-		const stagesItems = buildApplicationStages(s62aCase);
+		const stagesItems = buildApplicationStages(s62aCase as S62aCaseWithRelations);
 
 		const contactEmail = s62aFields.isMajor ? service.majorContactEmail : service.nonMajorContactEmail;
 

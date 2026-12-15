@@ -42,7 +42,7 @@ function checkStatusMiddleware(
 			return notFoundHandler(req, res);
 		}
 
-		const status = getApplicationStatus(s62aCase?.S62aDates?.withdrawnDate);
+		const status = getApplicationStatus(s62aCase?.SharedDetails?.S62aSharedDates?.withdrawnDate);
 
 		if (blockedStatuses.includes(status)) {
 			return notFoundHandler(req, res);

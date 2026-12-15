@@ -1,5 +1,13 @@
 import { describe, it } from 'node:test';
-import { buildApplicationStages, type PublishedS62aApplication } from './controller.ts';
+import { buildApplicationStages as buildStages, type PublishedS62aApplication } from './controller.ts';
+import { nestSharedDetails } from '@pins/crowndev-lib/testing/s62a-shared-details.ts';
+
+/**
+ * Fixtures below are written flat for readability; this builds the case and its shared details
+ * (which holds the procedure and decision date) as the database returns them.
+ */
+const buildApplicationStages = (flatCase: PublishedS62aApplication) =>
+	buildStages(nestSharedDetails<PublishedS62aApplication>(flatCase));
 import assert from 'node:assert';
 import { S62A_STAGE_ID } from '@pins/crowndev-database/src/seed/s62a/data-static.ts';
 import { APPLICATION_PROCEDURE_ID, APPLICATION_STAGE_ID } from '@pins/crowndev-database/src/seed/data-static.ts';

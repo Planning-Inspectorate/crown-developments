@@ -25,18 +25,20 @@ function termClause(term: string): Prisma.S62aCaseWhereInput {
 	return {
 		OR: [
 			{ reference: { contains: term } },
-			{ Lpa: { name: { contains: term } } },
-			{ SecondaryLpa: { name: { contains: term } } },
-			{ SiteAddress: { postcode: { contains: term } } },
+			{ SharedDetails: { Lpa: { name: { contains: term } } } },
+			{ SharedDetails: { SecondaryLpa: { name: { contains: term } } } },
+			{ SharedDetails: { SiteAddress: { postcode: { contains: term } } } },
 			{
-				S62aToApplicants: {
-					some: {
-						roleId: ORGANISATION_ROLES_ID.APPLICANT,
-						OR: [
-							{ Organisation: { name: { contains: term } } },
-							{ Contact: { firstName: { contains: term } } },
-							{ Contact: { lastName: { contains: term } } }
-						]
+				SharedDetails: {
+					S62aToApplicants: {
+						some: {
+							roleId: ORGANISATION_ROLES_ID.APPLICANT,
+							OR: [
+								{ Organisation: { name: { contains: term } } },
+								{ Contact: { firstName: { contains: term } } },
+								{ Contact: { lastName: { contains: term } } }
+							]
+						}
 					}
 				}
 			}
@@ -60,7 +62,7 @@ export function buildPublishedWhere(now: Date): Prisma.S62aCaseWhereInput {
 export function buildListWhere(now: Date, searchValue: string, lpaIds: string[] = []): Prisma.S62aCaseWhereInput {
 	const terms = splitStringQueries(searchValue) ?? [];
 	const lpaClauses: Prisma.S62aCaseWhereInput[] = lpaIds.length
-		? [{ OR: [{ lpaId: { in: lpaIds } }, { secondaryLpaId: { in: lpaIds } }] }]
+		? [{ SharedDetails: { OR: [{ lpaId: { in: lpaIds } }, { secondaryLpaId: { in: lpaIds } }] } }]
 		: [];
 	return {
 		AND: [buildPublishedWhere(now), ...lpaClauses, ...terms.map(termClause)]

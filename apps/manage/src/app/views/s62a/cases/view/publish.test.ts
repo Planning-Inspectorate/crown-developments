@@ -9,6 +9,7 @@ import {
 	type FetchedS62aCase
 } from './publish.ts';
 import { APPLICANT_TYPE_ID } from '@pins/crowndev-database/src/seed/s62a/data-static.ts';
+import { nestSharedDetails } from '@pins/crowndev-lib/testing/s62a-shared-details.ts';
 
 describe('S62A Publish & Unpublish Domain Helpers', () => {
 	describe('publishS62aCase', () => {
@@ -50,13 +51,17 @@ describe('S62A Publish & Unpublish Domain Helpers', () => {
 			assert.deepStrictEqual(mockDb.s62aCase.findUnique.mock.calls[0].arguments[0], {
 				where: { id: 'case-123' },
 				include: {
-					Lpa: { include: { Address: true } },
-					SiteAddress: true,
 					S62aDates: true,
-					S62aToApplicants: {
+					SharedDetails: {
 						include: {
-							Organisation: true,
-							Contact: true
+							Lpa: { include: { Address: true } },
+							SiteAddress: true,
+							S62aToApplicants: {
+								include: {
+									Organisation: true,
+									Contact: true
+								}
+							}
 						}
 					}
 				}
@@ -123,7 +128,7 @@ describe('S62A Publish & Unpublish Domain Helpers', () => {
 
 		it('should return all valid rule values when case has all required fields', () => {
 			const validCase = createValidCase();
-			const results = answerValidation(validCase, 'case-123');
+			const results = answerValidation(nestSharedDetails(validCase), 'case-123');
 
 			assert.strictEqual(results.length, 4);
 			assert.ok(results[0].value);
@@ -136,7 +141,7 @@ describe('S62A Publish & Unpublish Domain Helpers', () => {
 			const invalidCase = createValidCase();
 			invalidCase.S62aDates = null as any;
 
-			const results = answerValidation(invalidCase, 'case-123');
+			const results = answerValidation(nestSharedDetails(invalidCase), 'case-123');
 
 			assert.strictEqual(Boolean(results[0].value), false);
 			assert.strictEqual(results[0].errorMessage, 'You must enter the date the application was confirmed as valid');
@@ -149,7 +154,7 @@ describe('S62A Publish & Unpublish Domain Helpers', () => {
 			caseWithCoordsOnly.siteEasting = 100000 as any;
 			caseWithCoordsOnly.siteNorthing = 200000 as any;
 
-			const results = answerValidation(caseWithCoordsOnly, 'case-123');
+			const results = answerValidation(nestSharedDetails(caseWithCoordsOnly), 'case-123');
 
 			assert.ok(results[1].value);
 		});
@@ -160,7 +165,7 @@ describe('S62A Publish & Unpublish Domain Helpers', () => {
 			invalidCase.siteEasting = null as any;
 			invalidCase.siteNorthing = null as any;
 
-			const results = answerValidation(invalidCase, 'case-123');
+			const results = answerValidation(nestSharedDetails(invalidCase), 'case-123');
 
 			assert.strictEqual(Boolean(results[1].value), false);
 			assert.strictEqual(
@@ -181,7 +186,7 @@ describe('S62A Publish & Unpublish Domain Helpers', () => {
 				}
 			] as any;
 
-			const results = answerValidation(invalidCase, 'case-123');
+			const results = answerValidation(nestSharedDetails(invalidCase), 'case-123');
 
 			assert.strictEqual(results[2].value, false);
 			assert.strictEqual(results[2].errorMessage, 'You must enter the individual applicant contact name');
@@ -199,7 +204,7 @@ describe('S62A Publish & Unpublish Domain Helpers', () => {
 				}
 			] as any;
 
-			const results = answerValidation(invalidCase, 'case-123');
+			const results = answerValidation(nestSharedDetails(invalidCase), 'case-123');
 
 			assert.strictEqual(results[3].value, false);
 			assert.strictEqual(results[3].errorMessage, 'You must enter the applicant organisation name');

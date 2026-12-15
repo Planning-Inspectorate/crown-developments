@@ -3,6 +3,7 @@ import assert from 'node:assert';
 import { s62aToViewModel } from './view-model.ts';
 import type { S62ACasePayload, S62ACaseView } from './view-model.ts';
 import { ORGANISATION_ROLES_ID } from '@pins/crowndev-database/src/seed/data-static.ts';
+import { nestSharedDetails } from '@pins/crowndev-lib/testing/s62a-shared-details.ts';
 
 describe('Case list view model', () => {
 	describe('genericDevelopmentToViewModel', () => {
@@ -79,7 +80,7 @@ describe('Case list view model', () => {
 		};
 
 		it(`should map development view model`, () => {
-			const result = s62aToViewModel(input as unknown as S62ACasePayload) as S62ACaseView;
+			const result = s62aToViewModel(nestSharedDetails<S62ACasePayload>(input)) as S62ACaseView;
 			assert.deepStrictEqual(result, {
 				id: 'id-1',
 				createdDate: '2025-10-11T23:00:00.000Z',
@@ -93,7 +94,7 @@ describe('Case list view model', () => {
 			});
 		});
 		it('should map applicantOrganisations if present', () => {
-			const result = s62aToViewModel(input as unknown as S62ACasePayload) as S62ACaseView;
+			const result = s62aToViewModel(nestSharedDetails<S62ACasePayload>(input)) as S62ACaseView;
 			assert.ok(result.applicantOrganisations);
 			assert.ok(Array.isArray(result.applicantOrganisations));
 			assert.ok(result.applicantOrganisations.length === 2);

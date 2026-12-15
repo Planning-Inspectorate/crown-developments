@@ -408,11 +408,12 @@ function getJourneyAnswers(res: Response): S62aCaseViewModel | undefined {
  * e.g. case officers, inspectors, readers etc.
  */
 function getCaseUsers(caseToView: S62aCaseDbModel): string[] {
-	const caseOfficer = caseToView.CaseOfficer?.idpUserId;
+	const sharedDetails = caseToView.SharedDetails;
+	const caseOfficer = sharedDetails.CaseOfficer?.idpUserId;
 	const assessor = caseToView.AssessorInspector?.idpUserId;
-	const planningOfficer = caseToView.PlanningOfficer?.idpUserId;
-	const reader = caseToView.Reader?.idpUserId;
-	const inspectors = caseToView.Inspectors?.flatMap((inspector) => inspector.User.idpUserId) || [];
+	const planningOfficer = sharedDetails.PlanningOfficer?.idpUserId;
+	const reader = sharedDetails.Reader?.idpUserId;
+	const inspectors = sharedDetails.Inspectors?.flatMap((inspector) => inspector.User.idpUserId) || [];
 
 	const userIds = [caseOfficer, assessor, planningOfficer, reader, ...inspectors];
 

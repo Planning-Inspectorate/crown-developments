@@ -9,10 +9,11 @@ import {
 } from '@pins/crowndev-lib/views/pagination/pagination-utils.ts';
 import { mapDevelopmentToViewModel } from '@pins/crowndev-lib/util/shared-view-model.ts';
 import { s62aViewFormattingFunction } from './view-model.ts';
+import { flattenSharedDetails } from '@pins/crowndev-lib/util/s62a-shared-details.ts';
 import type { S62ADevelopmentExtendedView } from './view-model.ts';
 import type { PaginationParams } from '@pins/crowndev-lib/views/pagination/pagination.js';
 import { s62aDevelopmentSelect } from './view-model.ts';
-import type { S62ADevelopmentPayload } from './view-model.ts';
+import type { S62aCaseListPayload } from './view-model.ts';
 import {
 	type LpaOption,
 	LPA_PARAM,
@@ -37,7 +38,7 @@ export function buildCaseListPage(service: S62APortalService): AsyncRequestHandl
 
 		let lpaOptions: LpaOption[] = [];
 		let selectedLpaIds: string[] = [];
-		let s62aDevelopments: S62ADevelopmentPayload[] = [];
+		let s62aDevelopments: S62aCaseListPayload[] = [];
 		let totalS62aDevelopments: number = 0;
 
 		try {
@@ -62,7 +63,11 @@ export function buildCaseListPage(service: S62APortalService): AsyncRequestHandl
 		logger.info(`S62A development list page: ${s62aDevelopments.length} case(s) fetched`);
 
 		const s62aDevelopmentsViewModels: S62ADevelopmentExtendedView[] = s62aDevelopments.map((s62aDevelopment) =>
-			mapDevelopmentToViewModel(s62aDevelopment, service.majorContactEmail, s62aViewFormattingFunction)
+			mapDevelopmentToViewModel(
+				flattenSharedDetails(s62aDevelopment),
+				service.majorContactEmail,
+				s62aViewFormattingFunction
+			)
 		);
 
 		const { totalPages, resultsStartNumber, resultsEndNumber } = getPageData(

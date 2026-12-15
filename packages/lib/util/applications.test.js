@@ -103,7 +103,7 @@ describe('fetchPublishedS62aApplication', () => {
 		assert.strictEqual(result, null);
 	});
 
-	it('should add default where clause and include S62aDates when args.select is undefined', async () => {
+	it('should add default where clause and include S62aDates and the shared details when args.select is undefined', async () => {
 		const fixedDate = new Date('2025-12-22T00:00:00.000Z');
 		const OriginalDate = global.Date;
 		global.Date = class extends OriginalDate {
@@ -127,7 +127,8 @@ describe('fetchPublishedS62aApplication', () => {
 						AND: [{ OR: [{ publishedToLegacyGovUk: false }, { publishedToLegacyGovUk: null }] }]
 					});
 					assert.deepStrictEqual(args.include, {
-						S62aDates: true
+						S62aDates: true,
+						SharedDetails: { include: { S62aSharedDates: true } }
 					});
 					return null;
 				}
@@ -138,7 +139,27 @@ describe('fetchPublishedS62aApplication', () => {
 		global.Date = OriginalDate;
 	});
 
-	it('should inject withdrawnDate into S62aDates nested select when args.select is provided', async () => {
+	it('should keep a caller-supplied SharedDetails include and add the shared dates to it', async () => {
+		const db = {
+			s62aCase: {
+				findUnique: async (args) => {
+					assert.deepStrictEqual(args.include, {
+						S62aDates: true,
+						SharedDetails: { include: { Lpa: true, S62aSharedDates: true } }
+					});
+					return null;
+				}
+			}
+		};
+
+		await fetchPublishedS62aApplication({
+			db,
+			id: 's62a-4',
+			args: { include: { SharedDetails: { include: { Lpa: true } } } }
+		});
+	});
+
+	it('should inject withdrawnDate into the SharedDetails nested select when args.select is provided', async () => {
 		const fixedDate = new Date('2025-12-22T00:00:00.000Z');
 		const OriginalDate = global.Date;
 		global.Date = class extends OriginalDate {
@@ -157,9 +178,9 @@ describe('fetchPublishedS62aApplication', () => {
 					assert.deepStrictEqual(args.select, {
 						id: true,
 						name: true,
-						S62aDates: {
+						SharedDetails: {
 							select: {
-								withdrawnDate: true
+								S62aSharedDates: { select: { withdrawnDate: true } }
 							}
 						}
 					});
@@ -179,7 +200,7 @@ describe('fetchPublishedS62aApplication', () => {
 		global.Date = OriginalDate;
 	});
 
-	it('should merge withdrawnDate with existing S62aDates.select if provided', async () => {
+	it('should merge withdrawnDate with existing SharedDetails and shared dates selects if provided', async () => {
 		const fixedDate = new Date('2025-12-22T00:00:00.000Z');
 		const OriginalDate = global.Date;
 		global.Date = class extends OriginalDate {
@@ -197,10 +218,11 @@ describe('fetchPublishedS62aApplication', () => {
 				findUnique: async (args) => {
 					assert.deepStrictEqual(args.select, {
 						id: true,
-						S62aDates: {
+						S62aDates: { select: { publishDate: true } },
+						SharedDetails: {
 							select: {
-								publishDate: true,
-								withdrawnDate: true
+								description: true,
+								S62aSharedDates: { select: { decisionDate: true, withdrawnDate: true } }
 							}
 						}
 					});
@@ -215,12 +237,32 @@ describe('fetchPublishedS62aApplication', () => {
 			args: {
 				select: {
 					id: true,
-					S62aDates: { select: { publishDate: true } }
+					S62aDates: { select: { publishDate: true } },
+					SharedDetails: {
+						select: { description: true, S62aSharedDates: { select: { decisionDate: true } } }
+					}
 				}
 			}
 		});
 
 		global.Date = OriginalDate;
+	});
+
+	it('should keep a caller selecting every shared date', async () => {
+		const db = {
+			s62aCase: {
+				findUnique: async (args) => {
+					assert.deepStrictEqual(args.select.SharedDetails, { select: { S62aSharedDates: true } });
+					return null;
+				}
+			}
+		};
+
+		await fetchPublishedS62aApplication({
+			db,
+			id: 's62a-5',
+			args: { select: { id: true, SharedDetails: { select: { S62aSharedDates: true } } } }
+		});
 	});
 
 	it('should override id in where clause when args.where.id is already set', async () => {

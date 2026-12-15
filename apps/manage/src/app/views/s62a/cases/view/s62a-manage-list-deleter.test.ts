@@ -4,6 +4,9 @@ import { ORGANISATION_ROLES_ID } from '@pins/crowndev-database/src/seed/data-sta
 import { S62aManageListDeleter } from './s62a-manage-list-deleter.ts';
 import type { ManageService } from '../../../../service.js';
 
+/** List items belong to the shared details of the case being edited */
+const caseSharedDetails = { is: { Cases: { some: { id: 'case-1' } } } };
+
 describe('S62aManageListDeleter', () => {
 	let mockDb: any;
 	let mockLogger: any;
@@ -111,7 +114,7 @@ describe('S62aManageListDeleter', () => {
 
 			assert.strictEqual(mockDb.s62aToApplicant.deleteMany.mock.callCount(), 1);
 			assert.deepStrictEqual(mockDb.s62aToApplicant.deleteMany.mock.calls[0].arguments[0], {
-				where: { s62aId: 'case-1', organisationId: 'org-1', roleId: ORGANISATION_ROLES_ID.APPLICANT }
+				where: { SharedDetails: caseSharedDetails, organisationId: 'org-1', roleId: ORGANISATION_ROLES_ID.APPLICANT }
 			});
 
 			assert.strictEqual(mockDb.s62aToApplicant.findFirst.mock.callCount(), 1);
@@ -180,14 +183,16 @@ describe('S62aManageListDeleter', () => {
 
 			assert.strictEqual(mockDb.s62aToApplicant.deleteMany.mock.callCount(), 1);
 			assert.deepStrictEqual(mockDb.s62aToApplicant.deleteMany.mock.calls[0].arguments[0], {
-				where: { s62aId: 'case-1', contactId: 'contact-1', roleId: ORGANISATION_ROLES_ID.APPLICANT }
+				where: { SharedDetails: caseSharedDetails, contactId: 'contact-1', roleId: ORGANISATION_ROLES_ID.APPLICANT }
 			});
 
 			assert.strictEqual(mockDb.organisationToContact.deleteMany.mock.callCount(), 1);
 			assert.deepStrictEqual(mockDb.organisationToContact.deleteMany.mock.calls[0].arguments[0], {
 				where: {
 					contactId: 'contact-1',
-					Organisation: { S62aToApplicants: { some: { s62aId: 'case-1', roleId: ORGANISATION_ROLES_ID.APPLICANT } } }
+					Organisation: {
+						S62aToApplicants: { some: { SharedDetails: caseSharedDetails, roleId: ORGANISATION_ROLES_ID.APPLICANT } }
+					}
 				}
 			});
 
@@ -221,7 +226,9 @@ describe('S62aManageListDeleter', () => {
 			assert.deepStrictEqual(mockDb.organisationToContact.deleteMany.mock.calls[0].arguments[0], {
 				where: {
 					contactId: 'contact-1',
-					Organisation: { S62aToApplicants: { some: { s62aId: 'case-1', roleId: ORGANISATION_ROLES_ID.AGENT } } }
+					Organisation: {
+						S62aToApplicants: { some: { SharedDetails: caseSharedDetails, roleId: ORGANISATION_ROLES_ID.AGENT } }
+					}
 				}
 			});
 
@@ -251,7 +258,7 @@ describe('S62aManageListDeleter', () => {
 			assert.strictEqual(mockDb.s62aToApplicant.deleteMany.mock.callCount(), 1);
 			assert.deepStrictEqual(mockDb.s62aToApplicant.deleteMany.mock.calls[0].arguments[0], {
 				where: {
-					s62aId: 'case-1',
+					SharedDetails: caseSharedDetails,
 					contactId: 'contact-1',
 					roleId: {
 						notIn: [ORGANISATION_ROLES_ID.APPLICANT, ORGANISATION_ROLES_ID.AGENT]
@@ -286,7 +293,7 @@ describe('S62aManageListDeleter', () => {
 
 			assert.strictEqual(mockDb.s62aVehicleParking.deleteMany.mock.callCount(), 1);
 			assert.deepStrictEqual(mockDb.s62aVehicleParking.deleteMany.mock.calls[0].arguments[0], {
-				where: { id: 'vehicle-parking-1', s62aCaseId: 'case-1' }
+				where: { id: 'vehicle-parking-1', SharedDetails: caseSharedDetails }
 			});
 		});
 
@@ -310,7 +317,7 @@ describe('S62aManageListDeleter', () => {
 
 			assert.strictEqual(mockDb.s62aCaseInspector.deleteMany.mock.callCount(), 1);
 			assert.deepStrictEqual(mockDb.s62aCaseInspector.deleteMany.mock.calls[0].arguments[0], {
-				where: { id: 'inspector-row-1', s62aCaseId: 'case-1' }
+				where: { id: 'inspector-row-1', SharedDetails: caseSharedDetails }
 			});
 		});
 
@@ -335,7 +342,7 @@ describe('S62aManageListDeleter', () => {
 
 			assert.strictEqual(mockDb.s62aCaseWasteType.deleteMany.mock.callCount(), 1);
 			assert.deepStrictEqual(mockDb.s62aCaseWasteType.deleteMany.mock.calls[0].arguments[0], {
-				where: { id: 'waste-row-1', s62aCaseId: 'case-1' }
+				where: { id: 'waste-row-1', SharedDetails: caseSharedDetails }
 			});
 		});
 
@@ -361,7 +368,7 @@ describe('S62aManageListDeleter', () => {
 			assert.strictEqual(mockDb.s62aResidentialHousing.deleteMany.mock.callCount(), 1);
 			// Scoped via S62aResidential so a crafted URL cannot delete another case's row
 			assert.deepStrictEqual(mockDb.s62aResidentialHousing.deleteMany.mock.calls[0].arguments[0], {
-				where: { id: 'housing-row-1', S62aResidential: { s62aCaseId: 'case-1' } }
+				where: { id: 'housing-row-1', S62aResidential: { SharedDetails: caseSharedDetails } }
 			});
 		});
 
@@ -393,7 +400,7 @@ describe('S62aManageListDeleter', () => {
 
 			assert.strictEqual(mockDb.s62aNonResidentialFloorspace.deleteMany.mock.callCount(), 1);
 			assert.deepStrictEqual(mockDb.s62aNonResidentialFloorspace.deleteMany.mock.calls[0].arguments[0], {
-				where: { id: 'floorspace-row-1', S62aNonResidential: { s62aCaseId: 'case-1' } }
+				where: { id: 'floorspace-row-1', S62aNonResidential: { SharedDetails: caseSharedDetails } }
 			});
 		});
 
@@ -402,7 +409,7 @@ describe('S62aManageListDeleter', () => {
 
 			assert.strictEqual(mockDb.s62aNonResidentialFloorspaceArea.deleteMany.mock.callCount(), 1);
 			assert.deepStrictEqual(mockDb.s62aNonResidentialFloorspaceArea.deleteMany.mock.calls[0].arguments[0], {
-				where: { FloorspaceEntry: { id: 'floorspace-row-1', S62aNonResidential: { s62aCaseId: 'case-1' } } }
+				where: { FloorspaceEntry: { id: 'floorspace-row-1', S62aNonResidential: { SharedDetails: caseSharedDetails } } }
 			});
 		});
 
