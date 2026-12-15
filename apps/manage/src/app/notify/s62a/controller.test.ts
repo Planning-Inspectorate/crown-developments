@@ -7,6 +7,7 @@ import {
 } from './controller.ts';
 import { S62aManageNotificationService } from '../../views/s62a/cases/util/notification-service.ts';
 import { REPRESENTATION_STATUS_ID } from '@pins/crowndev-database/src/seed/data-static.ts';
+import { nestSharedDetails } from '@pins/crowndev-lib/testing/s62a-shared-details.ts';
 
 describe('S62A Notify Callback Controller', () => {
 	describe('findS62aMissingReference', () => {
@@ -163,8 +164,7 @@ describe('S62A Notify Callback Controller', () => {
 			});
 
 			mockService.db.s62aCase.findUnique = async () => ({
-				Lpa: { id: 'lpa-456', email: 'lpa@council.gov.uk' },
-				S62aToApplicants: []
+				SharedDetails: { Lpa: { id: 'lpa-456', email: 'lpa@council.gov.uk' }, S62aToApplicants: [] }
 			});
 
 			const handler = buildS62aNotifyCallbackController(mockService);
@@ -190,8 +190,7 @@ describe('S62A Notify Callback Controller', () => {
 			});
 
 			mockService.db.s62aCase.findUnique = async () => ({
-				Lpa: { id: 'lpa-456', email: 'lpa@council.gov.uk' },
-				S62aToApplicants: []
+				SharedDetails: { Lpa: { id: 'lpa-456', email: 'lpa@council.gov.uk' }, S62aToApplicants: [] }
 			});
 
 			const handler = buildS62aNotifyCallbackController(mockService);
@@ -259,7 +258,7 @@ describe('S62A Notify Callback Controller', () => {
 					return [
 						{ id: 'case-1', reference: 'S62A/2026/0000001' },
 						{ id: 'case-2', reference: 'S62A/2026/0000002' }
-					];
+					].map((s62aCase) => nestSharedDetails(s62aCase));
 				};
 
 				const processMock = mock.method(

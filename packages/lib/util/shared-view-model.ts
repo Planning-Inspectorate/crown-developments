@@ -58,16 +58,22 @@ export type BaseCrownDevelopmentPayload = ValidatedDbPayload<
 	Prisma.CrownDevelopmentGetPayload<{ select: typeof baseCrownDevelopmentSelect }>
 >;
 
+/**
+ * The S62A version of the base fields. The description and LPAs are stored on the case's shared details,
+ * so they're read from there and put alongside the case's own fields before mapping.
+ */
 export const baseS62ACaseSelect = {
 	id: true,
 	reference: true,
-	description: true,
-	Lpa: { select: { name: true } },
 	Stage: { select: { displayName: true } },
-	SecondaryLpa: { select: { name: true } }
+	SharedDetails: {
+		select: {
+			description: true,
+			Lpa: { select: { name: true } },
+			SecondaryLpa: { select: { name: true } }
+		}
+	}
 } satisfies Prisma.S62aCaseSelect;
-
-export type BaseS62ACasePayload = ValidatedDbPayload<Prisma.S62aCaseGetPayload<{ select: typeof baseS62ACaseSelect }>>;
 
 /**
  * Higher Order Function to take database queries and prepare them for display as view models

@@ -7,6 +7,7 @@ import { REPRESENTATION_STATUS_ID } from '@pins/crowndev-database/src/seed/data-
 import { S62A_AUDIT_ACTIONS } from '../../../audit/actions.ts';
 import { CASE_DATA_MODEL } from '@pins/crowndev-lib/util/types.ts';
 import { S62aManageNotificationService } from '../../../util/notification-service.ts';
+import { nestSharedDetails } from '@pins/crowndev-lib/testing/s62a-shared-details.ts';
 
 describe('Representation Controllers', () => {
 	const infoMock = mock.fn();
@@ -521,15 +522,17 @@ describe('Representation Controllers', () => {
 
 				caseFindUniqueMock.mock.mockImplementationOnce(
 					() =>
-						Promise.resolve({
-							id: '123',
-							reference: 'S62A/2026/0000001',
-							publishedToLegacyGovUk: false,
-							representationsPublishDate: new Date('2026-01-10T00:00:00.000Z'),
-							S62aDates: {
-								publishDate: new Date('2026-01-01T00:00:00.000Z')
-							}
-						}) as any
+						Promise.resolve(
+							nestSharedDetails({
+								id: '123',
+								reference: 'S62A/2026/0000001',
+								publishedToLegacyGovUk: false,
+								representationsPublishDate: new Date('2026-01-10T00:00:00.000Z'),
+								S62aDates: {
+									publishDate: new Date('2026-01-01T00:00:00.000Z')
+								}
+							})
+						) as any
 				);
 
 				const processMock = mock.method(
@@ -620,11 +623,13 @@ describe('Representation Controllers', () => {
 				);
 				caseFindUniqueMock.mock.mockImplementationOnce(
 					() =>
-						Promise.resolve({
-							id: '123',
-							reference: 'S62A/2026/0000001',
-							publishedToLegacyGovUk: true
-						}) as unknown as any
+						Promise.resolve(
+							nestSharedDetails({
+								id: '123',
+								reference: 'S62A/2026/0000001',
+								publishedToLegacyGovUk: true
+							})
+						) as unknown as any
 				);
 
 				const processMock = mock.method(

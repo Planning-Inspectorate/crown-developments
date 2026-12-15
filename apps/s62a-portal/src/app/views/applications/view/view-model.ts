@@ -11,6 +11,7 @@ import { formatBytes } from '@pins/crowndev-lib/util/file.ts';
 import { isHearing } from '@pins/crowndev-lib/util/shared-view-model.ts';
 import { addressToViewModel, formatDateForDisplay } from '@planning-inspectorate/dynamic-forms';
 import { formatInTimeZone } from 'date-fns-tz';
+import { flattenSharedDetails } from '@pins/crowndev-lib/util/s62a-shared-details.ts';
 
 export type DocumentViewModel = {
 	id: string;
@@ -28,19 +29,24 @@ export type S62aCaseWithRelations = Prisma.S62aCaseGetPayload<{
 	include: {
 		S62aDates: true;
 		Type: true;
-		Lpa: true;
-		SecondaryLpa: true;
-		ApplicantType: true;
-		S62aToApplicants: {
+		DecisionOutcome: true;
+		SharedDetails: {
 			include: {
-				Contact: true;
-				Organisation: true;
+				Lpa: true;
+				SecondaryLpa: true;
+				ApplicantType: true;
+				S62aToApplicants: {
+					include: {
+						Contact: true;
+						Organisation: true;
+					};
+				};
+				SiteAddress: true;
+				Procedure: true;
+				S62aEvent: true;
+				S62aSharedDates: true;
 			};
 		};
-		SiteAddress: true;
-		Procedure: true;
-		S62aEvent: true;
-		DecisionOutcome: true;
 		Documents: {
 			where: {
 				publishDate: {
@@ -54,6 +60,8 @@ export type S62aCaseWithRelations = Prisma.S62aCaseGetPayload<{
 		};
 	};
 }>;
+
+export type S62aSharedCaseDetailsWithRelations = S62aCaseWithRelations['SharedDetails'];
 
 export type S62aCaseView = {
 	id: string;
@@ -126,7 +134,7 @@ const formatDate = (date: Date | string | null | undefined, formatStr: string) =
  * 1) Organisations
  * 2) Individual contacts
  */
-function formatApplicants(s62aCase: S62aCaseWithRelations) {
+function formatApplicants(s62aCase: Pick<S62aSharedCaseDetailsWithRelations, 'ApplicantType' | 'S62aToApplicants'>) {
 	const isIndividual = s62aCase.ApplicantType?.id === APPLICANT_TYPE_ID.INDIVIDUAL;
 
 	const applicants = (s62aCase.S62aToApplicants ?? []).flatMap((relation) => {
@@ -149,8 +157,10 @@ function formatApplicants(s62aCase: S62aCaseWithRelations) {
 /**
  * Creates the raw view model for the s62a case.
  */
-export function s62aCaseToRawViewModel(s62aCase: S62aCaseWithRelations): S62aCaseRawView {
-	const { S62aDates, SiteAddress, S62aEvent, Documents } = s62aCase;
+export function s62aCaseToRawViewModel(dbCase: S62aCaseWithRelations): S62aCaseRawView {
+	// The details that aren't specific to this case are on its shared details
+	const s62aCase = flattenSharedDetails(dbCase);
+	const { S62aDates, S62aSharedDates, SiteAddress, S62aEvent, Documents } = s62aCase;
 
 	const hasRepPeriod = !!(s62aCase.representationsPeriodStartDate && s62aCase.representationsPeriodEndDate);
 	const isCaseHearing = isHearing(s62aCase.procedureId);
@@ -171,7 +181,9 @@ export function s62aCaseToRawViewModel(s62aCase: S62aCaseWithRelations): S62aCas
 		secondaryLpaName: s62aCase.SecondaryLpa?.name || undefined,
 		procedure: s62aCase.Procedure?.displayName || undefined,
 		applicationStatus:
-			S62aDates && 'withdrawnDate' in S62aDates ? getApplicationStatus(S62aDates.withdrawnDate) : undefined,
+			S62aSharedDates && 'withdrawnDate' in S62aSharedDates
+				? getApplicationStatus(S62aSharedDates.withdrawnDate)
+				: undefined,
 		siteAddress: SiteAddress?.postcode ? addressToViewModel(SiteAddress) : undefined,
 		siteCoordinates:
 			s62aCase.siteEasting && s62aCase.siteNorthing
@@ -183,10 +195,10 @@ export function s62aCaseToRawViewModel(s62aCase: S62aCaseWithRelations): S62aCas
 
 		// Key Dates
 		applicationValidDate: S62aDates?.applicationValidDate ?? undefined,
-		targetDecisionDate: S62aDates?.targetDecisionDate ?? undefined,
-		extendedTargetDecisionDate: S62aDates?.extendedTargetDecisionDate ?? undefined,
-		decisionDate: S62aDates?.decisionDate ?? undefined,
-		withdrawnDate: S62aDates?.withdrawnDate ?? undefined,
+		targetDecisionDate: S62aSharedDates?.targetDecisionDate ?? undefined,
+		extendedTargetDecisionDate: S62aSharedDates?.extendedTargetDecisionDate ?? undefined,
+		decisionDate: S62aSharedDates?.decisionDate ?? undefined,
+		withdrawnDate: S62aSharedDates?.withdrawnDate ?? undefined,
 		representationsPeriodStartDateTime: hasRepPeriod
 			? (s62aCase.representationsPeriodStartDate ?? undefined)
 			: undefined,
@@ -198,7 +210,7 @@ export function s62aCaseToRawViewModel(s62aCase: S62aCaseWithRelations): S62aCas
 		showHearing: !!(isCaseHearing && (hearingDate || hearingVenue)),
 
 		// Outcome / Decision
-		showDecision: !!(isDecision && S62aDates?.decisionDate),
+		showDecision: !!(isDecision && S62aSharedDates?.decisionDate),
 		decisionOutcome: s62aCase.DecisionOutcome?.displayName || undefined,
 
 		// HYS

@@ -1,5 +1,14 @@
 import { ORGANISATION_ROLES_ID } from '@pins/crowndev-database/src/seed/data-static.ts';
 import type { ManageService } from '#service';
+import type { Prisma } from '@pins/crowndev-database/src/client/client.ts';
+
+/**
+ * Matches the shared details of the case being edited. List items (applicants, inspectors,
+ * parking, waste and so on) belong to the shared details rather than the case.
+ */
+function caseSharedDetails(caseId: string): Prisma.S62aSharedCaseDetailsScalarRelationFilter {
+	return { is: { Cases: { some: { id: caseId } } } };
+}
 
 /**
  * Class that handles the deleting of complicated contacts / organisation joins.
@@ -27,7 +36,7 @@ export class S62aManageListDeleter {
 	public async deleteApplicantOrganisations(id: string, manageListItemId: string): Promise<void> {
 		await this.db.s62aToApplicant.deleteMany({
 			where: {
-				s62aId: id,
+				SharedDetails: caseSharedDetails(id),
 				organisationId: manageListItemId,
 				roleId: ORGANISATION_ROLES_ID.APPLICANT
 			}
@@ -90,13 +99,19 @@ export class S62aManageListDeleter {
 	 */
 	public async deleteApplicantContactDetails(id: string, manageListItemId: string): Promise<void> {
 		await this.db.s62aToApplicant.deleteMany({
-			where: { s62aId: id, contactId: manageListItemId, roleId: ORGANISATION_ROLES_ID.APPLICANT }
+			where: {
+				SharedDetails: caseSharedDetails(id),
+				contactId: manageListItemId,
+				roleId: ORGANISATION_ROLES_ID.APPLICANT
+			}
 		});
 
 		await this.db.organisationToContact.deleteMany({
 			where: {
 				contactId: manageListItemId,
-				Organisation: { S62aToApplicants: { some: { s62aId: id, roleId: ORGANISATION_ROLES_ID.APPLICANT } } }
+				Organisation: {
+					S62aToApplicants: { some: { SharedDetails: caseSharedDetails(id), roleId: ORGANISATION_ROLES_ID.APPLICANT } }
+				}
 			}
 		});
 
@@ -118,7 +133,9 @@ export class S62aManageListDeleter {
 		await this.db.organisationToContact.deleteMany({
 			where: {
 				contactId: manageListItemId,
-				Organisation: { S62aToApplicants: { some: { s62aId: id, roleId: ORGANISATION_ROLES_ID.AGENT } } }
+				Organisation: {
+					S62aToApplicants: { some: { SharedDetails: caseSharedDetails(id), roleId: ORGANISATION_ROLES_ID.AGENT } }
+				}
 			}
 		});
 
@@ -139,7 +156,7 @@ export class S62aManageListDeleter {
 	public async deleteAdditionalContact(id: string, manageListItemId: string): Promise<void> {
 		await this.db.s62aToApplicant.deleteMany({
 			where: {
-				s62aId: id,
+				SharedDetails: caseSharedDetails(id),
 				contactId: manageListItemId,
 				roleId: {
 					notIn: [ORGANISATION_ROLES_ID.APPLICANT, ORGANISATION_ROLES_ID.AGENT]
@@ -163,7 +180,7 @@ export class S62aManageListDeleter {
 	public async deleteVehicleParking(id: string, manageListItemId: string): Promise<void> {
 		try {
 			await this.db.s62aVehicleParking.deleteMany({
-				where: { id: manageListItemId, s62aCaseId: id }
+				where: { id: manageListItemId, SharedDetails: caseSharedDetails(id) }
 			});
 		} catch (error) {
 			this.logger.warn(
@@ -178,7 +195,7 @@ export class S62aManageListDeleter {
 	 */
 	public async deleteCaseTeamInspector(id: string, manageListItemId: string): Promise<void> {
 		await this.db.s62aCaseInspector.deleteMany({
-			where: { id: manageListItemId, s62aCaseId: id }
+			where: { id: manageListItemId, SharedDetails: caseSharedDetails(id) }
 		});
 	}
 
@@ -188,7 +205,7 @@ export class S62aManageListDeleter {
 	 */
 	public async deleteWasteType(id: string, manageListItemId: string): Promise<void> {
 		await this.db.s62aCaseWasteType.deleteMany({
-			where: { id: manageListItemId, s62aCaseId: id }
+			where: { id: manageListItemId, SharedDetails: caseSharedDetails(id) }
 		});
 	}
 
@@ -198,7 +215,7 @@ export class S62aManageListDeleter {
 	 */
 	public async deleteResidentialHousing(s62aCaseId: string, id: string): Promise<void> {
 		await this.db.s62aResidentialHousing.deleteMany({
-			where: { id, S62aResidential: { s62aCaseId } }
+			where: { id, S62aResidential: { SharedDetails: caseSharedDetails(s62aCaseId) } }
 		});
 	}
 
@@ -209,10 +226,10 @@ export class S62aManageListDeleter {
 	public async deleteNonResidentialFloorspace(s62aCaseId: string, id: string): Promise<void> {
 		await this.db.$transaction([
 			this.db.s62aNonResidentialFloorspaceArea.deleteMany({
-				where: { FloorspaceEntry: { id, S62aNonResidential: { s62aCaseId } } }
+				where: { FloorspaceEntry: { id, S62aNonResidential: { SharedDetails: caseSharedDetails(s62aCaseId) } } }
 			}),
 			this.db.s62aNonResidentialFloorspace.deleteMany({
-				where: { id, S62aNonResidential: { s62aCaseId } }
+				where: { id, S62aNonResidential: { SharedDetails: caseSharedDetails(s62aCaseId) } }
 			})
 		]);
 	}

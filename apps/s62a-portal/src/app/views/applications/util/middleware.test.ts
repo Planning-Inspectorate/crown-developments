@@ -42,7 +42,7 @@ describe('checkIfExpiredMiddleware', () => {
 
 	it('should call next() if the application is active (not expired)', async () => {
 		const activeCase = {
-			S62aDates: { withdrawnDate: null }
+			SharedDetails: { S62aSharedDates: { withdrawnDate: null } }
 		};
 		mockFetchApplication.mock.mockImplementationOnce(() => Promise.resolve(activeCase));
 
@@ -57,7 +57,7 @@ describe('checkIfExpiredMiddleware', () => {
 		oneMonthAgo.setMonth(oneMonthAgo.getMonth() - 1);
 
 		const withdrawnCase = {
-			S62aDates: { withdrawnDate: oneMonthAgo }
+			SharedDetails: { S62aSharedDates: { withdrawnDate: oneMonthAgo } }
 		};
 		mockFetchApplication.mock.mockImplementationOnce(() => Promise.resolve(withdrawnCase));
 
@@ -72,7 +72,7 @@ describe('checkIfExpiredMiddleware', () => {
 		twoYearsAgo.setFullYear(twoYearsAgo.getFullYear() - 2);
 
 		const expiredCase = {
-			S62aDates: { withdrawnDate: twoYearsAgo }
+			SharedDetails: { S62aSharedDates: { withdrawnDate: twoYearsAgo } }
 		};
 		mockFetchApplication.mock.mockImplementationOnce(() => Promise.resolve(expiredCase));
 

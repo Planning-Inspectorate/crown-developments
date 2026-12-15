@@ -3,6 +3,7 @@ import assert from 'node:assert';
 import { buildApplicationDocumentsPage, buildDownloadDocument } from './controller.ts';
 import type { Request, Response, NextFunction } from 'express';
 import type { DocumentDownloader } from './document-downloader.ts';
+import { nestSharedDetails } from '@pins/crowndev-lib/testing/s62a-shared-details.ts';
 
 describe('Documents Controller', () => {
 	let mockService: any;
@@ -24,7 +25,7 @@ describe('Documents Controller', () => {
 		mockService = {
 			db: {
 				s62aCase: {
-					findUnique: mock.fn(async () => mockCase),
+					findUnique: mock.fn(async () => nestSharedDetails(mockCase)),
 					findFirst: mock.fn(async () => mockCase)
 				},
 				document: {

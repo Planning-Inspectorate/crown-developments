@@ -8,6 +8,7 @@ import {
 } from '@pins/crowndev-database/src/seed/data-static.ts';
 import { buildS62AWrittenRepresentationsPage } from './controller.ts';
 import type { S62APortalService } from '#service';
+import { nestSharedDetails } from '@pins/crowndev-lib/testing/s62a-shared-details.ts';
 
 describe('buildS62AWrittenRepresentationsPage', () => {
 	const validUuid = '123e4567-e89b-12d3-a456-426614174000';
@@ -78,7 +79,7 @@ describe('buildS62AWrittenRepresentationsPage', () => {
 
 		const dbMock = {
 			s62aCase: {
-				findUnique: context.mock.fn(async () => mockDbCase)
+				findUnique: context.mock.fn(async () => nestSharedDetails(mockDbCase))
 			},
 			s62aRepresentation: {
 				findMany: context.mock.fn(async () => [
@@ -186,7 +187,7 @@ describe('buildS62AWrittenRepresentationsPage', () => {
 		};
 		const dbMock = {
 			s62aCase: {
-				findUnique: context.mock.fn(async () => mockDbCase)
+				findUnique: context.mock.fn(async () => nestSharedDetails(mockDbCase))
 			},
 			s62aRepresentation: {
 				findMany: context.mock.fn(async () => []),
@@ -222,7 +223,7 @@ describe('buildS62AWrittenRepresentationsPage', () => {
 		};
 		const dbMock = {
 			s62aCase: {
-				findUnique: context.mock.fn(async () => mockDbCase)
+				findUnique: context.mock.fn(async () => nestSharedDetails(mockDbCase))
 			},
 			s62aRepresentation: {
 				findMany: context.mock.fn(async () => []),
@@ -263,7 +264,7 @@ describe('buildS62AWrittenRepresentationsPage', () => {
 		};
 		const dbMock = {
 			s62aCase: {
-				findUnique: context.mock.fn(async () => mockDbCase)
+				findUnique: context.mock.fn(async () => nestSharedDetails(mockDbCase))
 			},
 			s62aRepresentation: {
 				findMany: context.mock.fn(),
@@ -305,7 +306,7 @@ describe('buildS62AWrittenRepresentationsPage', () => {
 		};
 		const dbMock = {
 			s62aCase: {
-				findUnique: context.mock.fn(async () => mockDbCase)
+				findUnique: context.mock.fn(async () => nestSharedDetails(mockDbCase))
 			},
 			s62aRepresentation: {
 				findMany: context.mock.fn(async () => [
