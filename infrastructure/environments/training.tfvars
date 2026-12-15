@@ -31,9 +31,9 @@ apps_config = {
 
   feature_flags = {
     portal_not_live                = false
-    s62a_portal_not_live           = true
+    s62a_portal_not_live           = false
     s62a_manage_not_live           = false
-    s62a_notify_call_back_not_live = true
+    s62a_notify_call_back_not_live = false
     case_notes_not_live            = false
     audit_not_live                 = true
     upload_docs_not_live           = false
