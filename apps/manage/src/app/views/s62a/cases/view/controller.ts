@@ -22,6 +22,7 @@ import {
 import { type S62aCaseDbModel, s62aCaseToViewModel, type S62aCaseViewModel } from './view-model.ts';
 import { isUnsafeObjectKey } from '@pins/crowndev-lib/util/session.ts';
 import { BannerBuilder } from '@pins/crowndev-lib/views/banner/banner-builder.ts';
+import { getConnectedApplicationBannerLink } from '../util/connected-application.ts';
 import { S62A_VIEW_SELECT_INCLUDE } from './constants.ts';
 import { combineSessionAndDbData } from '@pins/crowndev-lib/util/merge-data.ts';
 import { buildUserDisplayNameMap, getEntraGroupMembers } from '@pins/crowndev-lib/util/entra-groups.ts';
@@ -227,12 +228,18 @@ export function buildGetJourneyMiddleware(service: ManageService, isQuestionView
 /**
  * Builds out the various banners we will need on the case details page
  */
-function getBannerMessages(id: string, res: Response, req: Request) {
+export function getBannerMessages(id: string, res: Response, req: Request) {
 	if (res.locals.errorSummary) {
 		return null;
 	}
 
 	const bannerBuilder = new BannerBuilder();
+
+	// Connected application (planning permission + LBC): link to the other case
+	const connectedApplicationLink = getConnectedApplicationBannerLink(getJourneyAnswers(res));
+	if (connectedApplicationLink) {
+		bannerBuilder.addLinkedCase(connectedApplicationLink);
+	}
 	const caseUpdated = readCaseUpdatedSession(req, id);
 
 	clearCaseUpdatedSession(req, id);

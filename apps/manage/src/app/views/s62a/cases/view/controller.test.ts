@@ -1,6 +1,11 @@
 import { describe, it, beforeEach, mock } from 'node:test';
 import assert from 'node:assert';
-import { applicantContactPromptMessages, buildGetJourneyMiddleware, residentialPromptMessage } from './controller.ts';
+import {
+	applicantContactPromptMessages,
+	buildGetJourneyMiddleware,
+	getBannerMessages,
+	residentialPromptMessage
+} from './controller.ts';
 import type { ManageService } from '../../../../service.js';
 import type { Request, Response } from 'express';
 import type { Prisma } from '@pins/crowndev-database/src/client/client.ts';
@@ -18,7 +23,8 @@ import { BOOLEAN_OPTIONS, Journey, Question } from '@planning-inspectorate/dynam
 import type { ResidentialHousingItem, S62aCaseViewModel } from './view-model.ts';
 import type { ResidentialAnswers } from '../util/residential-totals.ts';
 import { linkablePreApplicationWhere, showPreApplicationTab } from '../util/pre-application.ts';
-import { ORGANISATION_ROLES_ID } from '@pins/crowndev-database/src/seed/data-static.ts';
+import { APPLICATION_SUB_TYPE_ID, ORGANISATION_ROLES_ID } from '@pins/crowndev-database/src/seed/data-static.ts';
+import { configureNunjucks } from '../../../../nunjucks.js';
 import CustomMultiFieldInputQuestion from '@pins/crowndev-lib/forms/custom-components/custom-multi-field-input/question.js';
 import { nestSharedDetails } from '@pins/crowndev-lib/testing/s62a-shared-details.ts';
 
@@ -933,6 +939,79 @@ describe('S62A Controller Middleware', () => {
 				applicationPhaseId: PRE_APPLICATION_OR_APPLICATION_ID.PRE_APPLICATION
 			});
 			assert.ok(!ids.includes(VIEW_TAB_ID.RESIDENTIAL), 'phase-based hiding should still apply');
+		});
+	});
+
+	describe('connected application banner', () => {
+		const planningCase = {
+			subTypeId: APPLICATION_SUB_TYPE_ID.PLANNING_PERMISSION,
+			connectedApplication: 'S62A/2026/0000001/LBC',
+			connectedApplicationId: 'lbc-id'
+		};
+		const lbcCase = {
+			subTypeId: APPLICATION_SUB_TYPE_ID.LISTED_BUILDING_CONSENT,
+			connectedApplication: 'S62A/2026/0000001',
+			connectedApplicationId: 'parent-id'
+		};
+
+		const bannerFor = (
+			answers: Record<string, unknown>,
+			{ query = {}, session = {}, errorSummary }: { query?: object; session?: object; errorSummary?: unknown } = {}
+		) => {
+			const req = { params: { id: 'case-1', tab: 'overview' }, query, session } as unknown as Request;
+			const res = { locals: { journeyResponse: { answers }, errorSummary } } as unknown as Response;
+			return getBannerMessages('case-1', res, req);
+		};
+
+		it('should link the planning permission case to its LBC case', () => {
+			assert.deepStrictEqual(bannerFor(planningCase), {
+				type: 'info',
+				html: '<p class="govuk-notification-banner__heading">This application is connected to a <a href="/s62a/cases/lbc-id" class="govuk-link govuk-link--no-visited-state">Listed Building Consent (LBC) application</a>.</p>'
+			});
+		});
+
+		it('should link the LBC case to its planning permission case', () => {
+			assert.deepStrictEqual(bannerFor(lbcCase), {
+				type: 'info',
+				html: '<p class="govuk-notification-banner__heading">This application is connected to a <a href="/s62a/cases/parent-id" class="govuk-link govuk-link--no-visited-state">planning permission application</a>.</p>'
+			});
+		});
+
+		it('should not show a banner for a case that is not connected', () => {
+			assert.strictEqual(bannerFor({ subTypeId: null }), null);
+		});
+
+		it('should keep the link alongside a case updated message', () => {
+			const banner = bannerFor(lbcCase, { session: { cases: { 'case-1': { updated: true } } } });
+
+			assert.strictEqual(banner?.type, 'success');
+			assert.match(banner?.html ?? '', /<li><p class="govuk-body">Case has been updated.<\/p><\/li>/);
+			assert.match(
+				banner?.html ?? '',
+				/connected to a <a href="\/s62a\/cases\/parent-id"[^>]*>planning permission application<\/a>/
+			);
+		});
+
+		it('should not show a banner when there are errors to show', () => {
+			assert.strictEqual(bannerFor(planningCase, { errorSummary: [{ text: 'Error' }] }), null);
+		});
+
+		it('should show the banner above the case reference', () => {
+			const nunjucks = configureNunjucks();
+			const html = nunjucks.render('views/s62a/cases/view/view.njk', {
+				reference: 'S62A/2026/0000001/LBC',
+				journeyTitle: 'Case details',
+				banner: bannerFor(lbcCase),
+				viewTabs: [],
+				summaryListData: { sections: [] }
+			});
+
+			const bannerIndex = html.indexOf('This application is connected to a');
+			const referenceIndex = html.indexOf('<h1 class="govuk-heading-l">');
+			assert.ok(bannerIndex > -1, 'banner should be shown');
+			assert.ok(referenceIndex > -1, 'reference should be shown');
+			assert.ok(bannerIndex < referenceIndex, 'banner should be above the reference');
+			assert.match(html, /<div class="govuk-notification-banner"/);
 		});
 	});
 });
