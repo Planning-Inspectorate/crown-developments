@@ -1,5 +1,5 @@
 import type { Prisma } from '@pins/crowndev-database/src/client/client.ts';
-import { ORGANISATION_ROLES_ID } from '@pins/crowndev-database/src/seed/data-static.ts';
+import { APPLICATION_SUB_TYPE_ID, ORGANISATION_ROLES_ID } from '@pins/crowndev-database/src/seed/data-static.ts';
 import {
 	ADDITIONAL_CONTACT_ROLE_IDS,
 	APPLICANT_TYPE_ID,
@@ -265,6 +265,9 @@ export interface S62aCaseViewModel {
 	specialismId?: string | null;
 	inspectorBandId?: string | null;
 	subTypeId?: string | null;
+	/** The other case of a connected application (planning permission + LBC), which shares this case's details */
+	connectedApplicationId?: string;
+	connectedApplication?: string;
 	siteIsVisibleFromPublicLand?: YesNo;
 	likelyIssues?: string | null;
 	representationsPeriod?: {
@@ -551,6 +554,13 @@ export function s62aCaseToViewModel(dbCase: S62aCaseDbModel): S62aCaseViewModel 
 
 	for (const field of [...RELATION_ID_FIELDS, ...DIRECT_UNMAPPED_FIELDS, ...INTEGER_STRING_FIELDS]) {
 		assignNullableDirectField(viewModel, s62aCase, field);
+	}
+
+	// A connected application (planning permission + LBC) is two cases sharing one set of details
+	const connectedCase = s62aCase.Cases.find((otherCase) => otherCase.id !== s62aCase.id);
+	if (connectedCase) {
+		viewModel.connectedApplicationId = connectedCase.id;
+		viewModel.connectedApplication = connectedCase.reference;
 	}
 
 	// A PINS-linked case has no free-text reference; show the linked case's own
@@ -900,6 +910,13 @@ export function s62aCaseToViewModel(dbCase: S62aCaseDbModel): S62aCaseViewModel 
 	const fees = s62aCase.S62aFees;
 	viewModel.isApplicationFeeComplete =
 		fees?.hasApplicationFee === false || (fees?.hasApplicationFee === true && fees.applicationFee !== null);
+
+	// The LBC case of a connected application never has a fee, whatever is stored, so it shows as 'N/A'.
+	// With the answer No, a stored fee amount and received date aren't shown.
+	if (s62aCase.subTypeId === APPLICATION_SUB_TYPE_ID.LISTED_BUILDING_CONSENT) {
+		viewModel.hasApplicationFee = booleanToYesNoValue(false);
+		viewModel.isApplicationFeeComplete = true;
+	}
 
 	return viewModel;
 }

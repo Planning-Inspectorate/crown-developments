@@ -33,7 +33,8 @@ const SHARED_DETAILS_RELATIONS = [
 	'S62aResidential',
 	'S62aNonResidential',
 	'VehicleParking',
-	'S62aSharedDates'
+	'S62aSharedDates',
+	'Cases'
 ] as const satisfies readonly (keyof Prisma.S62aSharedCaseDetailsInclude)[];
 
 /** Every field stored on the shared details, apart from its id */
@@ -85,6 +86,11 @@ export function nestSharedDetails<T>(flatCase: object | null | undefined): T {
 		} else {
 			caseFields[field] = value;
 		}
+	}
+
+	// A case is always one of its shared details' cases
+	if (!('Cases' in sharedDetails)) {
+		sharedDetails.Cases = [{ id: fixture.id, reference: fixture.reference }];
 	}
 
 	if (Object.keys(sharedDates).length > 0) {

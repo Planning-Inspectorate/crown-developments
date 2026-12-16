@@ -19,6 +19,7 @@ import {
 } from '@pins/crowndev-database/src/seed/s62a/data-static.ts';
 import { areaFieldName, s62aCaseToViewModel as toViewModel, type S62aCaseDbModel } from './view-model.ts';
 import { nestSharedDetails } from '@pins/crowndev-lib/testing/s62a-shared-details.ts';
+import { APPLICATION_SUB_TYPE_ID } from '@pins/crowndev-database/src/seed/data-static.ts';
 
 /**
  * Fixtures below are written flat for readability; this builds the case and its shared details
@@ -48,7 +49,8 @@ describe('reading a case and its shared details', () => {
 			description: 'Shared description',
 			lpaId: 'lpa-1',
 			hasSecondaryLpa: false,
-			S62aSharedDates: { targetDecisionDate: new Date('2026-05-01T00:00:00Z') }
+			S62aSharedDates: { targetDecisionDate: new Date('2026-05-01T00:00:00Z') },
+			Cases: [{ id: 'case-1', reference: 'S62A/2026/0000001' }]
 		}
 	} as unknown as S62aCaseDbModel;
 
@@ -83,6 +85,84 @@ describe('reading a case and its shared details', () => {
 
 		assert.strictEqual(result.targetDecisionDate, undefined);
 		assert.deepStrictEqual(result.applicationValidDate, new Date('2026-02-01T00:00:00Z'));
+	});
+});
+
+describe('connected applications', () => {
+	const planningCase = { id: 'case-1', reference: 'S62A/2026/0000001' };
+	const lbcCase = { id: 'case-2', reference: 'S62A/2026/0000001/LBC' };
+	const baseCase = {
+		...planningCase,
+		description: 'A description',
+		expectedSubmissionDate: mockDate,
+		Cases: [planningCase, lbcCase]
+	};
+
+	it('shows the LBC case as the connected application on the planning permission case', () => {
+		const result = s62aCaseToViewModel({
+			...baseCase,
+			subTypeId: APPLICATION_SUB_TYPE_ID.PLANNING_PERMISSION
+		} as unknown as S62aCaseDbModel);
+
+		assert.strictEqual(result.connectedApplicationId, 'case-2');
+		assert.strictEqual(result.connectedApplication, 'S62A/2026/0000001/LBC');
+	});
+
+	it('shows the planning permission case as the connected application on the LBC case', () => {
+		const result = s62aCaseToViewModel({
+			...baseCase,
+			...lbcCase,
+			subTypeId: APPLICATION_SUB_TYPE_ID.LISTED_BUILDING_CONSENT
+		} as unknown as S62aCaseDbModel);
+
+		assert.strictEqual(result.connectedApplicationId, 'case-1');
+		assert.strictEqual(result.connectedApplication, 'S62A/2026/0000001');
+	});
+
+	it('leaves the connected application empty when no other case shares the details', () => {
+		const result = s62aCaseToViewModel({ ...baseCase, Cases: [planningCase] } as unknown as S62aCaseDbModel);
+
+		assert.strictEqual(result.connectedApplicationId, undefined);
+		assert.strictEqual(result.connectedApplication, undefined);
+	});
+
+	it('always answers No to the fee on the LBC case, even with no fee saved', () => {
+		const result = s62aCaseToViewModel({
+			...baseCase,
+			...lbcCase,
+			subTypeId: APPLICATION_SUB_TYPE_ID.LISTED_BUILDING_CONSENT,
+			S62aFees: null
+		} as unknown as S62aCaseDbModel);
+
+		assert.strictEqual(result.hasApplicationFee, 'no');
+		assert.strictEqual(result.isApplicationFeeComplete, true);
+	});
+
+	it('ignores a fee saved against the LBC case', () => {
+		const result = s62aCaseToViewModel({
+			...baseCase,
+			...lbcCase,
+			subTypeId: APPLICATION_SUB_TYPE_ID.LISTED_BUILDING_CONSENT,
+			S62aFees: {
+				hasApplicationFee: true,
+				applicationFee: createMockDecimal(1000),
+				applicationFeeReceivedDate: mockDate
+			}
+		} as unknown as S62aCaseDbModel);
+
+		assert.strictEqual(result.hasApplicationFee, 'no');
+		assert.strictEqual(result.isApplicationFeeComplete, true);
+	});
+
+	it('keeps the fee on the planning permission case', () => {
+		const result = s62aCaseToViewModel({
+			...baseCase,
+			subTypeId: APPLICATION_SUB_TYPE_ID.PLANNING_PERMISSION,
+			S62aFees: { hasApplicationFee: null }
+		} as unknown as S62aCaseDbModel);
+
+		assert.strictEqual(result.hasApplicationFee, undefined);
+		assert.strictEqual(result.isApplicationFeeComplete, false);
 	});
 });
 

@@ -37,6 +37,8 @@ export function createJourney(questions: Record<string, Question>, response: Jou
 	const isPlanningOrLbcCase = (response: JourneyResponse) =>
 		questionHasAnswer(response, questions.applicationType, APPLICATION_TYPE_ID.PLANNING_AND_LISTED_BUILDING_CONSENT);
 
+	const hasConnectedApplication = (response: JourneyResponse) => Boolean(response.answers?.connectedApplication);
+
 	const isApplicationCase = (response: JourneyResponse) =>
 		questionHasAnswer(response, questions.applicationPhase, PRE_APPLICATION_OR_APPLICATION_ID.APPLICATION);
 
@@ -115,6 +117,8 @@ export function createJourney(questions: Record<string, Question>, response: Jou
 				.addQuestion(questions.applicationType)
 				.addQuestion(questions.applicationSubType)
 				.withCondition(isPlanningOrLbcCase)
+				.addQuestion(questions.connectedApplication)
+				.withCondition(hasConnectedApplication)
 
 				.addQuestion(questions.applicationClassification)
 				.addQuestion(questions.applicationPhase)
