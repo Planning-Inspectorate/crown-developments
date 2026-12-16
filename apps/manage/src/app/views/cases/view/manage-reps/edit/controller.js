@@ -13,7 +13,8 @@ import {
 } from '@pins/crowndev-lib/util/handle-attachments.js';
 import { REPRESENTATION_STATUS_ID } from '@pins/crowndev-database/src/seed/data-static.ts';
 import { getRepresentationWithdrawalRequestsFolder } from '../withdraw/controller.js';
-import { representationOdwInclude } from '../../../../../../service/messaging/mappers/written-representations.mapper.ts';
+import { representationOdwInclude } from '@pins/crowndev-lib/odw/representation-include.ts';
+import { publishRepresentationEvents } from '../../../../../../service/messaging/representation-events.ts';
 
 /**
  * @param {import('#service').ManageService} service
@@ -179,13 +180,11 @@ export function buildUpdateRepresentation(
 				logParams: { id, representationRef }
 			});
 		}
-		await odwPublisher.publish(
-			'written-representation',
-			{
-				...updatedRepresentation,
-				Application: { reference: fullViewModel.applicationReference }
-			},
-			'update'
+		await publishRepresentationEvents(
+			odwPublisher,
+			updatedRepresentation,
+			'update',
+			fullViewModel.submittedByAddressId
 		);
 		clearSessionData(req, representationRef, req.params.section, 'files');
 		addRepUpdatedSession(req, representationRef);
