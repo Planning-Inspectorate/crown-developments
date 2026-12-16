@@ -6,8 +6,45 @@ import {
 	answerValidation,
 	unpublishCrownCase,
 	fetchCrownUnpublishCase,
+	withCrownUpdatePublication,
 	type FetchedCrownDevelopment
 } from './publish.ts';
+import { mockLogger } from '@planning-inspectorate/core/testing';
+import { casePayload } from '../../../../service/messaging/testing/crown-development.ts';
+
+describe('withCrownUpdatePublication', () => {
+	it('should publish the updated payload to ODW and skip an unchanged case', async () => {
+		let current = casePayload('case-1');
+		const db = {
+			crownDevelopment: {
+				findMany: mock.fn(async () => [current]),
+				findUnique: mock.fn(async () => current)
+			}
+		};
+		const odwPublisher = { publish: mock.fn(async () => {}) };
+		const service = { db, logger: mockLogger(), odwPublisher };
+		const operation = mock.fn(async () => {
+			current = { ...current, publishDate: new Date('2026-01-02') };
+		});
+
+		await withCrownUpdatePublication(service as any, operation)(db as any, 'case-1');
+		assert.deepStrictEqual(odwPublisher.publish.mock.calls[0].arguments, ['crown-development', current, 'update']);
+		await withCrownUpdatePublication(service as any, operation)(db as any, 'case-1');
+		assert.strictEqual(odwPublisher.publish.mock.callCount(), 1);
+	});
+
+	it('should not publish when the operation fails', async () => {
+		const db = { crownDevelopment: { findMany: mock.fn(async () => [casePayload('case-1')]) } };
+		const odwPublisher = { publish: mock.fn(async () => {}) };
+		const operation = mock.fn(async () => {
+			throw new Error('update failed');
+		});
+		await assert.rejects(() =>
+			withCrownUpdatePublication({ db, logger: mockLogger(), odwPublisher } as any, operation)(db as any, 'case-1')
+		);
+		assert.strictEqual(odwPublisher.publish.mock.callCount(), 0);
+	});
+});
 
 describe('Crown Development Publish & Unpublish Domain Helpers', () => {
 	describe('publishCrownCase', () => {

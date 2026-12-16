@@ -1,5 +1,9 @@
 import { ORGANISATION_ROLES_ID } from '@pins/crowndev-database/src/seed/data-static.ts';
 import { addSessionData, clearSessionData, readSessionData } from '@pins/crowndev-lib/util/session.ts';
+import {
+	captureCrownDevelopmentCases,
+	publishCrownDevelopmentUpdates
+} from '../../../../service/messaging/publish-crown-development.ts';
 
 export const questionConfig = {
 	'check-agent-contact-details': {
@@ -112,13 +116,20 @@ export function buildDeleteManageListItemOnConfirmRemove(service) {
 		manageApplicantDetails: async ({ req, id, manageListItemId }) => {
 			// Remove the applicant organisation link from the whole linked-case group (parent + children)
 			const caseIds = await getLinkedCaseGroupIds(db, id);
-			await db.crownDevelopmentToOrganisation.deleteMany({
+			const previous = await captureCrownDevelopmentCases(service, {
+				id: { in: caseIds },
+				Organisations: { some: { organisationId: manageListItemId, role: ORGANISATION_ROLES_ID.APPLICANT } }
+			});
+			const deleted = await db.crownDevelopmentToOrganisation.deleteMany({
 				where: {
 					crownDevelopmentId: { in: caseIds },
 					organisationId: manageListItemId,
 					role: ORGANISATION_ROLES_ID.APPLICANT
 				}
 			});
+			if (deleted.count > 0) {
+				await publishCrownDevelopmentUpdates(service, previous?.size ? previous.keys() : caseIds, previous);
+			}
 
 			// Success banner is about removal from the case journey; DB row cleanup is best-effort.
 			setBannerMessage(req, id, 'check-applicant-details');
@@ -181,8 +192,20 @@ export function buildDeleteManageListItemOnConfirmRemove(service) {
 		},
 		// Applicant contacts: session item id is Contact.id; remove join rows across the organisations for this case
 		manageApplicantContactDetails: async ({ req, id, manageListItemId }) => {
+			const previous = await captureCrownDevelopmentCases(service, {
+				Organisations: {
+					some: {
+						Organisation: {
+							OrganisationToContact: { some: { contactId: manageListItemId } },
+							CrownDevelopmentToOrganisation: {
+								some: { crownDevelopmentId: id, role: ORGANISATION_ROLES_ID.APPLICANT }
+							}
+						}
+					}
+				}
+			});
 			// 1) remove join rows for this case
-			await db.organisationToContact.deleteMany({
+			const deleted = await db.organisationToContact.deleteMany({
 				where: {
 					contactId: manageListItemId,
 					Organisation: {
@@ -192,6 +215,9 @@ export function buildDeleteManageListItemOnConfirmRemove(service) {
 					}
 				}
 			});
+			if (deleted.count > 0) {
+				await publishCrownDevelopmentUpdates(service, previous?.size ? previous.keys() : [id], previous);
+			}
 			// 2) remove the contact row (may fail if the contact is still referenced elsewhere)
 			try {
 				await db.contact.delete({ where: { id: manageListItemId } });
@@ -202,7 +228,19 @@ export function buildDeleteManageListItemOnConfirmRemove(service) {
 		},
 		// Agent contacts: session item id is Contact.id; remove join rows for the agent organisation on this case
 		manageAgentContactDetails: async ({ req, id, manageListItemId }) => {
-			await db.organisationToContact.deleteMany({
+			const previous = await captureCrownDevelopmentCases(service, {
+				Organisations: {
+					some: {
+						Organisation: {
+							OrganisationToContact: { some: { contactId: manageListItemId } },
+							CrownDevelopmentToOrganisation: {
+								some: { crownDevelopmentId: id, role: ORGANISATION_ROLES_ID.AGENT }
+							}
+						}
+					}
+				}
+			});
+			const deleted = await db.organisationToContact.deleteMany({
 				where: {
 					contactId: manageListItemId,
 					Organisation: {
@@ -212,6 +250,9 @@ export function buildDeleteManageListItemOnConfirmRemove(service) {
 					}
 				}
 			});
+			if (deleted.count > 0) {
+				await publishCrownDevelopmentUpdates(service, previous?.size ? previous.keys() : [id], previous);
+			}
 			// 2) remove the contact row (may fail if the contact is still referenced elsewhere)
 			try {
 				await db.contact.delete({ where: { id: manageListItemId } });
