@@ -64,16 +64,24 @@ export type CrownDevelopmentLinkedCasePayload = Prisma.CrownDevelopmentGetPayloa
 }>;
 
 export const CROWN_DEVELOPMENT_PLANNING_INCLUDE = {
+	SiteAddress: true,
 	Organisations: {
 		include: {
 			Organisation: {
 				include: {
 					Address: true,
-					OrganisationToContact: { include: { Contact: true } }
+					OrganisationToContact: { include: { Contact: { include: { Address: true } } } }
 				}
 			}
 		}
 	}
+} as const satisfies Prisma.CrownDevelopmentInclude;
+
+/**
+ * Only the site address relation, used when collecting newly created site addresses for ODW publishing.
+ */
+export const CROWN_DEVELOPMENT_SITE_ADDRESS_INCLUDE = {
+	SiteAddress: true
 } as const satisfies Prisma.CrownDevelopmentInclude;
 
 export type CrownDevelopmentPlanningPayload = Prisma.CrownDevelopmentGetPayload<{

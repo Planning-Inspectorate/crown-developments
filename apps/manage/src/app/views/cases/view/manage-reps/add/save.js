@@ -9,6 +9,7 @@ import {
 	moveAttachmentsToCaseFolder
 } from '@pins/crowndev-lib/util/handle-attachments.js';
 import { getStringParam } from '@pins/crowndev-lib/util/params.ts';
+import { publishRepresentationEvents } from '../../../../../../service/messaging/representation-events.ts';
 
 /**
  * Render add representation success page
@@ -61,6 +62,7 @@ export function buildSaveRepresentationController(
 	deleteRepresentationFolderFn = deleteRepresentationAttachmentsFolder
 ) {
 	return async (req, res) => {
+		const id = getStringParam(req.params, 'id');
 		const applicationReference = await getApplicationReference(service.db, req, res);
 		if (!applicationReference) {
 			return; // notFoundHandler will have been called in getApplicationReference
@@ -71,21 +73,15 @@ export function buildSaveRepresentationController(
 			{
 				service: { db, logger, sharePointDrive, notifyClient },
 				journeyId: JOURNEY_ID,
-				checkYourAnswersUrl: `/cases/${req.params.id}/manage-representations/add-representation/check-your-answers`,
-				successUrl: `/cases/${req.params.id}/manage-representations/add-representation/success`,
+				checkYourAnswersUrl: `/cases/${id}/manage-representations/add-representation/check-your-answers`,
+				successUrl: `/cases/${id}/manage-representations/add-representation/success`,
 				applicationReference,
 				uniqueReferenceFn,
 				moveAttachmentsFn,
 				deleteRepresentationFolderFn, // not used in this context
-				publishFn: (representation) =>
-					odwPublisher.publish(
-						'written-representation-update',
-						{
-							...representation,
-							Application: { reference: applicationReference }
-						},
-						'create'
-					)
+				afterSaveFn: async (representation) => {
+					await publishRepresentationEvents(odwPublisher, representation, 'create');
+				}
 			},
 			req,
 			res

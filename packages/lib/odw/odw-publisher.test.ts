@@ -36,7 +36,6 @@ describe('OdwPublisher', () => {
 	});
 
 	const newPublisher = (b: ServiceBus | null = bus) => new OdwPublisher(b, logger as unknown as Logger, registry);
-
 	describe('publish', () => {
 		it('should skip publishing and log debug when the bus is disabled', async () => {
 			await newPublisher(null).publish('applicationUpdate', entity as never);

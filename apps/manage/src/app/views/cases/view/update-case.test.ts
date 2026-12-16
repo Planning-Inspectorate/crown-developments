@@ -516,6 +516,7 @@ describe('case details', () => {
 				},
 				crownDevelopment: {
 					update: mock.fn(),
+					findMany: mock.fn(() => []),
 					findUnique: mock.fn(() => ({
 						id: 'parent-case-id',
 						siteAddressId: 'existing-address-1',
@@ -584,6 +585,7 @@ describe('case details', () => {
 				},
 				crownDevelopment: {
 					update: mock.fn(),
+					findMany: mock.fn(() => []),
 					findUnique: mock.fn(() => ({
 						id: 'child-lbc-case-id',
 						linkedParentId: 'parent-case-id',
@@ -650,6 +652,7 @@ describe('case details', () => {
 				},
 				crownDevelopment: {
 					update: mock.fn(),
+					findMany: mock.fn(() => []),
 					findUnique: mock.fn(() => ({
 						id: 'child-lbc-case-id',
 						linkedParentId: 'parent-case-id',
@@ -716,6 +719,7 @@ describe('case details', () => {
 				},
 				crownDevelopment: {
 					update: mock.fn(),
+					findMany: mock.fn(() => []),
 					findUnique: mock.fn(() => ({
 						id: 'parent-case-id',
 						siteAddressId: null,
@@ -770,6 +774,382 @@ describe('case details', () => {
 			const childUpdate = (mockDb.crownDevelopment.update.mock.calls[1] as any).arguments[0];
 			assert.strictEqual(parentUpdate.data?.SiteAddress?.connect?.id, 'new-address-1');
 			assert.strictEqual(childUpdate.data?.SiteAddress?.connect?.id, 'new-address-1');
+		});
+
+		type TestAddress = {
+			id: string;
+			line1: string;
+			line2: string | null;
+			townCity: string;
+			county: string | null;
+			postcode: string;
+		};
+
+		const makeAddress = (id: string, overrides: Partial<TestAddress> = {}): TestAddress => ({
+			id,
+			line1: '123 Shared Street',
+			line2: null,
+			townCity: 'London',
+			county: null,
+			postcode: 'SW1A 1AA',
+			...overrides
+		});
+
+		const siteAddressAnswers = (address: TestAddress) => ({
+			siteAddress: {
+				addressLine1: address.line1,
+				addressLine2: address.line2,
+				townCity: address.townCity,
+				county: address.county,
+				postcode: address.postcode
+			}
+		});
+
+		/**
+		 * Builds updateCase with an ODW publisher mock. findUnique returns `before` for the initial
+		 * read and `after` for the post-update read used to collect newly created addresses.
+		 */
+		const buildOdwUpdateCase = <Db extends { crownDevelopment: Record<string, unknown> }>({
+			before,
+			after,
+			db
+		}: {
+			before: object;
+			after: object;
+			db: Db;
+		}) => {
+			const logger = mockLogger();
+			const publish = mock.fn(async () => {});
+			let findUniqueCalls = 0;
+			const mockDb = {
+				...db,
+				$transaction: mock.fn(),
+				crownDevelopment: {
+					update: mock.fn((_args: Prisma.CrownDevelopmentUpdateArgs) => ({})),
+					...db.crownDevelopment,
+					findUnique: mock.fn(() => (findUniqueCalls++ === 0 ? before : after))
+				}
+			};
+			makeTransactionInteractive(mockDb);
+			const updateCase = buildUpdateCase({
+				db: mockDb,
+				logger,
+				odwPublisher: { publish, isLive: true },
+				isAuditLive: false
+			});
+			return { updateCase, publish, logger, mockDb };
+		};
+
+		const assertNothingPublished = ({
+			publish,
+			logger
+		}: Pick<ReturnType<typeof buildOdwUpdateCase>, 'publish' | 'logger'>) => {
+			assert.strictEqual(publish.mock.callCount(), 0);
+			assert.strictEqual(logger.error.mock.callCount(), 0);
+		};
+
+		it('should not publish an address create to ODW when a child reuses its parent address', async () => {
+			const address = makeAddress('shared-address');
+			const child = {
+				id: 'child-case-id',
+				reference: 'CROWN/2026/0000001',
+				siteAddressId: null,
+				SiteAddress: null,
+				linkedParentId: 'parent-case-id',
+				ParentCrownDevelopment: {
+					id: 'parent-case-id',
+					reference: 'CROWN/2026/0000002',
+					siteAddressId: address.id,
+					SiteAddress: address
+				},
+				ChildrenCrownDevelopment: []
+			};
+			const odw = buildOdwUpdateCase({
+				before: child,
+				after: { ...child, siteAddressId: address.id, SiteAddress: address },
+				db: {
+					address: { update: mock.fn(() => address) },
+					crownDevelopment: {
+						findMany: mock.fn(() => [child, child.ParentCrownDevelopment])
+					}
+				}
+			});
+
+			await odw.updateCase(
+				makeSaveParams(buildMockReq({ params: { id: child.id } }), buildMockRes(), {
+					answers: siteAddressAnswers(address)
+				})
+			);
+
+			assertNothingPublished(odw);
+		});
+
+		it('should not publish existing organisation or contact addresses to ODW when linking a parent agent', async () => {
+			const address = makeAddress('existing-agent-address', { line1: '123 Agent Street' });
+			const agentLink = {
+				role: ORGANISATION_ROLES_ID.AGENT,
+				organisationId: 'agent-org',
+				Organisation: {
+					id: 'agent-org',
+					name: 'Existing agent',
+					addressId: address.id,
+					Address: address,
+					OrganisationToContact: [{ Contact: { id: 'contact-1', Address: { ...address, id: 'contact-address' } } }]
+				}
+			};
+			const before = {
+				id: 'child-case-id',
+				reference: 'CROWN/2026/0000001',
+				linkedParentId: 'parent-case-id',
+				Organisations: []
+			};
+			const parent = {
+				id: 'parent-case-id',
+				reference: 'CROWN/2026/0000002',
+				Organisations: [agentLink]
+			};
+			const after = { ...before, Organisations: [agentLink] };
+			const odw = buildOdwUpdateCase({
+				before,
+				after,
+				db: {
+					organisation: { create: mock.fn(), update: mock.fn() },
+					crownDevelopmentToOrganisation: { create: mock.fn() },
+					crownDevelopment: {
+						findMany: mock.fn((_args: Prisma.CrownDevelopmentFindManyArgs) => [before, parent])
+					}
+				}
+			});
+			await odw.updateCase(
+				makeSaveParams(buildMockReq({ params: { id: before.id } }), buildMockRes(), {
+					answers: { agentOrganisationName: 'Renamed agent' }
+				})
+			);
+
+			assertNothingPublished(odw);
+		});
+
+		const makeNewSharedSiteAddressSave = () => {
+			const address = makeAddress('new-address-1', {
+				line1: '789 New Street',
+				line2: 'Floor 2',
+				townCity: 'Birmingham',
+				county: 'West Midlands',
+				postcode: 'B1 1AA'
+			});
+			const before = {
+				id: 'parent-case-id',
+				reference: 'CROWN/2026/0000001',
+				siteAddressId: null,
+				SiteAddress: null,
+				ChildrenCrownDevelopment: [{ id: 'child-case-id', siteAddressId: null }],
+				Organisations: []
+			};
+			const after = { ...before, SiteAddress: address };
+			const odw = buildOdwUpdateCase({
+				before,
+				after,
+				db: {
+					address: { create: mock.fn(() => address) },
+					crownDevelopment: {
+						findMany: mock.fn(() => [before, { id: 'child-case-id', SiteAddress: null }])
+					}
+				}
+			});
+			const save = () =>
+				odw.updateCase(
+					makeSaveParams(buildMockReq({ params: { id: before.id } }), buildMockRes({ siteAddressId: null }), {
+						answers: siteAddressAnswers(address)
+					})
+				);
+
+			return { ...odw, save };
+		};
+
+		it('should publish the new shared site address to ODW after the transaction commits', async () => {
+			const timeline: string[] = [];
+			const { save, publish, mockDb } = makeNewSharedSiteAddressSave();
+			publish.mock.mockImplementation(async () => {
+				timeline.push('published');
+			});
+			mockDb.$transaction.mock.mockImplementation(async (callback: any) => {
+				const result = await callback(mockDb);
+				timeline.push('committed');
+				return result;
+			});
+
+			await save();
+
+			assert.deepStrictEqual(timeline, ['committed', 'published']);
+			assert.strictEqual(publish.mock.calls[0].arguments[0], 'address');
+			assert.strictEqual(publish.mock.calls[0].arguments[1].address.id, 'new-address-1');
+			assert.strictEqual(publish.mock.calls[0].arguments[2], 'create');
+		});
+
+		it('should not publish the new shared site address to ODW when the transaction rolls back', async () => {
+			const { save, publish, mockDb } = makeNewSharedSiteAddressSave();
+			mockDb.$transaction.mock.mockImplementation(async (callback: any) => {
+				await callback(mockDb);
+				throw new Error('Commit failed');
+			});
+
+			await assert.rejects(save, /Commit failed/);
+
+			assert.strictEqual(publish.mock.callCount(), 0);
+		});
+
+		it('should publish a new address to ODW for an existing agent after the transaction commits', async () => {
+			const address = makeAddress('new-agent-address', { line2: '', county: '' });
+			const agentLink = {
+				role: ORGANISATION_ROLES_ID.AGENT,
+				organisationId: 'agent-org',
+				Organisation: {
+					id: 'agent-org',
+					name: 'Existing agent',
+					addressId: null,
+					Address: null,
+					OrganisationToContact: []
+				}
+			};
+			const before = {
+				id: 'case-id',
+				reference: 'CROWN/2026/0000001',
+				ChildrenCrownDevelopment: [],
+				Organisations: [agentLink]
+			};
+			const timeline: string[] = [];
+			let addressCreated = false;
+			const logger = mockLogger();
+			const publish = mock.fn(async () => {
+				timeline.push('published');
+			});
+			const mockDb = {
+				$transaction: mock.fn(),
+				organisation: {
+					update: mock.fn((args: Prisma.OrganisationUpdateArgs) => {
+						assert.deepStrictEqual(args.where, { id: 'agent-org' });
+						const addressUpdate = args.data.Address;
+						assert.ok(addressUpdate?.upsert);
+						assert.deepStrictEqual(addressUpdate.upsert.create, {
+							line1: address.line1,
+							line2: address.line2,
+							townCity: address.townCity,
+							county: address.county,
+							postcode: address.postcode
+						});
+						addressCreated = true;
+						timeline.push('updated');
+					})
+				},
+				crownDevelopment: {
+					update: mock.fn(),
+					findUnique: mock.fn((args: Prisma.CrownDevelopmentFindUniqueArgs) => {
+						const organisations = args.include?.Organisations;
+						const organisation = typeof organisations === 'object' && organisations.include?.Organisation;
+						const includesAddress = typeof organisation === 'object' && organisation.include?.Address === true;
+						if (!addressCreated || !includesAddress) return before;
+						return {
+							...before,
+							Organisations: [
+								{ ...agentLink, Organisation: { ...agentLink.Organisation, addressId: address.id, Address: address } }
+							]
+						};
+					})
+				}
+			};
+			mockDb.$transaction.mock.mockImplementation(async (callback: any) => {
+				const result = await callback(mockDb);
+				timeline.push('committed');
+				return result;
+			});
+			const updateCase = buildUpdateCase({
+				db: mockDb,
+				logger,
+				odwPublisher: { isLive: true, publish },
+				isAuditLive: false
+			});
+
+			await updateCase(
+				makeSaveParams(buildMockReq({ params: { id: before.id } }), buildMockRes(), {
+					answers: { agentOrganisationAddress: siteAddressAnswers(address).siteAddress }
+				})
+			);
+
+			assert.strictEqual(mockDb.organisation.update.mock.callCount(), 1);
+			assert.strictEqual(mockDb.crownDevelopment.findUnique.mock.callCount(), 2);
+			assert.deepStrictEqual(timeline, ['updated', 'committed', 'published']);
+			assert.strictEqual(publish.mock.callCount(), 1);
+			assert.deepStrictEqual(publish.mock.calls[0].arguments, [
+				'address',
+				{
+					address,
+					caseId: before.id,
+					caseReference: before.reference,
+					caseType: 'Crown Development Application',
+					addressType: 'organisation'
+				},
+				'create'
+			]);
+		});
+
+		it('should not refetch the case for ODW address events on a scalar-only edit', async () => {
+			const before = {
+				id: 'case-id',
+				reference: 'CROWN/2026/0000001',
+				siteAddressId: null,
+				SiteAddress: null,
+				ChildrenCrownDevelopment: []
+			};
+			const odw = buildOdwUpdateCase({ before, after: before, db: { crownDevelopment: {} } });
+
+			await odw.updateCase(
+				makeSaveParams(buildMockReq({ params: { id: before.id } }), buildMockRes(), {
+					answers: { lpaReference: 'LPA-123' }
+				})
+			);
+
+			assert.strictEqual(odw.mockDb.crownDevelopment.findUnique.mock.callCount(), 1);
+			assertNothingPublished(odw);
+		});
+
+		it('should retain linked organisation planning reads when updating a linked case', async () => {
+			const logger = mockLogger();
+			const publish = mock.fn(async () => {});
+			const before = {
+				id: 'case-1',
+				linkedParentId: 'parent-case-1',
+				ChildrenCrownDevelopment: [],
+				Organisations: []
+			};
+			const mockDb = {
+				$transaction: mock.fn(),
+				organisation: { create: mock.fn(() => ({ id: 'agent-org' })) },
+				crownDevelopmentToOrganisation: { create: mock.fn() },
+				crownDevelopment: {
+					findUnique: mock.fn(() => before),
+					findMany: mock.fn(() => [before, { id: 'parent-case-1', Organisations: [] }]),
+					update: mock.fn(() => ({}))
+				}
+			};
+			makeTransactionInteractive(mockDb);
+			const updateCase = buildUpdateCase({
+				db: mockDb,
+				logger,
+				odwPublisher: { publish },
+				isAuditLive: false
+			});
+
+			await updateCase(
+				makeSaveParams(buildMockReq(), buildMockRes(), {
+					answers: { agentOrganisationName: 'New agent' }
+				})
+			);
+
+			assert.strictEqual(mockDb.crownDevelopment.findUnique.mock.callCount(), 2);
+			assert.strictEqual(mockDb.crownDevelopment.findMany.mock.callCount(), 1);
+			assert.strictEqual(mockDb.organisation.create.mock.callCount(), 1);
+			assert.strictEqual(mockDb.crownDevelopmentToOrganisation.create.mock.callCount(), 2);
+			assert.strictEqual(publish.mock.callCount(), 0);
 		});
 
 		it('should update site address normally for a single case without linked cases', async () => {
