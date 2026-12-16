@@ -118,6 +118,11 @@ export const S62A_SHARED_DETAILS_VIEW_INCLUDE = {
 	Reader: true,
 	PreApplicationCase: {
 		select: { id: true, reference: true }
+	},
+	// Every case that shares these details: the case itself and, for a connected application, the other case
+	Cases: {
+		select: { id: true, reference: true },
+		orderBy: { reference: 'asc' }
 	}
 } as const satisfies Prisma.S62aSharedCaseDetailsInclude;
 
