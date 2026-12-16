@@ -1,6 +1,6 @@
 import { describe, it, mock } from 'node:test';
 import assert from 'node:assert';
-import { buildSaveController, toCreateInput, generateS62aReference } from './save.ts';
+import { buildSaveController, buildSuccessController, toCreateInput, generateS62aReference } from './save.ts';
 import {
 	PRE_APPLICATION_ADVICE_ID,
 	PRE_APPLICATION_OR_APPLICATION_ID
@@ -13,6 +13,8 @@ import { mockLogger } from '@planning-inspectorate/core/testing';
 import type { AuditEntry } from '@pins/crowndev-lib/audit/index.ts';
 import { SHARED_AUDIT_ACTIONS } from '@pins/crowndev-lib/audit/shared-actions.ts';
 import { CASE_DATA_MODEL, type CaseDataModel } from '@pins/crowndev-lib/util/types.ts';
+import { APPLICATION_SUB_TYPE_ID, APPLICATION_TYPE_ID } from '@pins/crowndev-database/src/seed/data-static.ts';
+import { JOURNEY_ID } from './journey.ts';
 
 describe('S62A Save Controller Module', () => {
 	describe('generateS62aReference', () => {
@@ -524,6 +526,287 @@ describe('S62A Save Controller Module', () => {
 
 				assert.strictEqual(redirect.mock.callCount(), 1);
 				assert.strictEqual(redirect.mock.calls[0].arguments[0], '/s62a/cases/create-a-case/success');
+			});
+		});
+		describe('connected application', () => {
+			const connectedAnswers: S62aCreateCaseAnswers = {
+				applicationType: APPLICATION_TYPE_ID.PLANNING_AND_LISTED_BUILDING_CONSENT,
+				lpaId: 'lpa-123',
+				developmentDescription: 'Alterations to a listed building',
+				expectedSubmissionDate: '2026-02-01T00:00:00.000Z',
+				notificationReceivedDate: '2026-01-10T00:00:00.000Z',
+				hasAgent: 'no',
+				siteAddress: { addressLine1: '1 High Street', townCity: 'Bristol', postcode: 'BS1 1AA' },
+				applicationPhase: PRE_APPLICATION_OR_APPLICATION_ID.APPLICATION,
+				preApplicationAdviceId: PRE_APPLICATION_ADVICE_ID.PINS,
+				preApplicationCaseId: 'pre-app-1'
+			} as S62aCreateCaseAnswers;
+
+			const year = new Date().getFullYear();
+			const expectedReference = `S62A/${year}/0000001`;
+
+			type CreateArgs = { data: Record<string, unknown> };
+
+			function mockConnectedService() {
+				let createdCount = 0;
+				const create = mock.fn(async (_args: CreateArgs) => {
+					createdCount++;
+					return {
+						id: createdCount === 1 ? 'planning-case-id' : 'lbc-case-id',
+						sharedDetailsId: createdCount === 1 ? 'shared-details-1' : 'unused-shared-details',
+						s62aStatusId: 'new'
+					};
+				});
+				// The reference lookup finds no cases this year; the pre-application is linkable
+				const findFirst = mock.fn(async (args: { where: Record<string, unknown> }) =>
+					'reference' in args.where ? null : { id: 'pre-app-1' }
+				);
+				const folderCreate = mock.fn(async (_args: { data: { s62aCaseId?: string } }) => ({ id: 'folder-id' }));
+				const recordMany = mock.fn<(entries: AuditEntry[], dataModel: CaseDataModel) => Promise<void>>(async () => {});
+
+				const $tx = {
+					s62aCase: { findFirst, create, findMany: mock.fn(async () => []) },
+					folder: { create: folderCreate }
+				};
+				const service = {
+					db: { $transaction: mock.fn(async (cb: (tx: unknown) => unknown) => cb($tx)) },
+					audit: { recordMany },
+					logger: mockLogger()
+				} as unknown as ManageService;
+
+				return { service, create, findFirst, folderCreate, recordMany };
+			}
+
+			function mockReqRes(answers: S62aCreateCaseAnswers) {
+				const req = {
+					baseUrl: '/s62a/cases/create-a-case',
+					session: { account: { localAccountId: 'user-1' } }
+				} as unknown as Request;
+				const redirect = mock.fn();
+				const res = { locals: { journeyResponse: { answers } }, redirect } as unknown as Response;
+				return { req, res, redirect };
+			}
+
+			const createdData = (create: ReturnType<typeof mockConnectedService>['create']) =>
+				create.mock.calls.map((call) => call.arguments[0].data);
+
+			it('creates a planning permission case and an LBC case', async () => {
+				const { service, create } = mockConnectedService();
+				const { req, res } = mockReqRes(connectedAnswers);
+
+				await buildSaveController(service)(req, res, () => {});
+
+				const [planningCase, lbcCase] = createdData(create);
+				assert.strictEqual(create.mock.callCount(), 2);
+				assert.strictEqual(planningCase.reference, expectedReference);
+				assert.deepStrictEqual(planningCase.SubType, {
+					connect: { id: APPLICATION_SUB_TYPE_ID.PLANNING_PERMISSION }
+				});
+				assert.strictEqual(lbcCase.reference, `${expectedReference}/LBC`);
+				assert.deepStrictEqual(lbcCase.SubType, {
+					connect: { id: APPLICATION_SUB_TYPE_ID.LISTED_BUILDING_CONSENT }
+				});
+			});
+
+			it("connects the LBC case to the planning permission case's shared details", async () => {
+				const { service, create } = mockConnectedService();
+				const { req, res } = mockReqRes(connectedAnswers);
+
+				await buildSaveController(service)(req, res, () => {});
+
+				const [planningCase, lbcCase] = createdData(create);
+				assert.ok((planningCase.SharedDetails as { create?: unknown }).create);
+				assert.deepStrictEqual(lbcCase.SharedDetails, { connect: { id: 'shared-details-1' } });
+			});
+
+			it('creates the shared details once, with the shared answers', async () => {
+				const { service, create } = mockConnectedService();
+				const { req, res } = mockReqRes(connectedAnswers);
+
+				await buildSaveController(service)(req, res, () => {});
+
+				const [planningCase, lbcCase] = createdData(create);
+				const sharedDetails = (planningCase.SharedDetails as { create: Record<string, unknown> }).create;
+				assert.strictEqual(sharedDetails.description, 'Alterations to a listed building');
+				assert.deepStrictEqual(sharedDetails.Lpa, { connect: { id: 'lpa-123' } });
+				assert.ok(sharedDetails.SiteAddress);
+				assert.deepStrictEqual(sharedDetails.PreApplicationCase, { connect: { id: 'pre-app-1' } });
+
+				// The LBC case only connects to them
+				assert.deepStrictEqual(Object.keys(lbcCase.SharedDetails as object), ['connect']);
+			});
+
+			it('gives the LBC case its own copy of the fields that belong to each case', async () => {
+				const { service, create } = mockConnectedService();
+				const { req, res } = mockReqRes(connectedAnswers);
+
+				await buildSaveController(service)(req, res, () => {});
+
+				const [planningCase, lbcCase] = createdData(create);
+				for (const ownField of ['Type', 'ApplicationPhase', 'S62aStatus', 'expectedSubmissionDate']) {
+					assert.deepStrictEqual(lbcCase[ownField], planningCase[ownField], ownField);
+				}
+				assert.deepStrictEqual(lbcCase.S62aDates, {
+					create: { notificationReceivedDate: new Date('2026-01-10T00:00:00.000Z') }
+				});
+			});
+
+			it('creates the LBC case with no fee', async () => {
+				const { service, create } = mockConnectedService();
+				const { req, res } = mockReqRes(connectedAnswers);
+
+				await buildSaveController(service)(req, res, () => {});
+
+				const [planningCase, lbcCase] = createdData(create);
+				assert.deepStrictEqual(lbcCase.S62aFees, { create: { hasApplicationFee: false } });
+				assert.strictEqual(planningCase.S62aFees, undefined);
+			});
+
+			it('checks the pre-application can be linked once, for the planning permission case', async () => {
+				const { service, findFirst } = mockConnectedService();
+				const { req, res } = mockReqRes(connectedAnswers);
+
+				await buildSaveController(service)(req, res, () => {});
+
+				const linkableChecks = findFirst.mock.calls.filter((call) => !('reference' in call.arguments[0].where));
+				assert.strictEqual(linkableChecks.length, 1);
+			});
+
+			it('creates folders for both cases', async () => {
+				const { service, folderCreate } = mockConnectedService();
+				const { req, res } = mockReqRes(connectedAnswers);
+
+				await buildSaveController(service)(req, res, () => {});
+
+				const caseIds = new Set(folderCreate.mock.calls.map((call) => call.arguments[0].data.s62aCaseId));
+				assert.deepStrictEqual([...caseIds].sort(), ['lbc-case-id', 'planning-case-id']);
+			});
+
+			it('records each case being created in its own history', async () => {
+				const { service, recordMany } = mockConnectedService();
+				const { req, res } = mockReqRes(connectedAnswers);
+
+				await buildSaveController(service)(req, res, () => {});
+
+				assert.deepStrictEqual(recordMany.mock.calls[0].arguments[0], [
+					{
+						caseId: 'planning-case-id',
+						userId: 'user-1',
+						action: SHARED_AUDIT_ACTIONS.CASE_CREATED,
+						metadata: { reference: expectedReference }
+					},
+					{
+						caseId: 'lbc-case-id',
+						userId: 'user-1',
+						action: SHARED_AUDIT_ACTIONS.CASE_CREATED,
+						metadata: { reference: `${expectedReference}/LBC` }
+					}
+				]);
+			});
+
+			it('saves both cases to the session for the success page', async () => {
+				const { service } = mockConnectedService();
+				const { req, res, redirect } = mockReqRes(connectedAnswers);
+
+				await buildSaveController(service)(req, res, () => {});
+
+				assert.deepStrictEqual((req.session as unknown as { forms: Record<string, unknown> }).forms[JOURNEY_ID], {
+					id: 'planning-case-id',
+					status: 'New',
+					reference: expectedReference,
+					lbcId: 'lbc-case-id',
+					lbcReference: `${expectedReference}/LBC`
+				});
+				assert.strictEqual(redirect.mock.calls[0].arguments[0], '/s62a/cases/create-a-case/success');
+			});
+
+			it('creates a single case for a pre-application with this type', async () => {
+				const { service, create } = mockConnectedService();
+				const { req, res } = mockReqRes({
+					...connectedAnswers,
+					applicationPhase: PRE_APPLICATION_OR_APPLICATION_ID.PRE_APPLICATION,
+					preApplicationAdviceId: undefined,
+					preApplicationCaseId: undefined
+				});
+
+				await buildSaveController(service)(req, res, () => {});
+
+				const [preApplicationCase] = createdData(create);
+				assert.strictEqual(create.mock.callCount(), 1);
+				assert.strictEqual(preApplicationCase.SubType, undefined);
+			});
+
+			it('creates a single case for any other type', async () => {
+				const { service, create } = mockConnectedService();
+				const { req, res } = mockReqRes({
+					...connectedAnswers,
+					applicationType: APPLICATION_TYPE_ID.PLANNING_PERMISSION
+				});
+
+				await buildSaveController(service)(req, res, () => {});
+
+				const [planningCase] = createdData(create);
+				assert.strictEqual(create.mock.callCount(), 1);
+				assert.strictEqual(planningCase.SubType, undefined);
+				assert.strictEqual(
+					(req.session as unknown as { forms: Record<string, Record<string, unknown>> }).forms[JOURNEY_ID].lbcId,
+					undefined
+				);
+			});
+		});
+
+		describe('success page', () => {
+			function successReqRes(sessionData: Record<string, unknown>) {
+				const req = { session: { forms: { [JOURNEY_ID]: sessionData } } } as unknown as Request;
+				const render = mock.fn();
+				const res = { render } as unknown as Response;
+				return { req, res, render };
+			}
+
+			it('shows both cases of a connected application', () => {
+				const { req, res, render } = successReqRes({
+					id: 'planning-case-id',
+					status: 'New',
+					reference: 'S62A/2026/0000001',
+					lbcId: 'lbc-case-id',
+					lbcReference: 'S62A/2026/0000001/LBC'
+				});
+
+				buildSuccessController()(req, res, () => {});
+
+				assert.deepStrictEqual(render.mock.calls[0].arguments[1], {
+					reference: 'S62A/2026/0000001',
+					caseStatus: 'New',
+					caseListUrl: '/s62a/cases',
+					caseDetailsUrl: '/s62a/cases/planning-case-id',
+					lbcCase: { reference: 'S62A/2026/0000001/LBC', caseDetailsUrl: '/s62a/cases/lbc-case-id' }
+				});
+			});
+
+			it('shows a single case as before', () => {
+				const { req, res, render } = successReqRes({
+					id: 'case-id',
+					status: 'New',
+					reference: 'S62A/2026/0000002'
+				});
+
+				buildSuccessController()(req, res, () => {});
+
+				assert.strictEqual(render.mock.calls[0].arguments[1].lbcCase, undefined);
+				assert.strictEqual(render.mock.calls[0].arguments[1].caseDetailsUrl, '/s62a/cases/case-id');
+			});
+
+			it('errors if only part of the LBC case was saved', () => {
+				const { req, res } = successReqRes({
+					id: 'planning-case-id',
+					status: 'New',
+					reference: 'S62A/2026/0000001',
+					lbcId: 'lbc-case-id'
+				});
+
+				assert.throws(() => buildSuccessController()(req, res, () => {}), {
+					message: 'Connected application LBC case ID or reference missing'
+				});
 			});
 		});
 	});
