@@ -23,10 +23,17 @@ type AddressPublisher = Pick<OdwPublisher<ManageMessageRegistry>, 'publish'>;
 /**
  * Collects all new addresses from a list of Crown Development cases, comparing the before and after states, and returns
  * only the unique new addresses that need to be published to the ODW.
- * The before state must include addresses from every affected linked case so reused addresses are not classified as new.
+ * Additional existing address IDs can be provided when linked cases are already loaded without their address rows.
  */
-export function collectNewCrownAddressEvents(before: CrownDevelopment[], after: CrownDevelopment[]) {
+export function collectNewCrownAddressEvents(
+	before: CrownDevelopment[],
+	after: CrownDevelopment[],
+	additionalExistingAddressIds: string[] = []
+) {
 	const existingIds = new Set(collectCrownAddressEvents(before).map(({ address }) => address.id));
+	for (const addressId of additionalExistingAddressIds) {
+		existingIds.add(addressId);
+	}
 	return uniqueAddressEvents(collectCrownAddressEvents(after).filter(({ address }) => !existingIds.has(address.id)));
 }
 
