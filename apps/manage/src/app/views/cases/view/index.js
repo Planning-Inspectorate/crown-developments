@@ -25,7 +25,8 @@ import {
 	fetchCrownPublishCase,
 	unpublishCrownCase,
 	fetchCrownUnpublishCase,
-	answerValidation
+	answerValidation,
+	withCrownUpdatePublication
 } from './publish.ts';
 import { CROWN_AUDIT_TEMPLATES } from '../audit/actions.ts';
 
@@ -46,11 +47,15 @@ export function createRoutes(service) {
 	const publishCase = createCasePublishRoutes(
 		service,
 		buildGetJourneyMiddleware,
-		publishCrownCase,
+		withCrownUpdatePublication(service, publishCrownCase),
 		fetchCrownPublishCase,
 		answerValidation
 	);
-	const unpublishCase = createCaseUnpublishRoutes(service, unpublishCrownCase, fetchCrownUnpublishCase);
+	const unpublishCase = createCaseUnpublishRoutes(
+		service,
+		withCrownUpdatePublication(service, unpublishCrownCase),
+		fetchCrownUnpublishCase
+	);
 	const applicationUpdates = createApplicationUpdatesRoutes(service);
 	const getJourneyResponse = buildGetJourneyResponseFromSession(JOURNEY_ID);
 	const deleteManageListItemOnConfirmRemove = asyncHandler(buildDeleteManageListItemOnConfirmRemove(service));
