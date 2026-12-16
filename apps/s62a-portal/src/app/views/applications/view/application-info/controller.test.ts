@@ -3,6 +3,8 @@ import { describe, it } from 'node:test';
 import { buildApplicationInformationPage } from './controller.ts';
 import type { S62APortalService } from '#service';
 import { nestSharedDetails } from '@pins/crowndev-lib/testing/s62a-shared-details.ts';
+import { APPLICATION_SUB_TYPE_ID } from '@pins/crowndev-database/src/seed/data-static.ts';
+import { configureNunjucks } from '../../../../nunjucks.ts';
 
 describe('buildApplicationInformationPage', () => {
 	const validUuid = '123e4567-e89b-12d3-a456-426614174000';
@@ -215,5 +217,94 @@ describe('buildApplicationInformationPage', () => {
 				isCurrentStage: false
 			}
 		]);
+	});
+
+	describe('connected application banner', () => {
+		const lbcId = '223e4567-e89b-12d3-a456-426614174000';
+		const caseFor = (id: string, subTypeId: string, publishedCases: { id: string }[]) =>
+			nestSharedDetails({
+				id,
+				reference: id === validUuid ? 'S62A/2026/0000001' : 'S62A/2026/0000001/LBC',
+				subTypeId,
+				stageId: 'consultation',
+				S62aDates: { withdrawnDate: null },
+				Type: { name: 'Planning permission and listed building consent' },
+				Lpa: { name: 'Local Authority' },
+				SecondaryLpa: null,
+				S62aToApplicants: [],
+				ApplicantType: { name: 'Agent' },
+				SiteAddress: { line1: '123 Fake Street' },
+				Procedure: { name: 'Written representations' },
+				Cases: publishedCases
+			});
+
+		async function renderPage(context: any, dbCase: unknown, id = validUuid) {
+			const findUnique = context.mock.fn(async () => dbCase);
+			const service = { db: { s62aCase: { findUnique } } } as unknown as S62APortalService;
+			const req = { params: { applicationId: id }, originalUrl: `/applications/${id}/application-information` } as any;
+			const res = { status: context.mock.fn(() => res), render: context.mock.fn(), send: context.mock.fn() } as any;
+			await buildApplicationInformationPage(service)(req, res, context.mock.fn() as any);
+			return { findUnique, payload: res.render.mock.calls[0].arguments[1] };
+		}
+
+		it('shows an important banner linking the planning permission case to the LBC case (Scenario 1)', async (context) => {
+			const { payload } = await renderPage(
+				context,
+				caseFor(validUuid, APPLICATION_SUB_TYPE_ID.PLANNING_PERMISSION, [{ id: validUuid }, { id: lbcId }])
+			);
+
+			assert.deepStrictEqual(payload.banner, {
+				type: 'info',
+				html: `<p class="govuk-notification-banner__heading">This application is connected to a <a href="/applications/${lbcId}/application-information" class="govuk-link govuk-link--no-visited-state">Listed Building Consent (LBC) application</a>.</p>`
+			});
+		});
+
+		it('shows an important banner linking the LBC case to the planning permission case (Scenario 2)', async (context) => {
+			const { payload } = await renderPage(
+				context,
+				caseFor(lbcId, APPLICATION_SUB_TYPE_ID.LISTED_BUILDING_CONSENT, [{ id: validUuid }, { id: lbcId }]),
+				lbcId
+			);
+
+			assert.match(
+				payload.banner.html,
+				/connected to a <a href="\/applications\/123e4567-e89b-12d3-a456-426614174000\/application-information"[^>]*>planning permission application<\/a>\./
+			);
+		});
+
+		it('shows no banner until the other case is published', async (context) => {
+			const { payload } = await renderPage(
+				context,
+				caseFor(validUuid, APPLICATION_SUB_TYPE_ID.PLANNING_PERMISSION, [{ id: validUuid }])
+			);
+
+			assert.strictEqual(payload.banner, null);
+		});
+
+		it('only loads the published cases that share the details', async (context) => {
+			const { findUnique } = await renderPage(
+				context,
+				caseFor(validUuid, APPLICATION_SUB_TYPE_ID.PLANNING_PERMISSION, [{ id: validUuid }])
+			);
+
+			const cases = findUnique.mock.calls[0].arguments[0].include.SharedDetails.include.Cases;
+			assert.deepStrictEqual(cases.select, { id: true });
+			assert.ok(cases.where.S62aDates.publishDate.lte instanceof Date);
+			assert.deepStrictEqual(cases.where.OR, [{ publishedToLegacyGovUk: false }, { publishedToLegacyGovUk: null }]);
+		});
+
+		it('shows the banner above the page heading', async (context) => {
+			const { payload } = await renderPage(
+				context,
+				caseFor(validUuid, APPLICATION_SUB_TYPE_ID.PLANNING_PERMISSION, [{ id: validUuid }, { id: lbcId }])
+			);
+
+			const html = configureNunjucks().render('views/applications/view/application-info/view.njk', payload);
+			const bannerIndex = html.indexOf('This application is connected to a');
+			assert.ok(bannerIndex > -1, 'banner should be shown');
+			assert.match(html, /class="govuk-notification-banner"/);
+			assert.match(html, /Important/);
+			assert.ok(bannerIndex < html.indexOf('<h1 class="govuk-heading-l">'), 'banner should be above the heading');
+		});
 	});
 });

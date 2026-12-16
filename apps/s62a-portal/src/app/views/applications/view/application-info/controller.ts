@@ -16,6 +16,9 @@ import { getHaveYourSayDeadline, getHaveYourSayStatus } from '@pins/crowndev-lib
 import { s62aCaseToViewModel, type S62aCaseWithRelations } from '../view-model.ts';
 import { tabText } from '../view-model.ts';
 import { buildApplicationStages } from './application-stage/controller.ts';
+import { BannerBuilder } from '@pins/crowndev-lib/views/banner/banner-builder.ts';
+import { buildPublishedWhere } from '../../list/search.ts';
+import { getConnectedApplicationBannerLink } from './connected-application.ts';
 
 export function buildApplicationInformationPage(service: S62APortalService): AsyncRequestHandler {
 	const { db } = service;
@@ -48,7 +51,13 @@ export function buildApplicationInformationPage(service: S62APortalService): Asy
 							SiteAddress: true,
 							Procedure: true,
 							S62aEvent: true,
-							S62aSharedDates: true
+							S62aSharedDates: true,
+							// For a connected application (planning permission + LBC), the published cases sharing these details
+							Cases: {
+								where: buildPublishedWhere(new Date()),
+								select: { id: true },
+								orderBy: { reference: 'asc' }
+							}
 						}
 					}
 				}
@@ -87,6 +96,18 @@ export function buildApplicationInformationPage(service: S62APortalService): Asy
 
 		const contactEmail = s62aFields.isMajor ? service.majorContactEmail : service.nonMajorContactEmail;
 
+		const bannerBuilder = new BannerBuilder();
+		// We cast here because we know it will include the published cases sharing the details
+		const { SharedDetails } = s62aCase as unknown as { SharedDetails: { Cases: { id: string }[] } };
+		const connectedApplicationLink = getConnectedApplicationBannerLink({
+			id: s62aCase.id,
+			subTypeId: s62aCase.subTypeId,
+			publishedCases: SharedDetails.Cases
+		});
+		if (connectedApplicationLink) {
+			bannerBuilder.addLinkedCase(connectedApplicationLink);
+		}
+
 		return res.render('views/applications/view/application-info/view.njk', {
 			pageCaption: reference,
 			pageTitle: 'Application information',
@@ -103,7 +124,8 @@ export function buildApplicationInformationPage(service: S62APortalService): Asy
 			currentStage: stagesItems.getCurrentStage(),
 			applicationStages: stagesItems.stages,
 			haveYourSayDeadline: getHaveYourSayDeadline(haveYourSayPeriod),
-			contactEmail
+			contactEmail,
+			banner: bannerBuilder.build()
 		});
 	};
 }
