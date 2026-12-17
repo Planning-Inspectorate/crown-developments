@@ -119,7 +119,9 @@ describe('have your say questions', () => {
 			]);
 		});
 		it('should be mandatory', async () => {
-			assert.deepStrictEqual(await validationErrors(question, {}), ['Select yes if there are any attachments']);
+			assert.deepStrictEqual(await validationErrors(question, {}), [
+				'Select yes if you have attachments to upload first'
+			]);
 		});
 	});
 
@@ -269,7 +271,9 @@ describe('have your say questions', () => {
 		it('should use the Myself attachments question', async () => {
 			const question = questions.submitterHasAttachments;
 			assert.strictEqual(question.question, 'Have you got attachments to support your comment?');
-			assert.deepStrictEqual(await validationErrors(question, {}), ['Select yes if there are any attachments']);
+			assert.deepStrictEqual(await validationErrors(question, {}), [
+				'Select yes if you have attachments to upload first'
+			]);
 		});
 	});
 
