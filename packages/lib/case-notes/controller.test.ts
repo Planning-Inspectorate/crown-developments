@@ -330,7 +330,7 @@ describe('buildFetchCaseNotesMiddleware', () => {
 		const service = { db: mockDb, logger, getEntraClient: mock.fn(), entraGroupIds: {} } as unknown as CaseNotesService;
 		const handler = buildFetchCaseNotesMiddleware(service, 'crown');
 		const mockReq = { params: { id: 'crown-1' } };
-		const mockRes = { status: () => mockRes, render: () => { } };
+		const mockRes = { status: () => mockRes, render: () => {} };
 
 		await assert.rejects(async () => handler(asReq(mockReq), asRes(mockRes), mock.fn()), { message: 'DB Error' });
 	});
