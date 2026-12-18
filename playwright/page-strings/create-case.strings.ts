@@ -10,6 +10,32 @@ export const APPLICATION_STAGE = {
 	}
 } as const;
 
+export const ADVICE_REQUESTED = {
+	title: 'Has pre-application advice been requested for this case?',
+	url: 'questions/advice-requested',
+	error: 'Select if pre-application advice has been requested',
+	errorHref: '#preApplicationAdviceId',
+	inlineErrorId: 'preApplicationAdviceId-error',
+	options: {
+		pins: 'Yes - PINS',
+		council: 'Yes - Council',
+		no: 'No'
+	}
+} as const;
+
+export const PRE_APPLICATION_REFERENCE = {
+	title: 'What is the pre-application reference?',
+	error: 'Enter the pre-application reference',
+	errorHref: '#preApplicationReference',
+	inlineErrorId: 'preApplicationReference-error',
+	pins: {
+		inputId: 'preApplicationCaseId'
+	},
+	council: {
+		inputId: 'preApplicationReference'
+	}
+} as const;
+
 export const APPLICATION_CLASSIFICATION = {
 	title: 'Is this a major or non-major application?',
 	url: 'questions/major-or-non-major',
@@ -142,6 +168,7 @@ export const AGENT_ORGANISATION_NAME = {
 		}
 	}
 } as const;
+
 export const AGENT_ORGANISATION_ADDRESS = {
 	title: 'What is the address of the agent organisation?',
 	url: 'questions/agent-address',

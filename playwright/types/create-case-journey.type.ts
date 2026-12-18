@@ -4,7 +4,7 @@ import { type ApplicantUsingAgentOption } from '../page-objects/applicant-using-
 import { type ApplicationClassificationOption } from '../page-objects/application-classification.page.ts';
 import { type ApplicationTypeOption } from '../page-objects/application-type.page.ts';
 import { type SecondaryLocalPlanningAuthorityOption } from '../page-objects/secondary-planning-authority.page.ts';
-import { type ApplicationVariant } from './page-options.type.ts';
+import { type ApplicationVariant, type AdviceRequestedVariant } from './page-options.type.ts';
 
 export type TestTag = 'smoke' | 'regression';
 
@@ -23,11 +23,15 @@ type CreateCaseJourneyBase = {
 
 export type PreApplicationCreateCaseJourney = CreateCaseJourneyBase & {
 	variant: 'preApplication';
+	adviceRequested?: never;
+	preApplicationReference?: never;
 	applicationClassification?: never;
 };
 
 export type ApplicationCreateCaseJourney = CreateCaseJourneyBase & {
 	variant: 'application';
+	adviceRequested: AdviceRequestedVariant;
+	preApplicationReference?: string;
 	applicationClassification: ApplicationClassificationOption;
 };
 

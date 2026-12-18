@@ -2,8 +2,9 @@ import { type ApplicationCreateCaseJourney } from '../types/create-case-journey.
 
 export const applicationCreateCaseJourneys = [
 	{
-		name: 'Application > Major > Planning permission > No secondary LPA > No agent',
+		name: 'Application > PINS advice > Major > Planning permission > No secondary LPA > No agent',
 		variant: 'application',
+		adviceRequested: 'pins',
 		applicationClassification: 'major',
 		applicationType: 'planningPermission',
 		hasSecondaryLocalPlanningAuthority: 'no',
@@ -11,8 +12,9 @@ export const applicationCreateCaseJourneys = [
 		tags: ['smoke', 'regression']
 	},
 	{
-		name: 'Application > Non-major > Planning permission > No secondary LPA > Agent',
+		name: 'Application > Council advice > Non-major > Planning permission > No secondary LPA > Agent',
 		variant: 'application',
+		adviceRequested: 'council',
 		applicationClassification: 'nonMajor',
 		applicationType: 'planningPermission',
 		hasSecondaryLocalPlanningAuthority: 'no',
@@ -20,8 +22,9 @@ export const applicationCreateCaseJourneys = [
 		tags: ['regression']
 	},
 	{
-		name: 'Application > Major > Planning permission > Secondary LPA > No agent',
+		name: 'Application > No advice > Major > Planning permission > Secondary LPA > No agent',
 		variant: 'application',
+		adviceRequested: 'no',
 		applicationClassification: 'major',
 		applicationType: 'planningPermission',
 		hasSecondaryLocalPlanningAuthority: 'yes',
@@ -29,8 +32,9 @@ export const applicationCreateCaseJourneys = [
 		tags: ['regression']
 	},
 	{
-		name: 'Application > Non-major > Planning permission > Secondary LPA > Agent',
+		name: 'Application > Council advice > Non-major > Planning permission > Secondary LPA > Agent',
 		variant: 'application',
+		adviceRequested: 'council',
 		applicationClassification: 'nonMajor',
 		applicationType: 'planningPermission',
 		hasSecondaryLocalPlanningAuthority: 'yes',
@@ -38,8 +42,9 @@ export const applicationCreateCaseJourneys = [
 		tags: ['smoke', 'regression']
 	},
 	{
-		name: 'Application > Major > Outline planning permission with some matters reserved',
+		name: 'Application > PINS advice > Major > Outline planning permission with some matters reserved',
 		variant: 'application',
+		adviceRequested: 'pins',
 		applicationClassification: 'major',
 		applicationType: 'outlinePlanningPermissionSomeReserved',
 		hasSecondaryLocalPlanningAuthority: 'no',
@@ -47,8 +52,9 @@ export const applicationCreateCaseJourneys = [
 		tags: ['regression']
 	},
 	{
-		name: 'Application > Non-major > Outline planning permission with all matters reserved',
+		name: 'Application > No advice > Non-major > Outline planning permission with all matters reserved',
 		variant: 'application',
+		adviceRequested: 'no',
 		applicationClassification: 'nonMajor',
 		applicationType: 'outlinePlanningPermissionAllReserved',
 		hasSecondaryLocalPlanningAuthority: 'no',
@@ -56,8 +62,9 @@ export const applicationCreateCaseJourneys = [
 		tags: ['regression']
 	},
 	{
-		name: 'Application > Major > Approval of reserved matters following outline approval',
+		name: 'Application > Council advice > Major > Approval of reserved matters following outline approval',
 		variant: 'application',
+		adviceRequested: 'council',
 		applicationClassification: 'major',
 		applicationType: 'approvalOfReservedMatters',
 		hasSecondaryLocalPlanningAuthority: 'no',
@@ -65,8 +72,9 @@ export const applicationCreateCaseJourneys = [
 		tags: ['regression']
 	},
 	{
-		name: 'Application > Non-major > Planning permission and listed building consent',
+		name: 'Application > No advice > Non-major > Planning permission and listed building consent',
 		variant: 'application',
+		adviceRequested: 'no',
 		applicationClassification: 'nonMajor',
 		applicationType: 'planningPermissionAndListedBuildingConsent',
 		hasSecondaryLocalPlanningAuthority: 'no',
