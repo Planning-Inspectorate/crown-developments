@@ -434,11 +434,9 @@ model S62aSharedDates {
 
   applicationReceivedDate            DateTime?
   lpaQuestionnaireSentDate           DateTime?
-  targetPublishDate                  DateTime?
   pressNoticeDate                    DateTime?
   siteNoticeByLpaDate                DateTime?
   interimFindingsDate                DateTime?
-  targetDecisionDate                 DateTime?
   extendedTargetDecisionDate         DateTime?
   recoveredDate                      DateTime?
   withdrawnDate                      DateTime?
