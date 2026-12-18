@@ -2,8 +2,193 @@ import { describe, it, mock } from 'node:test';
 import assert from 'node:assert';
 import { addSuccessBannerFromMessage, buildDeleteManageListItemOnConfirmRemove } from './delete.js';
 import { mockLogger } from '@planning-inspectorate/core/testing';
+import { casePayload } from '../../../../service/messaging/testing/crown-development.ts';
 
 describe('buildDeleteManageListItemOnConfirmRemove', () => {
+	it('should publish ODW updates for all cases affected by removal of a shared applicant contact', async () => {
+		const organisation = {
+			role: 'applicant',
+			organisationId: 'org-1',
+			Organisation: {
+				name: 'Applicant',
+				Address: null,
+				OrganisationToContact: [
+					{ Contact: { id: 'contact-1', contactPreferenceId: null, orgName: null, jobTitleOrRole: null } }
+				]
+			}
+		};
+		const before = ['case-1', 'case-2'].map((id) => ({ ...casePayload(id), Organisations: [organisation] }));
+		const after = before.map((item) => ({
+			...item,
+			Organisations: [{ ...organisation, Organisation: { ...organisation.Organisation, OrganisationToContact: [] } }]
+		}));
+		let removed = false;
+		const db = {
+			crownDevelopment: {
+				findMany: mock.fn(async () => before),
+				findUnique: mock.fn(async ({ where }) => after.find((item) => item.id === where.id))
+			},
+			organisationToContact: {
+				deleteMany: mock.fn(async () => {
+					removed = true;
+					return { count: 1 };
+				})
+			},
+			contact: { delete: mock.fn(async () => ({})) }
+		};
+		const odwPublisher = { publish: mock.fn(async () => assert.strictEqual(removed, true)) };
+		const middleware = buildDeleteManageListItemOnConfirmRemove({ db, logger: mockLogger(), odwPublisher });
+		const next = mock.fn();
+		await middleware(
+			{
+				params: {
+					id: 'case-1',
+					manageListAction: 'remove',
+					manageListItemId: 'contact-1',
+					manageListQuestion: 'confirm',
+					question: 'check-applicant-contact-details'
+				},
+				session: {}
+			},
+			{},
+			next
+		);
+		assert.strictEqual(next.mock.calls[0].arguments.length, 0);
+		assert.deepStrictEqual(
+			odwPublisher.publish.mock.calls.map((call) => call.arguments),
+			after.map((item) => ['crown-development', item, 'update'])
+		);
+	});
+
+	it('should publish ODW updates for all linked cases affected by removal of an applicant organisation', async () => {
+		const organisation = {
+			role: 'applicant',
+			organisationId: 'org-1',
+			Organisation: {
+				name: 'Applicant',
+				Address: null,
+				OrganisationToContact: []
+			}
+		};
+		const before = ['case-parent', 'case-child'].map((id) => ({
+			...casePayload(id),
+			Organisations: [organisation]
+		}));
+		const after = before.map((item) => ({ ...item, Organisations: [] }));
+		const db = {
+			crownDevelopment: {
+				findMany: mock.fn(async () => before),
+				findUnique: mock.fn(async (args) => {
+					if (args.include) return after.find((item) => item.id === args.where.id);
+					if (args.where.id === 'case-child') {
+						return { id: 'case-child', linkedParentId: 'case-parent', ChildrenCrownDevelopment: [] };
+					}
+					return {
+						id: 'case-parent',
+						linkedParentId: null,
+						ChildrenCrownDevelopment: [{ id: 'case-child' }]
+					};
+				})
+			},
+			crownDevelopmentToOrganisation: { deleteMany: mock.fn(async () => ({ count: 2 })) },
+			organisationToContact: {
+				deleteMany: mock.fn(async () => ({ count: 0 })),
+				findMany: mock.fn(async () => [])
+			},
+			organisation: {
+				findUnique: mock.fn(async () => ({ addressId: null })),
+				delete: mock.fn(async () => ({ id: 'org-1' }))
+			},
+			contact: { deleteMany: mock.fn() }
+		};
+		db.$transaction = mock.fn(async (ops) => {
+			for (const op of ops) await op;
+			return [];
+		});
+		const odwPublisher = { publish: mock.fn(async () => {}) };
+		const middleware = buildDeleteManageListItemOnConfirmRemove({
+			db,
+			logger: mockLogger(),
+			odwPublisher
+		});
+		const next = mock.fn();
+
+		await middleware(
+			{
+				params: {
+					id: 'case-child',
+					manageListAction: 'remove',
+					manageListItemId: 'org-1',
+					manageListQuestion: 'confirm',
+					question: 'check-applicant-details'
+				},
+				session: {}
+			},
+			{},
+			next
+		);
+
+		assert.deepStrictEqual(
+			odwPublisher.publish.mock.calls.map((call) => call.arguments),
+			after.map((item) => ['crown-development', item, 'update'])
+		);
+		assert.strictEqual(next.mock.calls[0].arguments.length, 0);
+	});
+
+	it('should publish ODW updates for the affected case when an agent contact is removed', async () => {
+		const organisation = {
+			role: 'agent',
+			organisationId: 'org-agent',
+			Organisation: {
+				name: 'Agent',
+				Address: null,
+				OrganisationToContact: [
+					{ Contact: { id: 'contact-agent', contactPreferenceId: null, orgName: null, jobTitleOrRole: null } }
+				]
+			}
+		};
+		const before = { ...casePayload('case-1'), Organisations: [organisation] };
+		const after = {
+			...before,
+			Organisations: [{ ...organisation, Organisation: { ...organisation.Organisation, OrganisationToContact: [] } }]
+		};
+		const db = {
+			crownDevelopment: {
+				findMany: mock.fn(async () => [before]),
+				findUnique: mock.fn(async () => after)
+			},
+			organisationToContact: { deleteMany: mock.fn(async () => ({ count: 1 })) },
+			contact: { delete: mock.fn(async () => ({})) }
+		};
+		const odwPublisher = { publish: mock.fn(async () => {}) };
+		const middleware = buildDeleteManageListItemOnConfirmRemove({
+			db,
+			logger: mockLogger(),
+			odwPublisher
+		});
+		const next = mock.fn();
+
+		await middleware(
+			{
+				params: {
+					id: 'case-1',
+					manageListAction: 'remove',
+					manageListItemId: 'contact-agent',
+					manageListQuestion: 'confirm',
+					question: 'check-agent-contact-details'
+				},
+				session: {}
+			},
+			{},
+			next
+		);
+
+		assert.deepStrictEqual(
+			odwPublisher.publish.mock.calls.map((call) => call.arguments),
+			[['crown-development', after, 'update']]
+		);
+		assert.strictEqual(next.mock.calls[0].arguments.length, 0);
+	});
 	it('should call next without deleting when not on remove confirm step', async () => {
 		const db = {
 			crownDevelopmentToOrganisation: { deleteMany: mock.fn(), findFirst: mock.fn() },

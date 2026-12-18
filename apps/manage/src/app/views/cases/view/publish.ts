@@ -1,5 +1,22 @@
 import type { PrismaClient } from '@pins/crowndev-database/src/client/client.ts';
 import type { AnswerValidationError } from '@pins/crowndev-lib/util/types.ts';
+import type { ManageService } from '#service';
+import {
+	captureCrownDevelopmentCases,
+	publishCrownDevelopmentUpdates
+} from '../../../../service/messaging/publish-crown-development.ts';
+
+export function withCrownUpdatePublication(
+	service: ManageService,
+	operation: (db: PrismaClient, id: string) => Promise<unknown>
+) {
+	return async (db: PrismaClient, id: string) => {
+		const previous = await captureCrownDevelopmentCases(service, { id });
+		const result = await operation(db, id);
+		await publishCrownDevelopmentUpdates(service, [id], previous);
+		return result;
+	};
+}
 
 export function publishCrownCase(db: PrismaClient, id: string) {
 	return db.crownDevelopment.update({

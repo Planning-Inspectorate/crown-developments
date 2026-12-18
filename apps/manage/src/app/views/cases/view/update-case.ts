@@ -36,7 +36,7 @@ import type {
 	CrownDevelopmentSaveModel
 } from './view-model.ts';
 import type { ErrorSummaryItem } from '@pins/crowndev-lib/util/types.ts';
-import type { CrownDevelopment, Prisma, PrismaClient } from '@pins/crowndev-database/src/client/client.ts';
+import type { CrownDevelopment, Prisma } from '@pins/crowndev-database/src/client/client.ts';
 import { getStringParam } from '@pins/crowndev-lib/util/params.ts';
 import { type AuditService, type AuditEntry } from '@pins/crowndev-lib/audit/index.ts';
 import { resolveFieldValues, getFieldDisplayName } from '@pins/crowndev-lib/audit/resolvers/index.ts';
@@ -45,6 +45,17 @@ import { resolveAuditAction } from '@pins/crowndev-lib/audit/actions.ts';
 import { CASE_DATA_MODEL } from '@pins/crowndev-lib/util/types.ts';
 import { CROWN_FIELD_RESOLVERS } from '../audit/field-resolvers.ts';
 import type { CaseViewLocals } from './locals.ts';
+import {
+	crownDevelopmentOdwInclude,
+	type CrownDevelopmentOdwPayload
+} from '../../../../service/messaging/mappers/crown-development.mapper.ts';
+import {
+	captureCrownDevelopmentCases,
+	publishCrownDevelopmentUpdates
+} from '../../../../service/messaging/publish-crown-development.ts';
+
+// TODO: Remove fields from this list when they are supported by the ODW mapper.
+const FIELDS_NOT_MAPPED_TO_ODW: readonly string[] = ['lpaQuestionnaireSpecialEmailSent'];
 
 /**
  * Send a notification in the background and update the emailSent flag only on success.
@@ -52,7 +63,7 @@ import type { CaseViewLocals } from './locals.ts';
  */
 function sendNotificationAndUpdateFlag(
 	notificationPromise: Promise<void>,
-	db: PrismaClient,
+	service: ManageService,
 	caseId: string,
 	flagField:
 		| 'applicationReceivedDateEmailSent'
@@ -64,11 +75,16 @@ function sendNotificationAndUpdateFlag(
 ): void {
 	const operation = (async () => {
 		await notificationPromise;
+		const shouldPublishUpdate = !FIELDS_NOT_MAPPED_TO_ODW.includes(flagField);
+		const previous = shouldPublishUpdate ? await captureCrownDevelopmentCases(service, { id: caseId }) : undefined;
 		// Only update the flag if notification succeeded
-		await db.crownDevelopment.update({
+		await service.db.crownDevelopment.update({
 			where: { id: caseId },
 			data: { [flagField]: true }
 		});
+		if (shouldPublishUpdate) {
+			await publishCrownDevelopmentUpdates(service, [caseId], previous);
+		}
 		logger.info({ caseId, flagField, operation: operationName }, 'Notification sent and flag updated successfully');
 	})();
 
@@ -250,7 +266,9 @@ export function buildUpdateCase(
 		const fullViewModel = res.locals.journeyResponse.answers;
 		const originalAnswers = res.locals.originalAnswers;
 
-		customUpdateCaseActions(service, id, toSave, fullViewModel);
+		if (toSave.applicationReceivedDate) {
+			validateApplicationReceivedDateUpdate(id, fullViewModel);
+		}
 
 		if (toSave.hasAgent === false && fullViewModel.hasAgent === 'yes') {
 			addSessionData(req, id, { agentStatusUpdated: true });
@@ -271,6 +289,8 @@ export function buildUpdateCase(
 		const previousValues: Record<string, unknown> = {};
 		let updateSucceeded = false;
 		let newAddressEvents: AddressOdwInput[] = [];
+		let affectedCaseIds = [id];
+		let previousOdwCases: Map<string, CrownDevelopmentOdwPayload> | undefined;
 		// Only site address and organisation/contact edits can create addresses.
 		const hasSiteAddressEdit = Object.hasOwn(toSave, 'siteAddress');
 		const hasOrganisationEdits = hasOrganisationWriteEdits(toSave);
@@ -381,6 +401,32 @@ export function buildUpdateCase(
 					crownDevelopments: crownDevelopmentsForPlanning,
 					sharedSiteAddressId
 				});
+				affectedCaseIds = caseIds;
+				try {
+					const relatedCases = await tx.crownDevelopment.findMany({
+						where: {
+							OR: [
+								{ id: { in: caseIds } },
+								{ SiteAddress: { is: { CrownDevelopment: { some: { id: { in: caseIds } } } } } },
+								{ Event: { is: { CrownDevelopment: { some: { id: { in: caseIds } } } } } },
+								{
+									Organisations: {
+										some: {
+											Organisation: {
+												CrownDevelopmentToOrganisation: { some: { crownDevelopmentId: { in: caseIds } } }
+											}
+										}
+									}
+								}
+							]
+						},
+						include: crownDevelopmentOdwInclude
+					});
+					previousOdwCases = new Map(relatedCases.map((caseData) => [caseData.id, caseData]));
+					affectedCaseIds = [...new Set([...caseIds, ...previousOdwCases.keys()])];
+				} catch (error) {
+					logger.error({ error, id }, 'Failed to capture Crown Development state before update');
+				}
 				await executeCaseUpdateWritePlan(plan, tx);
 
 				if (shouldCollectAddressEvents) {
@@ -408,12 +454,15 @@ export function buildUpdateCase(
 			});
 		}
 
-		if (updateSucceeded) {
-			await publishAddressCreates(odwPublisher, newAddressEvents);
-		}
-
 		if (updateSucceeded && service.isAuditLive !== false) {
 			await recordAuditEntries(audit, id, userId, previousValues, answersSnapshot, updatedFieldNames, logger, res);
+		}
+
+		if (updateSucceeded) {
+			await publishAddressCreates(odwPublisher, newAddressEvents);
+			await publishCrownDevelopmentUpdates(service, affectedCaseIds, previousOdwCases);
+			// Emails must be send after ODW updates
+			customUpdateCaseActions(service, id, toSave, fullViewModel);
 		}
 
 		// show a banner to the user on success
@@ -441,7 +490,7 @@ export function customUpdateCaseActions(
 	id: string,
 	toSave: CrownDevelopmentSaveModel,
 	fullViewModel: CrownDevelopmentViewModel
-) {
+): void {
 	if (
 		toSave.lpaQuestionnaireReceivedDate &&
 		fullViewModel.lpaQuestionnaireReceivedEmailSent !== BOOLEAN_OPTIONS.YES &&
@@ -473,7 +522,7 @@ export function customUpdateCaseActions(
 function handleLpaQuestionnaireReceivedDateUpdate(service: ManageService, id: string, receivedDate: Date) {
 	sendNotificationAndUpdateFlag(
 		sendLpaAcknowledgeReceiptOfQuestionnaireNotification(service, id, receivedDate),
-		service.db,
+		service,
 		id,
 		'lpaQuestionnaireReceivedEmailSent',
 		service.logger,
@@ -487,7 +536,7 @@ function handleLpaQuestionnaireReceivedDateUpdate(service: ManageService, id: st
 function handleLpaQuestionnaireSentDateUpdate(service: ManageService, id: string) {
 	sendNotificationAndUpdateFlag(
 		sendLpaQuestionnaireSentNotification(service, id),
-		service.db,
+		service,
 		id,
 		'lpaQuestionnaireSpecialEmailSent',
 		service.logger,
@@ -496,14 +545,9 @@ function handleLpaQuestionnaireSentDateUpdate(service: ManageService, id: string
 }
 
 /**
- * Handle application received date updates, including validation and notification logic
+ * Validate required case details before saving the application received date.
  */
-function handleApplicationReceivedDateUpdate(
-	service: ManageService,
-	id: string,
-	fullViewModel: CrownDevelopmentViewModel,
-	receivedDate: Date
-) {
+function validateApplicationReceivedDateUpdate(id: string, fullViewModel: CrownDevelopmentViewModel): void {
 	const validations = [
 		{
 			condition: !fullViewModel.siteAddressId && !fullViewModel.siteNorthing && !fullViewModel.siteEasting,
@@ -532,14 +576,21 @@ function handleApplicationReceivedDateUpdate(
 	if (errors.length > 0) {
 		throw buildSummaryError('Data required to set Application received date is missing', errors);
 	}
+}
 
+function handleApplicationReceivedDateUpdate(
+	service: ManageService,
+	id: string,
+	fullViewModel: CrownDevelopmentViewModel,
+	receivedDate: Date
+): void {
 	if (
 		fullViewModel.applicationReceivedDateEmailSent !== BOOLEAN_OPTIONS.YES &&
 		fullViewModel.typeId !== APPLICATION_TYPE_ID.PLANNING_AND_LISTED_BUILDING_CONSENT
 	) {
 		sendNotificationAndUpdateFlag(
 			sendApplicationReceivedNotification(service, id, receivedDate),
-			service.db,
+			service,
 			id,
 			'applicationReceivedDateEmailSent',
 			service.logger,
@@ -554,7 +605,7 @@ function handleApplicationReceivedDateUpdate(
 function handleTurnedAwayDateUpdate(service: ManageService, id: string) {
 	sendNotificationAndUpdateFlag(
 		sendApplicationNotOfNationalImportanceNotification(service, id),
-		service.db,
+		service,
 		id,
 		'notNationallyImportantEmailSent',
 		service.logger,

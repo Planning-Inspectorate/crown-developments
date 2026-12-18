@@ -8,6 +8,7 @@ import { Prisma } from '@pins/crowndev-database/src/client/client.ts';
 import { BOOLEAN_OPTIONS } from '@planning-inspectorate/dynamic-forms';
 import { AUDIT_ACTIONS } from '@pins/crowndev-lib/audit/index.ts';
 import type { EntraGroupMembers } from '@pins/crowndev-lib/util/entra-groups.ts';
+import { casePayload } from '../../../../service/messaging/testing/crown-development.ts';
 
 type UpdateCaseSaveParams = Parameters<ReturnType<typeof buildUpdateCase>>[0];
 
@@ -332,6 +333,106 @@ describe('case details', () => {
 
 			const updateLinkedCaseArg = (mockDb.crownDevelopment.update.mock.calls[1] as any).arguments[0];
 			assert.strictEqual(updateLinkedCaseArg.where?.id, 'linked-case-id-1');
+		});
+		it('should publish the updated payload for every linked case after commit', async () => {
+			let committed = false;
+			const published: string[] = [];
+			const db = {
+				crownDevelopment: {
+					findUnique: mock.fn(({ where, include }: any) =>
+						include?.Lpa?.select ? casePayload(where.id) : { ChildrenCrownDevelopment: [{ id: 'linked-case-id-1' }] }
+					),
+					findMany: mock.fn(async () => []),
+					update: mock.fn(async () => ({}))
+				},
+				$transaction: mock.fn(async (callback: any) => {
+					const result = await callback(db);
+					committed = true;
+					return result;
+				})
+			};
+			const odwPublisher = {
+				publish: mock.fn(async (key: string, value: { id: string }, event: string) => {
+					assert.strictEqual(committed, true);
+					assert.strictEqual(key, 'crown-development');
+					assert.strictEqual(event, 'update');
+					published.push(value.id);
+				})
+			};
+			const update = buildUpdateCase({ db, logger: mockLogger(), odwPublisher, isAuditLive: false });
+			await update(makeSaveParams(buildMockReq(), buildMockRes(), { answers: { description: 'Updated' } }));
+			assert.deepStrictEqual(published, ['case-1', 'linked-case-id-1']);
+		});
+		it('should not publish when the case transaction fails', async () => {
+			const db = {
+				$transaction: mock.fn(async () => {
+					throw new Error('transaction failed');
+				})
+			};
+			const odwPublisher = { publish: mock.fn() };
+			const update = buildUpdateCase({ db, logger: mockLogger(), odwPublisher, isAuditLive: false });
+			await assert.rejects(() =>
+				update(makeSaveParams(buildMockReq(), buildMockRes(), { answers: { description: 'Updated' } }))
+			);
+			assert.strictEqual(odwPublisher.publish.mock.callCount(), 0);
+		});
+		it('should start notification email after publishing the case update to ODW', async () => {
+			const events: string[] = [];
+			const logger = mockLogger();
+			const mockDb = {
+				$transaction: mock.fn(() => Promise.resolve()),
+				crownDevelopment: {
+					findUnique: mock.fn(() => ({
+						id: 'case-1',
+						reference: 'CROWN/2025/0000001',
+						description: 'a big project',
+						siteAddressId: 'address-1',
+						SiteAddress: { line1: '4 the street', line2: 'town', postcode: 'wc1w 1bw' },
+						Lpa: { email: 'test@email.com' }
+					})),
+					update: mock.fn((args: any) => {
+						if (args.data?.lpaQuestionnaireReceivedDate) {
+							events.push('case-updated');
+						}
+					})
+				}
+			};
+			makeTransactionInteractive(mockDb);
+			const mockNotifyClient = {
+				sendLpaAcknowledgeReceiptOfQuestionnaire: mock.fn(() => {
+					events.push('email-started');
+				})
+			};
+			const odwPublisher = {
+				publish: mock.fn(async () => {
+					events.push('odw-published');
+				})
+			};
+			const updateCase = buildUpdateCase({
+				db: mockDb,
+				logger,
+				odwPublisher,
+				notifyClient: mockNotifyClient,
+				portalBaseUrl: 'https://test.com'
+			});
+			const mockRes = {
+				locals: {
+					journeyResponse: {
+						answers: {
+							lpaQuestionnaireReceivedEmailSent: false
+						}
+					}
+				}
+			};
+
+			await updateCase(
+				makeSaveParams(buildMockReq(), mockRes, {
+					answers: { lpaQuestionnaireReceivedDate: new Date('2025-01-02') }
+				})
+			);
+			await flushMicrotasks();
+
+			assert.deepStrictEqual(events.slice(0, 3), ['case-updated', 'odw-published', 'email-started']);
 		});
 		it('should update both child case and linked parent case if child linked case id is present and field not in deLinked field list', async () => {
 			const logger = mockLogger();
@@ -840,12 +941,8 @@ describe('case details', () => {
 			return { updateCase, publish, logger, mockDb };
 		};
 
-		const assertNothingPublished = ({
-			publish,
-			logger
-		}: Pick<ReturnType<typeof buildOdwUpdateCase>, 'publish' | 'logger'>) => {
-			assert.strictEqual(publish.mock.callCount(), 0);
-			assert.strictEqual(logger.error.mock.callCount(), 0);
+		const assertNoAddressPublished = ({ publish }: Pick<ReturnType<typeof buildOdwUpdateCase>, 'publish'>) => {
+			assert.strictEqual(publish.mock.calls.filter((call: any) => call.arguments[0] === 'address').length, 0);
 		};
 
 		it('should not publish an address create to ODW when a child reuses its parent address', async () => {
@@ -881,7 +978,7 @@ describe('case details', () => {
 				})
 			);
 
-			assertNothingPublished(odw);
+			assertNoAddressPublished(odw);
 		});
 
 		it('should not publish existing organisation or contact addresses to ODW when linking a parent agent', async () => {
@@ -926,7 +1023,7 @@ describe('case details', () => {
 				})
 			);
 
-			assertNothingPublished(odw);
+			assertNoAddressPublished(odw);
 		});
 
 		const makeNewSharedSiteAddressSave = () => {
@@ -969,8 +1066,16 @@ describe('case details', () => {
 		it('should publish the new shared site address to ODW after the transaction commits', async () => {
 			const timeline: string[] = [];
 			const { save, publish, mockDb } = makeNewSharedSiteAddressSave();
-			publish.mock.mockImplementation(async () => {
-				timeline.push('published');
+			const originalFindUnique = mockDb.crownDevelopment.findUnique;
+			mockDb.crownDevelopment.findUnique = mock.fn((args: any) => {
+				if (args.include?.Lpa?.select) {
+					return { ...casePayload(args.where.id), SiteAddress: makeAddress('new-address-1') };
+				}
+				return originalFindUnique(args);
+			});
+			mockDb.crownDevelopment.findMany = mock.fn(() => []);
+			publish.mock.mockImplementation(async (key: string) => {
+				timeline.push(key);
 			});
 			mockDb.$transaction.mock.mockImplementation(async (callback: any) => {
 				const result = await callback(mockDb);
@@ -980,10 +1085,46 @@ describe('case details', () => {
 
 			await save();
 
-			assert.deepStrictEqual(timeline, ['committed', 'published']);
+			assert.deepStrictEqual(timeline, ['committed', 'address', 'crown-development', 'crown-development']);
 			assert.strictEqual(publish.mock.calls[0].arguments[0], 'address');
 			assert.strictEqual(publish.mock.calls[0].arguments[1].address.id, 'new-address-1');
 			assert.strictEqual(publish.mock.calls[0].arguments[2], 'create');
+		});
+
+		it('should publish all cases sharing an updated site address to ODW without creating an address event', async () => {
+			const address = makeAddress('address-1', { line1: 'Old' });
+			const before = ['case-1', 'case-2'].map((id) => ({
+				...casePayload(id),
+				siteAddressId: address.id,
+				SiteAddress: address
+			}));
+			const after = before.map((item) => ({ ...item, SiteAddress: { ...address, line1: 'New' } }));
+			const db = {
+				crownDevelopment: {
+					findUnique: mock.fn(({ where, include }: any) => {
+						if (include?.Lpa?.select) return after.find((item) => item.id === where.id);
+						if (include?.SiteAddress) return after[0];
+						return { ...before[0], ChildrenCrownDevelopment: [] };
+					}),
+					findMany: mock.fn(async () => before),
+					update: mock.fn(async () => ({}))
+				},
+				$transaction: mock.fn(async (callback: any) => callback(db))
+			};
+			const odwPublisher = { publish: mock.fn(async () => {}) };
+			const update = buildUpdateCase({ db, logger: mockLogger(), odwPublisher, isAuditLive: false });
+			await update(
+				makeSaveParams(buildMockReq(), buildMockRes(), {
+					answers: siteAddressAnswers({ ...address, line1: 'New' })
+				})
+			);
+			assert.deepStrictEqual(
+				odwPublisher.publish.mock.calls.map((call: any) => [call.arguments[0], call.arguments[1].id]),
+				[
+					['crown-development', 'case-1'],
+					['crown-development', 'case-2']
+				]
+			);
 		});
 
 		it('should not publish the new shared site address to ODW when the transaction rolls back', async () => {
@@ -1076,9 +1217,8 @@ describe('case details', () => {
 			);
 
 			assert.strictEqual(mockDb.organisation.update.mock.callCount(), 1);
-			assert.strictEqual(mockDb.crownDevelopment.findUnique.mock.callCount(), 2);
-			assert.deepStrictEqual(timeline, ['updated', 'committed', 'published']);
-			assert.strictEqual(publish.mock.callCount(), 1);
+			assert.strictEqual(mockDb.crownDevelopment.findUnique.mock.callCount(), 3);
+			assert.deepStrictEqual(timeline.slice(0, 3), ['updated', 'committed', 'published']);
 			assert.deepStrictEqual(publish.mock.calls[0].arguments, [
 				'address',
 				{
@@ -1108,8 +1248,8 @@ describe('case details', () => {
 				})
 			);
 
-			assert.strictEqual(odw.mockDb.crownDevelopment.findUnique.mock.callCount(), 1);
-			assertNothingPublished(odw);
+			assert.strictEqual(odw.mockDb.crownDevelopment.findUnique.mock.callCount(), 2);
+			assertNoAddressPublished(odw);
 		});
 
 		it('should retain linked organisation planning reads when updating a linked case', async () => {
@@ -1145,11 +1285,11 @@ describe('case details', () => {
 				})
 			);
 
-			assert.strictEqual(mockDb.crownDevelopment.findUnique.mock.callCount(), 2);
-			assert.strictEqual(mockDb.crownDevelopment.findMany.mock.callCount(), 1);
+			assert.strictEqual(mockDb.crownDevelopment.findUnique.mock.callCount(), 4);
+			assert.strictEqual(mockDb.crownDevelopment.findMany.mock.callCount(), 2);
 			assert.strictEqual(mockDb.organisation.create.mock.callCount(), 1);
 			assert.strictEqual(mockDb.crownDevelopmentToOrganisation.create.mock.callCount(), 2);
-			assert.strictEqual(publish.mock.callCount(), 0);
+			assert.strictEqual(publish.mock.calls.filter((call: any) => call.arguments[0] === 'address').length, 0);
 		});
 
 		it('should update site address normally for a single case without linked cases', async () => {
@@ -1250,9 +1390,14 @@ describe('case details', () => {
 			const mockNotifyClient = {
 				sendLpaAcknowledgeReceiptOfQuestionnaire: mock.fn()
 			};
+			const publishedAfterUpdates: number[] = [];
+			const odwPublisher = {
+				publish: mock.fn(async () => publishedAfterUpdates.push(mockDb.crownDevelopment.update.mock.callCount()))
+			};
 			const updateCase = buildUpdateCase({
 				db: mockDb,
 				logger,
+				odwPublisher,
 				notifyClient: mockNotifyClient,
 				portalBaseUrl: 'https://test.com'
 			});
@@ -1290,6 +1435,7 @@ describe('case details', () => {
 			const flagUpdateArg = (mockDb.crownDevelopment.update.mock.calls[1] as any).arguments[0];
 			assert.strictEqual(flagUpdateArg.where?.id, 'case-1');
 			assert.strictEqual(flagUpdateArg.data?.lpaQuestionnaireReceivedEmailSent, true);
+			assert.deepStrictEqual(publishedAfterUpdates, [1, 2]);
 
 			assert.strictEqual(mockNotifyClient.sendLpaAcknowledgeReceiptOfQuestionnaire.mock.callCount(), 1);
 			assert.deepStrictEqual(mockNotifyClient.sendLpaAcknowledgeReceiptOfQuestionnaire.mock.calls[0].arguments, [
@@ -2385,7 +2531,7 @@ describe('case details', () => {
 				)
 			);
 
-			assert.strictEqual(mockDb.crownDevelopment.findMany.mock.callCount(), 1);
+			assert.strictEqual(mockDb.crownDevelopment.findMany.mock.callCount(), 2);
 			assert.strictEqual(mockDb.crownDevelopmentToOrganisation.deleteMany.mock.callCount(), 1);
 			assert.strictEqual(mockDb.contact.deleteMany.mock.callCount(), 1);
 			assert.strictEqual(mockDb.organisation.deleteMany.mock.callCount(), 1);
@@ -3197,8 +3343,8 @@ describe('audit recording', () => {
 		assert.strictEqual(mockDb.crownDevelopment.update.mock.callCount(), 1);
 
 		// Verify error was logged
-		assert.strictEqual(logger.error.mock.callCount(), 1);
-		const errorCall = logger.error.mock.calls[0];
+		const errorCall = logger.error.mock.calls.find((call) => call.arguments[1] === 'Failed to record audit events');
+		assert.ok(errorCall);
 		assert.strictEqual(errorCall.arguments[0].caseId, 'case-1');
 		assert.strictEqual(errorCall.arguments[1], 'Failed to record audit events');
 	});
