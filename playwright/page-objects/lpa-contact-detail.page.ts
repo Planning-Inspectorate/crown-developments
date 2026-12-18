@@ -1,16 +1,17 @@
 import { expect, type Page } from '@playwright/test';
 
-import {
-	ContactDetailsComponent,
-	type ContactDetailsError,
-	type ContactDetailsErrorMessages,
-	type ContactDetailsFieldIds
-} from '../page-components/contact-details.component.ts';
-import { PAGE_TIMEOUTS } from '../support/test-timeouts.ts';
+import { ContactDetailsComponent } from '../page-components/contact-details.component.ts';
+import { PAGE_TIMEOUTS } from '../page-timeouts/test-timeouts.ts';
 import { CommonComponent } from '../page-components/common.component.ts';
 import { runPageValidation } from '../page-utilities/page-validation.utility.ts';
 import { LPA_CONTACT_DETAILS } from '../page-strings/create-case.strings.ts';
 import { type PageDisplayOptions } from '../types/page-options.type.ts';
+import type {
+	ContactDetailsError,
+	ContactDetailsErrorMessages,
+	ContactDetailsFieldIds
+} from '../types/component-types/contact-details.type.ts';
+import type { LPAContactDetailsType } from '../types/create-case-options.types.ts';
 
 const DEFAULT_TIMEOUT = PAGE_TIMEOUTS.pages.lpaContactDetail;
 
@@ -19,8 +20,6 @@ const REQUIRED_CONTACT_DETAILS_ERRORS = [
 	'lastNameRequired',
 	'emailRequired'
 ] as const satisfies readonly ContactDetailsError[];
-
-export type LPAContactDetailsType = 'primary' | 'secondary';
 
 type LPAContactDetailsPageOptions = PageDisplayOptions & {
 	localPlanningAuthorityContactDetailsType?: LPAContactDetailsType;

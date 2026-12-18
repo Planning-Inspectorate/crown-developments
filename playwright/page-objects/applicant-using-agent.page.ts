@@ -1,15 +1,14 @@
 import { type Page } from '@playwright/test';
 
-import { PAGE_TIMEOUTS } from '../support/test-timeouts.ts';
+import { PAGE_TIMEOUTS } from '../page-timeouts/test-timeouts.ts';
 import { CommonComponent } from '../page-components/common.component.ts';
 import { RadioGroupComponent } from '../page-components/radio-group.component.ts';
 import { runPageValidation } from '../page-utilities/page-validation.utility.ts';
 import { APPLICANT_USING_AGENT } from '../page-strings/create-case.strings.ts';
 import { type PageDisplayOptions } from '../types/page-options.type.ts';
+import type { ApplicantUsingAgentOption } from '../types/create-case-options.types.ts';
 
 const DEFAULT_TIMEOUT = PAGE_TIMEOUTS.pages.applicantUsingAgent;
-
-export type ApplicantUsingAgentOption = 'yes' | 'no';
 
 export class ApplicantUsingAgentPage {
 	private readonly commonComponent: CommonComponent;

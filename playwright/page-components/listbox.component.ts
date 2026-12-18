@@ -4,7 +4,12 @@ import { expect, type Page } from '@playwright/test';
 
 const LISTBOX_OPTIONS_TIMEOUT = 60_000;
 
-export type DropListOptionSelection = ['autoRandom'] | ['specific', string];
+export type RandomListboxSelectionOptions = {
+	searchText?: string;
+	excludedOptions?: readonly string[];
+};
+
+export type DropListOptionSelection = ['autoRandom', RandomListboxSelectionOptions?] | ['specific', string];
 
 export class ListboxComponent {
 	private readonly page: Page;
@@ -30,8 +35,9 @@ export class ListboxComponent {
 		 */
 		hasOption: async (optionText: string) => {
 			await this.actions.openOptions(optionText);
+
 			await expect(
-				this.page.getByRole('option', {
+				this.page.locator(`#${this.inputId}__listbox`).getByRole('option', {
 					name: optionText,
 					exact: true
 				}),
@@ -53,6 +59,7 @@ export class ListboxComponent {
 			await expect(input, `Listbox input '${this.inputId}' should be visible`).toBeVisible();
 			await input.click();
 			await input.fill(searchText);
+
 			await expect(this.page.locator(`#${this.inputId}__listbox`)).toBeVisible({
 				timeout: LISTBOX_OPTIONS_TIMEOUT
 			});
@@ -62,44 +69,81 @@ export class ListboxComponent {
 
 		/**
 		 * Selects a listbox option.
-		 * Use 'specific' with an exact option string, or 'autoRandom'
-		 * to select a random available option.
+		 *
+		 * Use 'specific' with an exact option string.
+		 * Use 'autoRandom' to select a random available option.
+		 *
+		 * Random selection supports optional search text and excluded options.
 		 */
 		selectDropListOption: async (...selection: DropListOptionSelection): Promise<string> => {
 			const selectionType = selection[0];
+
+			const input = this.page.locator(`input#${this.inputId}[role="combobox"]`);
+			const listbox = this.page.locator(`#${this.inputId}__listbox`);
 
 			if (selectionType === 'specific') {
 				const optionText = selection[1];
 
 				await this.actions.openOptions(optionText);
 
-				const option = this.page.getByRole('option', {
+				const option = listbox.getByRole('option', {
 					name: optionText,
 					exact: true
 				});
 
-				await expect(option, `Listbox option '${optionText}' should be visible before selecting`).toBeVisible();
+				await expect(option, `Listbox option '${optionText}' should be visible before selecting`).toBeVisible({
+					timeout: LISTBOX_OPTIONS_TIMEOUT
+				});
+
 				await option.click();
-				await expect(this.page.locator(`input#${this.inputId}[role="combobox"]`)).toHaveValue(optionText);
+				await expect(input).toHaveValue(optionText);
 
 				return optionText;
 			}
 
-			await this.actions.openOptions(' ');
+			const { searchText = ' ', excludedOptions = [] } = selection[1] ?? {};
 
-			const options = this.page.locator(`[id^="${this.inputId}__option--"]`);
-			const count = await options.count();
+			await this.actions.openOptions(searchText);
 
-			if (count === 0) {
-				throw new Error(`Test failed: No listbox options were found for '${this.inputId}'`);
+			const options = listbox.getByRole('option');
+
+			await expect(options.first(), `Listbox '${this.inputId}' should contain at least one option`).toBeVisible({
+				timeout: LISTBOX_OPTIONS_TIMEOUT
+			});
+
+			const availableOptions = (await options.allTextContents())
+				.map((option) => option.trim())
+				.filter((option) => option && !excludedOptions.includes(option));
+
+			if (availableOptions.length === 0) {
+				throw new Error(
+					[
+						`No available listbox options found for '${this.inputId}'`,
+						`Search text: '${searchText}'`,
+						`Excluded options: ${excludedOptions.join(', ') || 'None'}`
+					].join('\n')
+				);
 			}
 
-			const randomIndex = randomInt(count);
-			const option = options.nth(randomIndex);
-			const selectedValue = (await option.innerText()).trim();
+			const selectedValue = availableOptions[randomInt(availableOptions.length)];
 
-			await option.click();
-			await expect(this.page.locator(`input#${this.inputId}[role="combobox"]`)).toHaveValue(selectedValue);
+			if (!selectedValue) {
+				throw new Error(`Unable to select an option from listbox '${this.inputId}'`);
+			}
+
+			const selectedOption = listbox
+				.getByRole('option', {
+					name: selectedValue,
+					exact: true
+				})
+				.first();
+
+			await expect(selectedOption).toBeVisible({
+				timeout: LISTBOX_OPTIONS_TIMEOUT
+			});
+
+			await selectedOption.click();
+			await expect(input).toHaveValue(selectedValue);
 
 			return selectedValue;
 		},

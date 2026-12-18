@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
-import { PAGE_TIMEOUTS } from '../support/test-timeouts.ts';
+import { PAGE_TIMEOUTS } from '../page-timeouts/test-timeouts.ts';
 
 const DEFAULT_VERIFY_TIMEOUT = PAGE_TIMEOUTS.components.common;
 const COOKIE_DEFAULT_TIMEOUT = PAGE_TIMEOUTS.cookie;

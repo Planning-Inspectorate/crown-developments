@@ -3,44 +3,25 @@ import { type Page } from '@playwright/test';
 
 import { applicationCreateCaseJourneys } from '../fixtures/application-journeys.ts';
 import { preApplicationCreateCaseJourneys } from '../fixtures/pre-application-journeys.ts';
-import { type UkAddress } from '../page-components/address.component.ts';
-import { type ContactDetails } from '../page-components/contact-details.component.ts';
+
 import { PageManager } from '../page-objects/page-manager.index.ts';
 import {
+	ADVICE_REQUESTED,
 	APPLICANT_USING_AGENT,
 	APPLICATION_CLASSIFICATION,
 	APPLICATION_STAGE,
 	APPLICATION_TYPE,
 	SECONDARY_LOCAL_PLANNING_AUTHORITY
 } from '../page-strings/create-case.strings.ts';
-import { type CreateCaseJourney } from '../types/create-case-journey.type.ts';
-import { type PageValidation } from './page-validation.utility.ts';
+import { type CreateCaseJourney, type CreateCaseUtilityOptions } from '../types/create-case-journey.type.ts';
+import type { CreateCaseCapturedAnswers } from '../types/create-case-answers.type.ts';
+import type { PageValidation } from '../types/page-options.type.ts';
 
 export type CreateCaseJourneyName =
 	(typeof preApplicationCreateCaseJourneys)[number]['name'] | (typeof applicationCreateCaseJourneys)[number]['name'];
 
-export type CreateCaseCapturedAnswers = {
-	journeyName: string;
-	applicationStage: string;
-	applicationClassification?: string;
-	applicationType: string;
-	localPlanningAuthority: string;
-	lpaContactDetails: ContactDetails;
-	hasSecondaryLocalPlanningAuthority: string;
-	secondaryLocalPlanningAuthority?: string;
-	secondaryLpaContactDetails?: ContactDetails;
-	hasAgent: string;
-	agentOrganisationName?: string;
-	agentOrganisationAddress?: UkAddress;
-};
-
-type CreateCaseUtilityOptions = {
-	fullValidation?: boolean;
-	validateCheckAnswers?: boolean;
-};
-
 const CREATE_CASE_START_URL = '/s62a/cases/create-a-case/questions/pre-application-or-application';
-const CHECK_YOUR_ANSWERS_TITLE = 'Check your answers';
+// const CHECK_YOUR_ANSWERS_TITLE = 'Check your answers';
 
 const CHECK_YOUR_ANSWERS_ROWS = {
 	applicationStage: {
@@ -120,7 +101,10 @@ export class CreateCaseUtility {
 		journey: CreateCaseJourney,
 		options: CreateCaseUtilityOptions = {}
 	): Promise<CreateCaseCapturedAnswers> {
-		const { fullValidation = true, validateCheckAnswers = true } = options;
+		const {
+			fullValidation = true
+			// validateCheckAnswers = true
+		} = options;
 
 		const pageValidation: PageValidation = fullValidation ? 'fullValidation' : 'basicValidation';
 
@@ -136,13 +120,60 @@ export class CreateCaseUtility {
 		await this.page.goto(CREATE_CASE_START_URL);
 
 		// Is this a pre-application or an application?
-		await this.pageManager.applicationStage.assertions.isPageDisplayed({
+		await this.pageManager.preApplicationOrApplication.assertions.isPageDisplayed({
 			pageValidation
 		});
 
-		await this.pageManager.applicationStage.actions.selectApplicationStage(journey.variant);
-		await this.pageManager.applicationStage.assertions.hasSelectedRadioButton(journey.variant);
+		await this.pageManager.preApplicationOrApplication.actions.selectApplicationStage(journey.variant);
+		await this.pageManager.preApplicationOrApplication.assertions.hasSelectedRadioButton(journey.variant);
 		await this.clickContinue();
+
+		// Has pre-application advice been requested for this case?
+		if (journey.variant === 'application') {
+			answers.adviceRequested = ADVICE_REQUESTED.options[journey.adviceRequested];
+
+			await this.pageManager.adviceRequested.assertions.isPageDisplayed({
+				pageValidation
+			});
+
+			await this.pageManager.adviceRequested.actions.selectAdviceRequested(journey.adviceRequested);
+			await this.pageManager.adviceRequested.assertions.hasSelectedRadioButton(journey.adviceRequested);
+			await this.clickContinue();
+
+			// What is the pre-application reference?
+			if (journey.adviceRequested === 'pins') {
+				await this.pageManager.preApplicationReference.assertions.isPageDisplayed({
+					variant: 'pins',
+					pageValidation
+				});
+
+				answers.preApplicationReference =
+					await this.pageManager.preApplicationReference.preApplicationReferenceListbox.actions.selectDropListOption(
+						'autoRandom',
+						{ searchText: 's' }
+					);
+
+				await this.pageManager.preApplicationReference.assertions.hasReferenceValue(answers.preApplicationReference, {
+					variant: 'pins'
+				});
+
+				await this.clickContinue();
+			} else if (journey.adviceRequested === 'council') {
+				await this.pageManager.preApplicationReference.assertions.isPageDisplayed({
+					variant: 'council',
+					pageValidation
+				});
+
+				answers.preApplicationReference = journey.preApplicationReference ?? `REF-${randomInt(100000, 1000000)}`;
+
+				await this.pageManager.preApplicationReference.actions.enterReference(answers.preApplicationReference);
+				await this.pageManager.preApplicationReference.assertions.hasReferenceValue(answers.preApplicationReference, {
+					variant: 'council'
+				});
+
+				await this.clickContinue();
+			}
+		}
 
 		// Is this a major or non-major application?
 		if (journey.variant === 'application') {
@@ -151,11 +182,9 @@ export class CreateCaseUtility {
 			await this.pageManager.applicationClassification.assertions.isPageDisplayed({
 				pageValidation
 			});
-
 			await this.pageManager.applicationClassification.actions.selectApplicationClassification(
 				journey.applicationClassification
 			);
-
 			await this.pageManager.applicationClassification.assertions.hasSelectedRadioButton(
 				journey.applicationClassification
 			);
@@ -183,7 +212,10 @@ export class CreateCaseUtility {
 			pageValidation
 		});
 
-		answers.localPlanningAuthority = await this.selectRandomPlanningAuthority('lpaId');
+		answers.localPlanningAuthority =
+			await this.pageManager.whichPlanningAuthority.WhichPlanningAuthorityListbox.actions.selectDropListOption(
+				'autoRandom'
+			);
 
 		await this.pageManager.whichPlanningAuthority.assertions.hasPlanningAuthorityValue(answers.localPlanningAuthority);
 
@@ -233,10 +265,11 @@ export class CreateCaseUtility {
 				pageValidation
 			});
 
-			answers.secondaryLocalPlanningAuthority = await this.selectRandomPlanningAuthority(
-				'secondaryLpaId',
-				answers.localPlanningAuthority
-			);
+			answers.secondaryLocalPlanningAuthority =
+				await this.pageManager.whichPlanningAuthority.secondaryLocalPlanningAuthorityListbox.actions.selectDropListOption(
+					'autoRandom',
+					{ excludedOptions: [answers.localPlanningAuthority] }
+				);
 
 			await this.pageManager.whichPlanningAuthority.assertions.hasPlanningAuthorityValue(
 				answers.secondaryLocalPlanningAuthority,
@@ -295,72 +328,82 @@ export class CreateCaseUtility {
 				pageValidation
 			});
 
-			answers.agentOrganisationAddress = await this.pageManager.agentOrganisationAddress.address.actions.enterAddress();
+			answers.agentOrganisationAddress = await this.pageManager.agentOrganisationAddress.address.actions.enterAddress(
+				journey.agentOrganisationAddress
+			);
 
 			await this.pageManager.agentOrganisationAddress.address.assertions.hasAddressValues(
 				answers.agentOrganisationAddress
 			);
 
 			await this.clickContinue();
+
+			// Check agent contact details - without details
+			await this.pageManager.checkAgentContactDetails.assertions.isPageDisplayed({
+				state: 'withoutDetails',
+				pageValidation
+			});
+
+			await this.pageManager.checkAgentContactDetails.actions.clickAddDetails();
+
+			// Add agent contact details
+			await this.pageManager.addAgentContactDetails.assertions.isPageDisplayed({
+				pageValidation
+			});
+
+			answers.agentContactDetails =
+				await this.pageManager.addAgentContactDetails.contactDetails.actions.enterGeneratedContactDetails(
+					journey.agentContactDetails
+				);
+
+			await this.pageManager.addAgentContactDetails.contactDetails.assertions.hasContactDetailsValues(
+				answers.agentContactDetails
+			);
+
+			await this.clickContinue();
+
+			// Check agent contact details - with details
+			await this.pageManager.checkAgentContactDetails.assertions.isPageDisplayed({
+				state: 'withDetails',
+				pageValidation
+			});
+
+			await this.pageManager.checkAgentContactDetails.checkDetails.assertions.hasRowCount(1);
+
+			await this.pageManager.checkAgentContactDetails.checkDetails.assertions.hasRowValues(
+				[
+					answers.agentContactDetails.firstName,
+					answers.agentContactDetails.lastName,
+					answers.agentContactDetails.email,
+					answers.agentContactDetails.telephoneNumber
+				],
+				'exists',
+				1
+			);
+
+			await this.clickContinue();
 		}
+
+		// Is the applicant an organisation or an individual?
+		// Check applicant contact details
+		// Check applicant organisation details
+
+		// What is the name of the applicant organisation?
+		// What is the address of the applicant organisation?
 
 		const capturedAnswers = this.toCapturedAnswers(answers);
 
 		// Check your answers
-		await this.pageManager.checkAnswers.assertions.isPageDisplayed({
-			expectedTitle: CHECK_YOUR_ANSWERS_TITLE,
-			pageValidation
-		});
+		// await this.pageManager.checkAnswers.assertions.isPageDisplayed({
+		// 	expectedTitle: CHECK_YOUR_ANSWERS_TITLE,
+		// 	pageValidation
+		// });
 
-		if (validateCheckAnswers) {
-			await this.validateCheckAnswers(capturedAnswers);
-		}
+		// if (validateCheckAnswers) {
+		// 	await this.validateCheckAnswers(capturedAnswers);
+		// }
 
 		return capturedAnswers;
-	}
-
-	private async selectRandomPlanningAuthority(
-		inputId: 'lpaId' | 'secondaryLpaId',
-		excludedPlanningAuthority?: string
-	): Promise<string> {
-		await this.pageManager.listbox(inputId).actions.openOptions(' ');
-
-		const options = this.page.locator(`[id^="${inputId}__option--"]`);
-		const count = await options.count();
-
-		if (count === 0) {
-			throw new Error(`Environment requires at least one option for '${inputId}'`);
-		}
-
-		const availableOptions: string[] = [];
-
-		for (let index = 0; index < count; index++) {
-			const optionText = (await options.nth(index).innerText()).trim();
-
-			if (optionText && optionText !== excludedPlanningAuthority) {
-				availableOptions.push(optionText);
-			}
-		}
-
-		if (availableOptions.length === 0) {
-			throw new Error(
-				[
-					`Environment requires at least one different planning authority for '${inputId}'`,
-					`Excluded planning authority: '${excludedPlanningAuthority}'`
-				].join('\n')
-			);
-		}
-
-		const randomIndex = randomInt(availableOptions.length);
-		const selectedPlanningAuthority = availableOptions[randomIndex];
-
-		if (!selectedPlanningAuthority) {
-			throw new Error(`Unable to select a planning authority from '${availableOptions.length}' available option(s)`);
-		}
-
-		await this.pageManager.listbox(inputId).actions.selectDropListOption('specific', selectedPlanningAuthority);
-
-		return selectedPlanningAuthority;
 	}
 
 	private toCapturedAnswers(answers: Partial<CreateCaseCapturedAnswers>): CreateCaseCapturedAnswers {
@@ -395,6 +438,8 @@ export class CreateCaseUtility {
 		return {
 			journeyName: answers.journeyName,
 			applicationStage: answers.applicationStage,
+			adviceRequested: answers.adviceRequested,
+			preApplicationReference: answers.preApplicationReference,
 			applicationClassification: answers.applicationClassification,
 			applicationType: answers.applicationType,
 			localPlanningAuthority: answers.localPlanningAuthority,
@@ -404,7 +449,8 @@ export class CreateCaseUtility {
 			secondaryLpaContactDetails: answers.secondaryLpaContactDetails,
 			hasAgent: answers.hasAgent,
 			agentOrganisationName: answers.agentOrganisationName,
-			agentOrganisationAddress: answers.agentOrganisationAddress
+			agentOrganisationAddress: answers.agentOrganisationAddress,
+			agentContactDetails: answers.agentContactDetails
 		};
 	}
 

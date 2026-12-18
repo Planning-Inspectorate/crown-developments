@@ -1,7 +1,8 @@
 import { expect, type Page } from '@playwright/test';
 
 import { CommonComponent } from './common.component.ts';
-import { runPageValidation, type PageValidation } from '../page-utilities/page-validation.utility.ts';
+import { runPageValidation } from '../page-utilities/page-validation.utility.ts';
+import type { PageValidation } from '../types/page-options.type.ts';
 
 const DEFAULT_TIMEOUT = 12_000;
 

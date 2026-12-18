@@ -1,15 +1,14 @@
 import { expect, type Page } from '@playwright/test';
 
-import { PAGE_TIMEOUTS } from '../support/test-timeouts.ts';
+import { PAGE_TIMEOUTS } from '../page-timeouts/test-timeouts.ts';
 import { CommonComponent } from '../page-components/common.component.ts';
 import { ListboxComponent } from '../page-components/listbox.component.ts';
 import { runPageValidation } from '../page-utilities/page-validation.utility.ts';
 import { WHICH_PLANNING_AUTHORITY } from '../page-strings/create-case.strings.ts';
-import { type ApplicationVariant, type PageDisplayOptions } from '../types/page-options.type.ts';
+import { type PageDisplayOptions } from '../types/page-options.type.ts';
+import type { ApplicationVariant, WhichPlanningAuthorityType } from '../types/create-case-options.types.ts';
 
 const DEFAULT_TIMEOUT = PAGE_TIMEOUTS.pages.whichPlanningAuthority;
-
-export type WhichPlanningAuthorityType = 'primary' | 'secondary';
 
 type WhichPlanningAuthorityPageOptions = PageDisplayOptions & {
 	variant?: ApplicationVariant;

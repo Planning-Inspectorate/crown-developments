@@ -7,38 +7,16 @@ import {
 	generateRandomLastName,
 	generateRandomTelephoneNumber
 } from '../page-utilities/generate.utility.ts';
-import { runPageValidation, type PageValidation } from '../page-utilities/page-validation.utility.ts';
+import { runPageValidation } from '../page-utilities/page-validation.utility.ts';
+import type {
+	ContactDetails,
+	ContactDetailsError,
+	ContactDetailsErrorMessages,
+	ContactDetailsFieldIds
+} from '../types/component-types/contact-details.type.ts';
+import type { PageValidation } from '../types/page-options.type.ts';
 
 const DEFAULT_TIMEOUT = 12_000;
-
-export type ContactDetails = {
-	firstName: string;
-	lastName: string;
-	email: string;
-	telephoneNumber: string;
-};
-
-export type ContactDetailsError =
-	| 'firstNameRequired'
-	| 'firstNameInvalidCharacters'
-	| 'firstNameTooLong'
-	| 'lastNameRequired'
-	| 'lastNameInvalidCharacters'
-	| 'lastNameTooLong'
-	| 'emailRequired'
-	| 'emailInvalid'
-	| 'emailTooLong'
-	| 'telephoneNumberInvalid'
-	| 'telephoneNumberTooLong';
-
-export type ContactDetailsErrorMessages = Partial<Record<ContactDetailsError, string>>;
-
-export type ContactDetailsFieldIds = {
-	firstName: string;
-	lastName: string;
-	email: string;
-	telephoneNumber: string;
-};
 
 type ContactDetailsFieldKey = keyof ContactDetailsFieldIds;
 

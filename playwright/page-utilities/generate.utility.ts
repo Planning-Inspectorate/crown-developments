@@ -1,5 +1,6 @@
 import { fakerEN_GB as faker } from '@faker-js/faker';
 import { randomInt } from 'node:crypto';
+import type { UkAddress } from '../types/component-types/address.type.ts';
 
 export type DateField = {
 	day: string;
@@ -8,14 +9,6 @@ export type DateField = {
 };
 
 export type DateDirection = 'before' | 'after';
-
-export type UkAddress = {
-	line1: string;
-	line2: string;
-	town: string;
-	county: string;
-	postcode: string;
-};
 
 export type NameCharacterSet = 'simple' | 'special' | 'mixed';
 export type PhoneNumberCharacterSet = 'simple' | 'mixed';

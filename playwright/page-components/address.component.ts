@@ -2,53 +2,20 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 import { CommonComponent } from './common.component.ts';
 import { generateUkAddress } from '../page-utilities/generate.utility.ts';
-
-export type UkAddress = {
-	line1: string;
-	line2: string;
-	town: string;
-	county: string;
-	postcode: string;
-};
-
-export type AddressFieldIds = {
-	line1: string;
-	line2: string;
-	town: string;
-	county: string;
-	postcode: string;
-};
-
-export type AddressErrorHrefIds = {
-	line1: string;
-	line2: string;
-	town: string;
-	county: string;
-	postcode: string;
-};
-
-export type AddressInlineErrorIds = {
-	line1: string;
-	line2: string;
-	town: string;
-	county: string;
-	postcode: string;
-};
-
-export type AddressErrorType =
-	'line1TooLong' | 'line2TooLong' | 'townTooLong' | 'countyTooLong' | 'postcodeLength' | 'invalidPostcodeFormat';
+import type {
+	UkAddress,
+	AddressFieldIds,
+	AddressErrorHrefIds,
+	AddressInlineErrorIds,
+	AddressErrorType,
+	AddressUtilityOptions
+} from '../types/component-types/address.type.ts';
 
 type AddressFieldKey = keyof AddressFieldIds;
 
 type AddressErrorConfig = {
 	message: string;
 	fieldKey: AddressFieldKey;
-};
-
-export type AddressUtilityOptions = {
-	fieldIds?: Partial<AddressFieldIds>;
-	errorHrefIds?: Partial<AddressErrorHrefIds>;
-	inlineErrorIds?: Partial<AddressInlineErrorIds>;
 };
 
 const ADDRESS_FIELD_MAX_CHARACTERS = 250;

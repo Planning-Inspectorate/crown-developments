@@ -1,8 +1,9 @@
 import { expect, type Page } from '@playwright/test';
 
-import { PAGE_TIMEOUTS } from '../support/test-timeouts.ts';
+import { PAGE_TIMEOUTS } from '../page-timeouts/test-timeouts.ts';
 import { CommonComponent } from './common.component.ts';
-import { runPageValidation, type PageValidation } from '../page-utilities/page-validation.utility.ts';
+import { runPageValidation } from '../page-utilities/page-validation.utility.ts';
+import type { PageValidation } from '../types/page-options.type.ts';
 
 const DEFAULT_TIMEOUT = PAGE_TIMEOUTS.components.checkDetails;
 const DETAIL_ROW_SELECTOR =
@@ -176,6 +177,12 @@ export class CheckDetailsComponent {
 					`Table header '${header}' should be visible`
 				).toBeVisible();
 			}
+
+			return this.assertions;
+		},
+
+		hasRowCount: async (expectedCount: number, timeout = DEFAULT_TIMEOUT) => {
+			await expect(this.page.locator(DETAIL_ROW_SELECTOR)).toHaveCount(expectedCount, { timeout });
 
 			return this.assertions;
 		},
