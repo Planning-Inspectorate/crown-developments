@@ -1,7 +1,8 @@
-import type { Locator, Page } from '@playwright/test';
-import { expect } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
-type HeaderLink = 'allCases' | 'signOut';
+import { HEADER } from '../page-strings/header.strings.ts';
+
+export type HeaderLink = keyof typeof HEADER.links;
 
 export class HeaderUtility {
 	private readonly page: Page;
@@ -11,63 +12,89 @@ export class HeaderUtility {
 	}
 
 	private readonly locators = {
-		header: (): Locator => this.page.locator('.pins-row'),
-		leftColumn: (): Locator => this.page.locator('.pins-row .pins-column--left'),
-		centralColumn: (): Locator => this.page.locator('.pins-row .pins-column--central'),
-		serviceName: (): Locator => this.page.locator('.pins-header-service-name'),
-		navigation: (): Locator => this.page.locator('nav.pins-header-navigation'),
-		navLink: (text: string): Locator =>
-			this.page.locator('nav.pins-header-navigation').locator('a.govuk-header__link', {
-				hasText: text
-			})
+		organisationLogo: (): Locator => this.page.locator('header.govuk-header svg'),
+
+		serviceName: (): Locator => this.page.locator('.govuk-service-navigation__service-name'),
+
+		phaseBannerTag: (): Locator => this.page.locator('.govuk-phase-banner__content__tag'),
+
+		phaseBannerText: (): Locator => this.page.locator('.govuk-phase-banner__text'),
+
+		headerLink: (option: HeaderLink): Locator => {
+			const container =
+				option === 'feedback'
+					? this.page.locator('.govuk-phase-banner')
+					: this.page.locator('.govuk-service-navigation');
+
+			return container.getByRole('link', {
+				name: HEADER.links[option].text,
+				exact: true
+			});
+		}
 	};
 
 	public readonly assertions = {
+		/**
+		 * Verifies the header logo, service name, navigation links
+		 * and phase banner are displayed.
+		 */
 		isHeaderDisplayed: async () => {
-			await expect(this.locators.header()).toBeVisible();
-			await expect(this.locators.leftColumn()).toContainText('Planning Inspectorate');
-			await expect(this.locators.centralColumn()).toBeVisible();
-			await expect(this.locators.serviceName()).toContainText('Manage a Crown Development Application');
-			await expect(this.locators.navigation()).toBeVisible();
-			await expect(this.locators.navLink('All cases')).toBeVisible();
-			await expect(this.locators.navLink('All cases')).toHaveAttribute('href', '/cases');
-			await expect(this.locators.navLink('Sign out')).toBeVisible();
-			await expect(this.locators.navLink('Sign out')).toHaveAttribute('href', '/auth/signout');
+			const logo = this.locators.organisationLogo();
+
+			await expect(logo).toBeVisible();
+			await expect(logo.locator('title')).toHaveText(HEADER.organisationName);
+
+			await expect(this.locators.serviceName()).toBeVisible();
+			await expect(this.locators.serviceName()).toHaveText(HEADER.serviceName);
+
+			await expect(this.locators.phaseBannerTag()).toBeVisible();
+			await expect(this.locators.phaseBannerTag()).toHaveText(HEADER.phaseBanner.tag);
+
+			await expect(this.locators.phaseBannerText()).toBeVisible();
+			await expect(this.locators.phaseBannerText()).toHaveText(
+				`${HEADER.phaseBanner.text} ${HEADER.links.feedback.text}`
+			);
+
+			for (const option of Object.keys(HEADER.links) as HeaderLink[]) {
+				await this.assertions.hasHeaderLink(option);
+			}
+
 			return this.assertions;
 		},
 
+		/**
+		 * Verifies the specified header link is visible
+		 * and has the expected destination URL.
+		 */
 		hasHeaderLink: async (option: HeaderLink) => {
-			const linkTextMap: Record<HeaderLink, string> = {
-				allCases: 'All cases',
-				signOut: 'Sign out'
-			};
-			const link = this.locators.navLink(linkTextMap[option]);
+			const link = this.locators.headerLink(option);
 
-			await expect(link, `Header link '${linkTextMap[option]}' should be visible`).toBeVisible();
+			await expect(link, `Header link '${HEADER.links[option].text}' should be visible`).toBeVisible();
+			await expect(link).toHaveAttribute('href', HEADER.links[option].href);
+
+			return this.assertions;
+		},
+
+		/**
+		 * Verifies the specified navigation link is active.
+		 */
+		hasActiveHeaderLink: async (option: Exclude<HeaderLink, 'feedback'>) => {
+			await expect(this.locators.headerLink(option)).toHaveAttribute('aria-current', 'page');
+
 			return this.assertions;
 		}
 	};
 
 	public readonly actions = {
+		/**
+		 * Clicks the specified header link.
+		 */
 		clickHeaderLink: async (option: HeaderLink) => {
-			const linkTextMap: Record<HeaderLink, string> = {
-				allCases: 'All cases',
-				signOut: 'Sign out'
-			};
-			const link = this.locators.navLink(linkTextMap[option]);
+			const link = this.locators.headerLink(option);
 
-			await expect(link, `Header link '${linkTextMap[option]}' should be visible before clicking`).toBeVisible();
+			await expect(link, `Header link '${HEADER.links[option].text}' should be visible before clicking`).toBeVisible();
 			await link.click();
-			return this.actions;
-		},
 
-		clickAllCases: async () => {
-			await this.actions.clickHeaderLink('allCases');
-			return this.actions;
-		},
-
-		clickSignOut: async () => {
-			await this.actions.clickHeaderLink('signOut');
 			return this.actions;
 		}
 	};

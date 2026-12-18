@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { PAGE_TIMEOUTS } from '../support/test-timeouts.ts';
+import { PAGE_TIMEOUTS } from '../page-timeouts/test-timeouts.ts';
 
 const MICROSOFT_LOGIN_FIELD_TIMEOUT = PAGE_TIMEOUTS.microsoft;
 

@@ -1,10 +1,13 @@
-import { type ContactDetails } from '../page-components/contact-details.component.ts';
-import { type UkAddress } from '../page-components/address.component.ts';
-import { type ApplicantUsingAgentOption } from '../page-objects/applicant-using-agent.page.ts';
-import { type ApplicationClassificationOption } from '../page-objects/application-classification.page.ts';
-import { type ApplicationTypeOption } from '../page-objects/application-type.page.ts';
-import { type SecondaryLocalPlanningAuthorityOption } from '../page-objects/secondary-planning-authority.page.ts';
-import { type ApplicationVariant, type AdviceRequestedVariant } from './page-options.type.ts';
+import type { UkAddress } from './component-types/address.type.ts';
+import type { ContactDetails } from './component-types/contact-details.type.ts';
+import type {
+	ApplicationVariant,
+	AdviceRequestedVariant,
+	ApplicationClassificationOption,
+	ApplicationTypeOption,
+	ApplicantUsingAgentOption,
+	SecondaryLocalPlanningAuthorityOption
+} from '../types/create-case-options.types.ts';
 
 export type TestTag = 'smoke' | 'regression';
 
@@ -37,3 +40,8 @@ export type ApplicationCreateCaseJourney = CreateCaseJourneyBase & {
 };
 
 export type CreateCaseJourney = PreApplicationCreateCaseJourney | ApplicationCreateCaseJourney;
+
+export type CreateCaseUtilityOptions = {
+	fullValidation?: boolean;
+	validateCheckAnswers?: boolean;
+};

@@ -1,11 +1,12 @@
 import { expect, type Page } from '@playwright/test';
 
-import { PAGE_TIMEOUTS } from '../support/test-timeouts.ts';
-import { AddressUtility, type AddressErrorHrefIds } from '../page-components/address.component.ts';
+import { PAGE_TIMEOUTS } from '../page-timeouts/test-timeouts.ts';
+import { AddressUtility } from '../page-components/address.component.ts';
 import { CommonComponent } from '../page-components/common.component.ts';
 import { runPageValidation } from '../page-utilities/page-validation.utility.ts';
 import { AGENT_ORGANISATION_ADDRESS } from '../page-strings/create-case.strings.ts';
 import { type PageDisplayOptions } from '../types/page-options.type.ts';
+import type { AddressErrorHrefIds } from '../types/component-types/address.type.ts';
 
 const DEFAULT_TIMEOUT = PAGE_TIMEOUTS.pages.agentOrganisationAddress;
 
