@@ -124,7 +124,7 @@ export function buildUpdateDetailsPage({ db }) {
 	};
 }
 
-export function buildSubmitUpdateDetails({ db, logger }) {
+export function buildSubmitUpdateDetails({ db, logger, odwPublisher }) {
 	return async (req, res) => {
 		const { id, applicationUpdateId } = validateParams(req.params);
 
@@ -140,7 +140,7 @@ export function buildSubmitUpdateDetails({ db, logger }) {
 
 		if (isUpdatePublished) {
 			if (isDetailsUpdated) {
-				await db.$transaction(async ($tx) => {
+				const updatedApplicationUpdate = await db.$transaction(async ($tx) => {
 					const crownDevelopment = await $tx.crownDevelopment.findUnique({
 						where: { id },
 						select: { reference: true }
@@ -149,7 +149,7 @@ export function buildSubmitUpdateDetails({ db, logger }) {
 
 					logger.info({ reference, applicationUpdateId }, 'updating application update');
 
-					await db.applicationUpdate.update({
+					const updatedRecord = await $tx.applicationUpdate.update({
 						where: { id: applicationUpdateId, applicationId: id },
 						data: {
 							lastEdited: new Date(),
@@ -158,7 +158,10 @@ export function buildSubmitUpdateDetails({ db, logger }) {
 					});
 
 					logger.info({ reference, applicationUpdateId }, 'application update successfully updated');
+					return { ...updatedRecord, Application: { reference } };
 				});
+
+				await odwPublisher.publish('application-update', updatedApplicationUpdate, 'update');
 			}
 
 			addAppUpdateStatus(req, id, isDetailsUpdated ? 'Your update was published' : 'No changes made to the update');
