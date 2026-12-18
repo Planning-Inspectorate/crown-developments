@@ -3,12 +3,21 @@ import assert from 'node:assert';
 import { buildSaveController, buildSuccessController, newReference } from './save.js';
 import { mockLogger } from '@planning-inspectorate/core/testing';
 import { toCreateInput } from './save.js';
+import { crownDevelopmentOdwInclude } from '../../../../service/messaging/mappers/crown-development.mapper.ts';
 
 describe('save', () => {
 	const today = new Date();
 	const mockReference = `CROWN/${today.getFullYear()}/0000001`;
 
 	describe('buildSaveController', () => {
+		const mockSiteAddress = {
+			id: 'address-1',
+			line1: '1 Example Street',
+			line2: null,
+			townCity: 'Exampleton',
+			county: null,
+			postcode: 'AB1 2CD'
+		};
 		const dbMock = () => {
 			return {
 				crownDevelopment: {
@@ -48,6 +57,7 @@ describe('save', () => {
 				appSharePointDrive: null,
 				appEntraClient: appEntraMock(),
 				notifyClient: null,
+				odwPublisher: { publish: mock.fn() },
 				audit: {
 					record: mock.fn(() => Promise.resolve())
 				}
@@ -111,20 +121,12 @@ describe('save', () => {
 		it('should publish the persisted site address to ODW after case creation commits', async () => {
 			const service = mockService();
 			const timeline = [];
-			const address = {
-				id: 'address-1',
-				line1: '1 Example Street',
-				line2: null,
-				townCity: 'Exampleton',
-				county: null,
-				postcode: 'AB1 2CD'
-			};
-			const publish = mock.fn(async () => timeline.push('published'));
+			const publish = mock.fn(async (topic) => timeline.push('publish-' + topic));
 			service.odwPublisher = { publish };
 			service.db.crownDevelopment.create.mock.mockImplementation(() => ({
 				id: 'case-1',
 				reference: mockReference,
-				SiteAddress: address,
+				SiteAddress: mockSiteAddress,
 				siteEasting: null,
 				siteNorthing: null,
 				Organisations: []
@@ -152,11 +154,11 @@ describe('save', () => {
 
 			await save({}, res, mock.fn());
 
-			assert.deepStrictEqual(timeline, ['committed', 'published']);
+			assert.deepStrictEqual(timeline, ['committed', 'publish-address', 'publish-crown-development']);
 			assert.deepStrictEqual(publish.mock.calls[0].arguments, [
 				'address',
 				{
-					address: { ...address },
+					address: { ...mockSiteAddress },
 					caseId: 'case-1',
 					caseReference: mockReference,
 					caseType: 'Crown Development Application',
@@ -267,6 +269,254 @@ describe('save', () => {
 			});
 			assert.deepStrictEqual(linkedCaseData.SubType, { connect: { id: 'listed-building-consent' } });
 			assert.deepStrictEqual(linkedCaseData.ParentCrownDevelopment, { connect: { id: 'id-1' } });
+		});
+		it('should publish the created case to ODW', async () => {
+			const service = mockService();
+			const save = buildSaveController(service);
+			const res = {
+				redirect: mock.fn(),
+				locals: {
+					journeyResponse: {
+						answers: {
+							developmentDescription: 'Project',
+							typeOfApplication: 'type',
+							lpaId: 'lpa'
+						}
+					}
+				}
+			};
+
+			await save({}, res);
+
+			assert.deepStrictEqual(
+				service.db.crownDevelopment.create.mock.calls[0].arguments[0].include,
+				crownDevelopmentOdwInclude
+			);
+			assert.deepStrictEqual(
+				service.odwPublisher.publish.mock.calls.map((call) => call.arguments),
+				[['crown-development', { id: 'id-1' }, 'create']]
+			);
+		});
+		it('should publish the new organisation address when creating a case', async () => {
+			const service = mockService();
+			const organisationAddress = {
+				id: 'organisation-address-1',
+				line1: '2 Example Street',
+				line2: null,
+				townCity: 'Exampleton',
+				county: null,
+				postcode: 'AB1 2CD'
+			};
+			service.db.crownDevelopment.create.mock.mockImplementation(() => ({
+				id: 'case-1',
+				reference: mockReference,
+				SiteAddress: null,
+				siteEasting: null,
+				siteNorthing: null,
+				Organisations: [{ Organisation: { Address: organisationAddress, OrganisationToContact: [] } }]
+			}));
+			const save = buildSaveController(service);
+			const res = {
+				redirect: mock.fn(),
+				locals: {
+					journeyResponse: {
+						answers: {
+							developmentDescription: 'Project',
+							typeOfApplication: 'type',
+							lpaId: 'lpa',
+							manageApplicantDetails: [{ id: 'org-1', organisationName: 'Test Org' }]
+						}
+					}
+				}
+			};
+
+			await save({}, res);
+
+			assert.deepStrictEqual(
+				service.odwPublisher.publish.mock.calls.map((call) => call.arguments[0]),
+				['address', 'crown-development']
+			);
+			assert.deepStrictEqual(service.odwPublisher.publish.mock.calls[0].arguments, [
+				'address',
+				{
+					address: organisationAddress,
+					caseId: 'case-1',
+					caseReference: mockReference,
+					caseType: 'Crown Development Application',
+					addressType: 'organisation'
+				},
+				'create'
+			]);
+		});
+		it('should publish both linked cases to ODW', async () => {
+			const service = mockService();
+			service.db.crownDevelopment.create.mock.mockImplementationOnce(() => ({ id: 'id-2', linkedParentId: 'id-1' }), 1);
+			const save = buildSaveController(service);
+			const res = {
+				redirect: mock.fn(),
+				locals: {
+					journeyResponse: {
+						answers: {
+							developmentDescription: 'Project',
+							typeOfApplication: 'planning-permission-and-listed-building-consent',
+							lpaId: 'lpa'
+						}
+					}
+				}
+			};
+
+			await save({}, res);
+
+			assert.deepStrictEqual(
+				service.odwPublisher.publish.mock.calls.map((call) => call.arguments),
+				[
+					['crown-development', { id: 'id-1' }, 'create'],
+					['crown-development', { id: 'id-2', linkedParentId: 'id-1' }, 'create']
+				]
+			);
+		});
+		it('should publish a shared site address only once when creating linked cases', async () => {
+			const service = mockService();
+			let createdCaseCount = 0;
+			service.db.crownDevelopment.create.mock.mockImplementation(() => {
+				createdCaseCount += 1;
+				return {
+					id: `case-${createdCaseCount}`,
+					reference: createdCaseCount === 1 ? mockReference : `${mockReference}/LBC`,
+					SiteAddress: mockSiteAddress,
+					siteEasting: null,
+					siteNorthing: null,
+					Organisations: []
+				};
+			});
+			const save = buildSaveController(service);
+			const res = {
+				redirect: mock.fn(),
+				locals: {
+					journeyResponse: {
+						answers: {
+							developmentDescription: 'Project',
+							typeOfApplication: 'planning-permission-and-listed-building-consent',
+							lpaId: 'lpa',
+							siteAddress: { addressLine1: '1 Example Street', townCity: 'Exampleton', postcode: 'AB1 2CD' }
+						}
+					}
+				}
+			};
+
+			await save({}, res);
+
+			assert.deepStrictEqual(
+				service.odwPublisher.publish.mock.calls.map((call) => call.arguments[0]),
+				['address', 'crown-development', 'crown-development']
+			);
+		});
+		it('should publish only after the transaction commits', async () => {
+			const service = mockService();
+			service.db.crownDevelopment.create.mock.mockImplementation(() => ({
+				id: 'case-1',
+				reference: mockReference,
+				SiteAddress: mockSiteAddress,
+				siteEasting: null,
+				siteNorthing: null,
+				Organisations: []
+			}));
+			let committed = false;
+			service.db.$transaction = async function (fn) {
+				const result = await fn(this);
+				assert.strictEqual(service.odwPublisher.publish.mock.callCount(), 0);
+				committed = true;
+				return result;
+			};
+			service.odwPublisher.publish.mock.mockImplementation(() => assert.strictEqual(committed, true));
+			const save = buildSaveController(service);
+			const res = {
+				redirect: mock.fn(),
+				locals: {
+					journeyResponse: {
+						answers: {
+							developmentDescription: 'Project',
+							typeOfApplication: 'type',
+							lpaId: 'lpa',
+							siteAddress: { addressLine1: '1 Example Street', townCity: 'Exampleton', postcode: 'AB1 2CD' }
+						}
+					}
+				}
+			};
+
+			await save({}, res);
+			assert.deepStrictEqual(
+				service.odwPublisher.publish.mock.calls.map((call) => call.arguments[0]),
+				['address', 'crown-development']
+			);
+		});
+		it('should not publish if the transaction fails', async () => {
+			const service = mockService();
+			service.db.crownDevelopment.create.mock.mockImplementation(() => ({
+				id: 'case-1',
+				reference: mockReference,
+				SiteAddress: mockSiteAddress,
+				siteEasting: null,
+				siteNorthing: null,
+				Organisations: []
+			}));
+			service.db.$transaction = async function (fn) {
+				await fn(this);
+				throw new Error('transaction failed');
+			};
+			const save = buildSaveController(service);
+			const res = {
+				redirect: mock.fn(),
+				locals: {
+					journeyResponse: {
+						answers: {
+							developmentDescription: 'Project',
+							typeOfApplication: 'type',
+							lpaId: 'lpa',
+							siteAddress: { addressLine1: '1 Example Street', townCity: 'Exampleton', postcode: 'AB1 2CD' }
+						}
+					}
+				}
+			};
+
+			await assert.rejects(() => save({}, res), /transaction failed/);
+			assert.strictEqual(service.odwPublisher.publish.mock.callCount(), 0);
+		});
+		it('should publish the committed case before attempting SharePoint setup', async () => {
+			const service = mockService();
+			service.db.crownDevelopment.create.mock.mockImplementation(() => ({
+				id: 'case-1',
+				reference: mockReference,
+				SiteAddress: mockSiteAddress,
+				siteEasting: null,
+				siteNorthing: null,
+				Organisations: []
+			}));
+			service.appSharePointDrive = {
+				copyDriveItem: mock.fn(() => {
+					throw new Error('SharePoint failed');
+				})
+			};
+			const save = buildSaveController(service);
+			const res = {
+				redirect: mock.fn(),
+				locals: {
+					journeyResponse: {
+						answers: {
+							developmentDescription: 'Project',
+							typeOfApplication: 'type',
+							lpaId: 'lpa',
+							siteAddress: { addressLine1: '1 Example Street', townCity: 'Exampleton', postcode: 'AB1 2CD' }
+						}
+					}
+				}
+			};
+
+			await assert.rejects(() => save({}, res), /SharePoint failed/);
+			assert.deepStrictEqual(
+				service.odwPublisher.publish.mock.calls.map((call) => call.arguments[0]),
+				['address', 'crown-development']
+			);
 		});
 		it('should record a CASE_CREATED audit event after the case is created', async () => {
 			const service = mockService();
@@ -1867,6 +2117,7 @@ describe('save', () => {
 				logger: mockLogger(),
 				appSharePointDrive: null,
 				notifyClient: null,
+				odwPublisher: { publish: mock.fn() },
 				audit: {
 					record: mock.fn(() => Promise.resolve())
 				}
