@@ -10,6 +10,7 @@ import {
 	CONTACT_PREFERENCE_ID
 } from '@pins/crowndev-database/src/seed/data-static.ts';
 import { CASE_TYPE } from '@pins/crowndev-lib/odw/odw-publisher.ts';
+import { formatIdToDisplayName, formatNullableIdToDisplayName } from './display-name.ts';
 
 type CaseworkRepresentation = Schemas.CaseworkRepresentationSchema;
 
@@ -20,21 +21,25 @@ export function mapRepresentationToOdwSchema(representation: RepresentationOdwPa
 		caseReference: representation.Application.reference,
 		caseId: representation.applicationId,
 		caseType: CASE_TYPE.crown,
-		representationStatus: findDisplayName(REPRESENTATION_STATUS, representation.statusId, 'statusId'),
-		submittedFor: findDisplayName(REPRESENTATION_SUBMITTED_FOR, representation.submittedForId, 'submittedForId'),
+		representationStatus: formatIdToDisplayName(representation.statusId, REPRESENTATION_STATUS, 'statusId'),
+		submittedFor: formatIdToDisplayName(representation.submittedForId, REPRESENTATION_SUBMITTED_FOR, 'submittedForId'),
 		submittedByAgent: representation.submittedByAgent,
 		submittedByAgentOrgName: representation.submittedByAgentOrgName,
 		submittedDate: representation.submittedDate.toISOString(),
-		submittedReceivedMethod: findOptionalDisplayName(
-			RECEIVED_METHOD,
+		submittedReceivedMethod: formatNullableIdToDisplayName(
 			representation.submittedReceivedMethodId,
+			RECEIVED_METHOD,
 			'submittedReceivedMethodId'
 		),
 		submissionMethodReason: representation.submissionMethodReason,
 		comment: representation.comment,
 		commentRedacted: representation.commentRedacted,
 		representedType: toRepresentedType(representation.representedTypeId),
-		representedCategory: findOptionalDisplayName(REPRESENTATION_CATEGORY, representation.categoryId, 'categoryId'),
+		representedCategory: formatNullableIdToDisplayName(
+			representation.categoryId,
+			REPRESENTATION_CATEGORY,
+			'categoryId'
+		),
 		wantsToBeHeard: representation.wantsToBeHeard,
 		containsAttachments: representation.containsAttachments,
 		sharePointFolderCreated: representation.sharePointFolderCreated,
@@ -79,36 +84,13 @@ function mapRepresentationDocument(
 		fileName: document.fileName,
 		redactedItemId: document.redactedItemId,
 		redactedFileName: document.redactedFileName,
-		status: findDisplayName(REPRESENTATION_STATUS, document.statusId, 'statusId')
+		status: formatIdToDisplayName(document.statusId, REPRESENTATION_STATUS, 'statusId')
 	};
-}
-
-function findDisplayName<T extends string>(
-	list: readonly { id: string; displayName: T }[],
-	id: string,
-	field: string
-): T {
-	const item = list.find((i) => i.id === id);
-	if (!item) {
-		throw new Error(`Unknown ${field}: ${id}`);
-	}
-	return item.displayName;
-}
-
-function findOptionalDisplayName<T extends string>(
-	list: readonly { id: string; displayName: T }[],
-	id: string | null,
-	field: string
-): T | null {
-	return id === null ? null : findDisplayName(list, id, field);
 }
 
 // Crown does not support groups, so reject this S62A-only value.
 function toRepresentedType(id: string | null): CaseworkRepresentation['representedType'] {
-	if (id === null) {
-		return null;
-	}
-	const displayName = findDisplayName(REPRESENTED_TYPE, id, 'representedTypeId');
+	const displayName = formatNullableIdToDisplayName(id, REPRESENTED_TYPE, 'representedTypeId');
 	if (displayName === 'A group of people') {
 		throw new Error(`Represented type not supported on Crown development: ${displayName}`);
 	}
@@ -116,10 +98,7 @@ function toRepresentedType(id: string | null): CaseworkRepresentation['represent
 }
 // Convert Crown withdrawal reasons to ODW wording and reject S62A-only values.
 function toWithdrawalReason(id: string | null): CaseworkRepresentation['withdrawalReason'] {
-	if (id === null) {
-		return null;
-	}
-	const displayName = findDisplayName(WITHDRAWAL_REASON, id, 'withdrawalReasonId');
+	const displayName = formatNullableIdToDisplayName(id, WITHDRAWAL_REASON, 'withdrawalReasonId');
 	if (displayName === 'Added to the wrong case') {
 		throw new Error(`Withdrawal reason not supported on Crown development: ${displayName}`);
 	}
