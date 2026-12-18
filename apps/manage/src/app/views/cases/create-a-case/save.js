@@ -17,8 +17,8 @@ import { AUDIT_ACTIONS } from '@pins/crowndev-lib/audit/index.ts';
 import { retryGrantPermissions } from '#util/sharepoint.js';
 import { CASE_DATA_MODEL } from '@pins/crowndev-lib/util/types.ts';
 import { getAnswers } from '@pins/crowndev-lib/util/answers.ts';
-import { CROWN_DEVELOPMENT_VIEW_INCLUDE } from '../view/payload-contracts.ts';
 import { collectNewCrownAddressEvents, publishAddressCreates } from '../../../../service/messaging/address-events.ts';
+import { crownDevelopmentOdwInclude } from '../../../../service/messaging/mappers/crown-development.mapper.ts';
 
 /**
  * @typedef {import('./types.d.ts').CrownCreateCaseAnswers} CrownCreateCaseAnswers
@@ -44,15 +44,15 @@ export function buildSaveController(service) {
 		const isPlanningAndLbcCase = answers.typeOfApplication === APPLICATION_TYPE_ID.PLANNING_AND_LISTED_BUILDING_CONSENT;
 		// create a new case in a transaction to ensure reference generation is safe
 		const createdCases = await db.$transaction(async ($tx) => {
-			/** @type {import('@pins/crowndev-database').Prisma.CrownDevelopmentGetPayload<{include: typeof CROWN_DEVELOPMENT_VIEW_INCLUDE}>[]} */
+			/**
+			 * @typedef {import('../../../../service/messaging/mappers/crown-development.mapper.ts').CrownDevelopmentOdwPayload} CreatedCrownDevelopment
+			 */
+
+			/** @type {CreatedCrownDevelopment[]} */
 			const createdCases = [];
 
 			/**
 			 * @typedef {import('@pins/crowndev-database').Prisma.CrownDevelopmentCreateArgs['data']} CrownDevelopmentData
-			 */
-
-			/**
-			 * @typedef {import('@pins/crowndev-database').Prisma.CrownDevelopmentGetPayload<{ include: typeof CROWN_DEVELOPMENT_VIEW_INCLUDE }>} CreatedCrownDevelopment
 			 */
 
 			/**
@@ -66,10 +66,7 @@ export function buildSaveController(service) {
 				const input = toCreateInput(answers, reference, subType, { organisations });
 				Object.assign(input, extraData);
 				logger.info({ reference }, 'creating a new case');
-				const created = await $tx.crownDevelopment.create({
-					data: input,
-					include: CROWN_DEVELOPMENT_VIEW_INCLUDE
-				});
+				const created = await $tx.crownDevelopment.create({ data: input, include: crownDevelopmentOdwInclude });
 				logger.info({ reference }, 'created a new case');
 				return created;
 			}
@@ -112,6 +109,10 @@ export function buildSaveController(service) {
 		}
 
 		await publishAddressCreates(odwPublisher, collectNewCrownAddressEvents([], createdCases));
+
+		for (const createdCase of createdCases) {
+			await odwPublisher.publish('crown-development', createdCase, 'create');
+		}
 
 		// Record case creation after the transaction has committed.
 		// record() is fire-and-forget, so an audit failure won't affect the created case.
