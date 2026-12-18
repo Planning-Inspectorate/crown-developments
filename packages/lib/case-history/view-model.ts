@@ -7,6 +7,7 @@ import {
 	resolveTemplate
 } from '../audit/actions.ts';
 import type { AuditEvent } from '../audit/types.ts';
+import { withConnectedCaseSuffix } from '../audit/connected-case.ts';
 
 export interface CaseHistoryRow {
 	/** Formatted date+time, e.g. "11 February 2026 2:31pm" */
@@ -64,7 +65,7 @@ export function createCaseHistoryViewModel(
 			return { dateTimeFormatted, details: `Unknown action: ${action}`, user: userName };
 		}
 
-		const details = resolveTemplate(templates, action, metadata ?? undefined);
+		const details = withConnectedCaseSuffix(resolveTemplate(templates, action, metadata ?? undefined), metadata);
 		const fieldName = typeof metadata?.fieldName === 'string' ? metadata.fieldName : '';
 
 		if (LONG_FIELD_ACTIONS.has(action)) {

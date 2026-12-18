@@ -456,6 +456,36 @@ describe('buildDeleteS62aManageListItemOnConfirmRemove', () => {
 			assert.strictEqual(next.mock.calls[0].arguments.length, 0);
 		});
 
+		it('records the removed item on the other case of a connected application too', async () => {
+			const connectedCaseBeforeRemoval = {
+				locals: {
+					originalAnswers: {
+						...caseBeforeRemoval.locals?.originalAnswers,
+						reference: 'S62A/2026/0000001',
+						connectedApplicationId: 'case-2',
+						connectedApplication: 'S62A/2026/0000001/LBC'
+					}
+				}
+			} as unknown as Partial<Response>;
+
+			const middleware = buildDeleteS62aManageListItemOnConfirmRemove(auditedService);
+			await middleware(req as Request, connectedCaseBeforeRemoval as Response, next as unknown as NextFunction);
+
+			assert.strictEqual(recordMany.mock.callCount(), 2);
+			assert.strictEqual(recordMany.mock.calls[0].arguments[0][0].caseId, 'case-1');
+			assert.deepStrictEqual(recordMany.mock.calls[1].arguments, [
+				[
+					{
+						caseId: 'case-2',
+						userId: 'user-1',
+						action: S62A_AUDIT_ACTIONS.APPLICANT_CONTACT_DELETED,
+						metadata: { name: 'Test User One', connectedCaseReference: 'S62A/2026/0000001' }
+					}
+				],
+				CASE_DATA_MODEL.S62A
+			]);
+		});
+
 		it('still completes the removal if recording fails', async () => {
 			recordMany.mock.mockImplementation(async () => {
 				throw new Error('Audit unavailable');

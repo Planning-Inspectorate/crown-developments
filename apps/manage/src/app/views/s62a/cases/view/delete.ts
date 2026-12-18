@@ -6,6 +6,7 @@ import { CASE_DATA_MODEL } from '@pins/crowndev-lib/util/types.ts';
 import { resolveListItemRemoval } from '@pins/crowndev-lib/audit/resolvers/index.ts';
 import { getAuditUserId } from '@pins/crowndev-lib/audit/user.ts';
 import { S62A_LIST_RESOLVERS } from '../audit/list-resolvers.ts';
+import { toConnectedCaseEntries } from '@pins/crowndev-lib/audit/connected-case.ts';
 
 export const questionConfig: Record<string, { fieldName: string; successMessage: string }> = {
 	'check-agent-contact-details': { fieldName: 'manageAgentContactDetails', successMessage: 'Contact removed' },
@@ -115,6 +116,9 @@ export function buildDeleteS62aManageListItemOnConfirmRemove(service: ManageServ
  * Lists that aren't audited (e.g. representation group names) record nothing,
  * and the audit service is only called when there's something to record.
  * Audit failures are logged and never block the removal.
+ *
+ * Every audited list is saved on the shared details, so the removal is recorded on the
+ * other case of a connected application too, ending 'via connected case (reference)'.
  */
 async function recordListItemRemoval(
 	service: ManageService,
@@ -125,13 +129,14 @@ async function recordListItemRemoval(
 	itemId: string
 ): Promise<void> {
 	try {
+		// The case as it was before the removal, set by the journey middleware
+		const previousCase: Record<string, unknown> = res.locals?.originalAnswers ?? {};
 		const entries = resolveListItemRemoval(S62A_LIST_RESOLVERS, {
 			caseId,
 			userId: getAuditUserId(req.session?.account?.localAccountId),
 			fieldName,
 			itemId,
-			// The case as it was before the removal, set by the journey middleware
-			previousCase: res.locals?.originalAnswers ?? {},
+			previousCase,
 			context: {
 				userDisplayNameMap: res.locals?.userDisplayNameMap as Map<string, string> | undefined
 			}
@@ -139,6 +144,14 @@ async function recordListItemRemoval(
 
 		if (entries.length > 0) {
 			await service.audit.recordMany(entries, CASE_DATA_MODEL.S62A);
+
+			const { connectedApplicationId, reference } = previousCase;
+			if (typeof connectedApplicationId === 'string' && typeof reference === 'string') {
+				await service.audit.recordMany(
+					toConnectedCaseEntries(entries, connectedApplicationId, reference),
+					CASE_DATA_MODEL.S62A
+				);
+			}
 		}
 	} catch (error) {
 		service.logger.error({ error, caseId }, 'Failed to record audit events for list item removal');

@@ -43,13 +43,16 @@ describe('reading a case and its shared details', () => {
 		reference: 'S62A/2026/0000001',
 		lpaReference: 'LPA/1',
 		expectedSubmissionDate: new Date('2026-03-01T00:00:00Z'),
-		S62aDates: { applicationValidDate: new Date('2026-02-01T00:00:00Z') },
+		S62aDates: {
+			applicationValidDate: new Date('2026-02-01T00:00:00Z'),
+			targetDecisionDate: new Date('2026-04-27T00:00:00Z')
+		},
 		SharedDetails: {
 			id: 'shared-details-1',
 			description: 'Shared description',
 			lpaId: 'lpa-1',
 			hasSecondaryLpa: false,
-			S62aSharedDates: { targetDecisionDate: new Date('2026-05-01T00:00:00Z') },
+			S62aSharedDates: { decisionDate: new Date('2026-05-01T00:00:00Z') },
 			Cases: [{ id: 'case-1', reference: 'S62A/2026/0000001' }]
 		}
 	} as unknown as S62aCaseDbModel;
@@ -66,15 +69,21 @@ describe('reading a case and its shared details', () => {
 	it('reads shared dates from the shared dates and the rest from the case', () => {
 		const result = toViewModel(nestedCase);
 
-		assert.deepStrictEqual(result.targetDecisionDate, new Date('2026-05-01T00:00:00Z'));
+		assert.deepStrictEqual(result.decisionDate, new Date('2026-05-01T00:00:00Z'));
 		assert.deepStrictEqual(result.applicationValidDate, new Date('2026-02-01T00:00:00Z'));
 	});
 
 	it('reads shared dates even when the case has no dates of its own', () => {
 		const result = toViewModel({ ...nestedCase, S62aDates: null } as unknown as S62aCaseDbModel);
 
-		assert.deepStrictEqual(result.targetDecisionDate, new Date('2026-05-01T00:00:00Z'));
+		assert.deepStrictEqual(result.decisionDate, new Date('2026-05-01T00:00:00Z'));
 		assert.strictEqual(result.applicationValidDate, undefined);
+	});
+
+	it("reads the target dates from the case's own dates, as each case of a connected application has its own", () => {
+		const result = toViewModel(nestedCase);
+
+		assert.deepStrictEqual(result.targetDecisionDate, new Date('2026-04-27T00:00:00Z'));
 	});
 
 	it('leaves the shared dates empty when the shared details have none yet', () => {
@@ -83,7 +92,7 @@ describe('reading a case and its shared details', () => {
 			SharedDetails: { ...nestedCase.SharedDetails, S62aSharedDates: null }
 		} as unknown as S62aCaseDbModel);
 
-		assert.strictEqual(result.targetDecisionDate, undefined);
+		assert.strictEqual(result.decisionDate, undefined);
 		assert.deepStrictEqual(result.applicationValidDate, new Date('2026-02-01T00:00:00Z'));
 	});
 });

@@ -3,15 +3,23 @@ import { BOOLEAN_OPTIONS, type SaveDataFn } from '@planning-inspectorate/dynamic
 import type { ManageService } from '#service';
 import { getStringParam } from '@pins/crowndev-lib/util/params.ts';
 import { wrapPrismaError } from '@planning-inspectorate/core/util';
-import { S62aCaseUpdateMapper, type UpdateCaseAnswers } from './s62a-update-case-mapper.ts';
+import {
+	S62aCaseUpdateMapper,
+	TARGET_DECISION_DATE_SHARED_INPUTS,
+	calculateTargetDecisionDate,
+	isSharedDetailsAnswer,
+	type UpdateCaseAnswers
+} from './s62a-update-case-mapper.ts';
 import { addSessionData } from '@pins/crowndev-lib/util/session.ts';
 import { s62aCaseToViewModel, type S62aCaseViewModel } from './view-model.ts';
 import { notFoundHandler } from '@pins/crowndev-lib/middleware/errors.ts';
 import { S62A_VIEW_SELECT_INCLUDE } from './constants.ts';
-import type { AuditService } from '@pins/crowndev-lib/audit/index.ts';
+import type { AuditEntry, AuditService } from '@pins/crowndev-lib/audit/index.ts';
+import { toConnectedCaseEntries } from '@pins/crowndev-lib/audit/connected-case.ts';
 import { resolveCaseUpdateAudits } from '@pins/crowndev-lib/audit/resolvers/index.ts';
 import { getAuditUserId } from '@pins/crowndev-lib/audit/user.ts';
 import type { Logger } from 'pino';
+import type { Prisma } from '@pins/crowndev-database/src/client/client.ts';
 import { loadEnvironmentConfig, ENVIRONMENT_NAME } from '../../../../config.js';
 import { CASE_DATA_MODEL } from '@pins/crowndev-lib/util/types.ts';
 import { PRE_APPLICATION_OR_APPLICATION_ID } from '@pins/crowndev-database/src/seed/s62a/data-static.ts';
@@ -76,6 +84,10 @@ export function buildS62aUpdateCase(service: ManageService, clearAnswer = false)
 		let derivedAnswers: Record<string, unknown> = {};
 		// Site visit details cleared because the site visit type changed
 		let clearedSiteVisitAnswers: Record<string, unknown> = {};
+		// What changed on the other case of a connected application, for its case history
+		let connectedCaseUpdate: ConnectedCaseUpdate | undefined;
+		// The case as it was before this save, as a view model
+		let caseBeforeSave: S62aCaseViewModel | undefined;
 
 		try {
 			const s62aCase = await db.s62aCase.findUnique({
@@ -98,13 +110,10 @@ export function buildS62aUpdateCase(service: ManageService, clearAnswer = false)
 			const mapper = new S62aCaseUpdateMapper(answers, viewModel);
 			const updateInput = mapper.generateUpdateInput();
 
-			// All S62A derived fields (the target dates) are currently in the shared details' S62aSharedDates. A
-			// derived field on another table needs its own getDerivedAnswers call against that table's update,
-			// otherwise it won't be found and won't be audited.
-			derivedAnswers = getDerivedAnswers(
-				updateInput.SharedDetails?.update?.S62aSharedDates?.upsert?.update,
-				S62A_DERIVED_FIELDS
-			);
+			// All S62A derived fields (the target dates) are on the case's own S62aDates. A derived field on
+			// another table needs its own getDerivedAnswers call against that table's update, otherwise it
+			// won't be found and won't be audited.
+			derivedAnswers = getDerivedAnswers(updateInput.S62aDates?.upsert?.update, S62A_DERIVED_FIELDS);
 
 			if (Object.keys(updateInput).length === 0) {
 				logger.info({ id }, 'No valid database fields mapped for update');
@@ -135,6 +144,12 @@ export function buildS62aUpdateCase(service: ManageService, clearAnswer = false)
 						logger.info({ id, change: folderSyncResult }, 'synced pre-application advice folder');
 					}
 				}
+
+				// The other case of a connected application shares this case's details, so the change is already
+				// reflected there. Only what's worked out for each case from the shared details needs updating on it.
+				if (viewModel.connectedApplicationId) {
+					connectedCaseUpdate = await updateConnectedCase($tx, viewModel.connectedApplicationId, answers, viewModel);
+				}
 			});
 
 			// The whole case, not just the fields in this save: some entries need
@@ -142,6 +157,7 @@ export function buildS62aUpdateCase(service: ManageService, clearAnswer = false)
 			// the linked pre-application case's reference. It's the view model we've
 			// already loaded for the save, so this costs nothing extra.
 			previousCase = viewModel as unknown as Record<string, unknown>;
+			caseBeforeSave = viewModel;
 
 			updateSucceeded = true;
 
@@ -179,6 +195,17 @@ export function buildS62aUpdateCase(service: ManageService, clearAnswer = false)
 				logContext: { caseId: id }
 			});
 
+			if (connectedCaseUpdate && caseBeforeSave) {
+				await recordConnectedCaseAuditEntries(audit, logger, res, connectedCaseUpdate, {
+					madeFromReference: caseBeforeSave.reference,
+					existingCase: caseBeforeSave,
+					userId,
+					previousCase,
+					answers: { ...answersSnapshot, ...clearedSiteVisitAnswers },
+					updatedFieldNames: [...updatedFieldNames, ...Object.keys(clearedSiteVisitAnswers)]
+				});
+			}
+
 			handleUpdateEmails(
 				answers,
 				previousCase as unknown as S62aCaseViewModel,
@@ -192,6 +219,14 @@ export function buildS62aUpdateCase(service: ManageService, clearAnswer = false)
 	};
 }
 
+interface AuditEntriesArgs {
+	caseId: string;
+	userId: string | undefined;
+	previousCase: Record<string, unknown>;
+	answers: Record<string, unknown>;
+	updatedFieldNames: string[];
+}
+
 /**
  * Records the save in the case history. The entries are worked out in lib
  * (resolveCaseUpdateAudits); this only supplies the S62A configuration.
@@ -201,58 +236,15 @@ async function recordAuditEntries(
 	audit: AuditService,
 	logger: Logger,
 	res: Response,
-	{
-		caseId,
-		userId,
-		previousCase,
-		answers,
-		updatedFieldNames
-	}: {
-		caseId: string;
-		userId: string | undefined;
-		previousCase: Record<string, unknown>;
-		answers: Record<string, unknown>;
-		updatedFieldNames: string[];
-	}
+	{ caseId, userId, previousCase, answers, updatedFieldNames }: AuditEntriesArgs
 ): Promise<void> {
 	// Every entry needs a user, so fall back to the unknown user rather than losing the entries
-	const auditUserId = getAuditUserId(userId);
 	if (!userId) {
 		logger.warn({ caseId, updatedFieldNames }, 'Recording audit with unknown-user: no userId available');
 	}
 
 	try {
-		let envConfig: string;
-		try {
-			envConfig = loadEnvironmentConfig();
-		} catch {
-			envConfig = '';
-		}
-
-		const entries = resolveCaseUpdateAudits({
-			caseId,
-			userId: auditUserId,
-			updatedFieldNames,
-			previousCase,
-			answers,
-			config: {
-				// Set by the journey middleware, from the linkable pre-application cases it loads
-				fieldResolvers: createS62aFieldResolvers(
-					res.locals.preApplicationCaseReferences as ReadonlyMap<string, string> | undefined
-				),
-				auditableFields: AUDITABLE_SCALAR_FIELDS,
-				longFields: LONG_AUDIT_FIELDS,
-				groupedFields: S62A_GROUPED_FIELDS,
-				listResolvers: S62A_LIST_RESOLVERS,
-				labels: S62A_AUDIT_FIELD_LABELS
-			},
-			questionLabels: res.locals.fieldDisplayNames as Record<string, string> | undefined,
-			context: {
-				environmentConfig: envConfig,
-				environmentName: ENVIRONMENT_NAME,
-				userDisplayNameMap: res.locals.userDisplayNameMap as Map<string, string> | undefined
-			}
-		});
+		const entries = resolveAuditEntries(res, { caseId, userId, previousCase, answers, updatedFieldNames });
 
 		if (entries.length > 0) {
 			await audit.recordMany(entries, CASE_DATA_MODEL.S62A);
@@ -261,6 +253,171 @@ async function recordAuditEntries(
 		// Audit failures should never block the user's operation.
 		// The case data has already been saved successfully above.
 		logger.error({ error, caseId }, 'Failed to record audit events');
+	}
+}
+
+/**
+ * Works out the case history entries for a save, with the S62A configuration.
+ */
+function resolveAuditEntries(
+	res: Response,
+	{ caseId, userId, previousCase, answers, updatedFieldNames }: AuditEntriesArgs
+): AuditEntry[] {
+	let envConfig: string;
+	try {
+		envConfig = loadEnvironmentConfig();
+	} catch {
+		envConfig = '';
+	}
+
+	return resolveCaseUpdateAudits({
+		caseId,
+		userId: getAuditUserId(userId),
+		updatedFieldNames,
+		previousCase,
+		answers,
+		config: {
+			// Set by the journey middleware, from the linkable pre-application cases it loads
+			fieldResolvers: createS62aFieldResolvers(
+				res.locals.preApplicationCaseReferences as ReadonlyMap<string, string> | undefined
+			),
+			auditableFields: AUDITABLE_SCALAR_FIELDS,
+			longFields: LONG_AUDIT_FIELDS,
+			groupedFields: S62A_GROUPED_FIELDS,
+			listResolvers: S62A_LIST_RESOLVERS,
+			labels: S62A_AUDIT_FIELD_LABELS
+		},
+		questionLabels: res.locals.fieldDisplayNames as Record<string, string> | undefined,
+		context: {
+			environmentConfig: envConfig,
+			environmentName: ENVIRONMENT_NAME,
+			userDisplayNameMap: res.locals.userDisplayNameMap as Map<string, string> | undefined
+		}
+	});
+}
+
+/**
+ * What a save changed on the other case of a connected application, besides the shared details
+ */
+interface ConnectedCaseUpdate {
+	id: string;
+	/** What happened to the connected case's pre-application advice folder */
+	folderSyncResult: FolderSyncResult;
+	/** The connected case's target decision date before and after the save, if the save changed it */
+	targetDecisionDate?: { previous: Date | null; updated: Date | null };
+}
+
+/**
+ * Updates what's worked out for the other case of a connected application from the shared details, in the
+ * save's transaction:
+ *   - the pre-application advice folder, as the advice is shared
+ *   - the target decision date, calculated from the connected case's own valid date and the shared answers
+ */
+async function updateConnectedCase(
+	$tx: Prisma.TransactionClient,
+	connectedCaseId: string,
+	answers: UpdateCaseAnswers,
+	viewModel: S62aCaseViewModel
+): Promise<ConnectedCaseUpdate> {
+	const update: ConnectedCaseUpdate = { id: connectedCaseId, folderSyncResult: FOLDER_SYNC_RESULT.UNCHANGED };
+
+	if (
+		viewModel.applicationPhaseId === PRE_APPLICATION_OR_APPLICATION_ID.APPLICATION &&
+		answers.preApplicationAdviceId !== undefined
+	) {
+		update.folderSyncResult = await syncPreApplicationAdviceFolder(
+			connectedCaseId,
+			isPreApplicationAdviceGiven(answers.preApplicationAdviceId),
+			$tx
+		);
+	}
+
+	if (TARGET_DECISION_DATE_SHARED_INPUTS.some((field) => answers[field] !== undefined)) {
+		const dates = await $tx.s62aDates.findUnique({
+			where: { s62aCaseId: connectedCaseId },
+			select: { applicationValidDate: true, targetDecisionDate: true }
+		});
+		// The shared answers are the same on both cases, so the ones not in this save come from this case
+		const sharedAnswer = <K extends (typeof TARGET_DECISION_DATE_SHARED_INPUTS)[number]>(field: K) =>
+			answers[field] !== undefined ? answers[field] : viewModel[field];
+
+		const previous = dates?.targetDecisionDate ?? null;
+		const updated = calculateTargetDecisionDate({
+			applicationValidDate: dates?.applicationValidDate,
+			classificationId: sharedAnswer('classificationId'),
+			eiaScreening: sharedAnswer('eiaScreening'),
+			eiaScreeningOutcome: sharedAnswer('eiaScreeningOutcome')
+		});
+
+		if (previous?.getTime() !== updated?.getTime()) {
+			await $tx.s62aDates.upsert({
+				where: { s62aCaseId: connectedCaseId },
+				create: { s62aCaseId: connectedCaseId, targetDecisionDate: updated },
+				update: { targetDecisionDate: updated }
+			});
+			update.targetDecisionDate = { previous, updated };
+		}
+	}
+
+	return update;
+}
+
+/**
+ * Records the save in the other case's history too, for the changes reflected there: the shared answers and
+ * what was worked out from them. Each entry ends with 'via connected case (reference)'.
+ * Audit failures are logged and never block the user's save.
+ */
+async function recordConnectedCaseAuditEntries(
+	audit: AuditService,
+	logger: Logger,
+	res: Response,
+	connectedCaseUpdate: ConnectedCaseUpdate,
+	{
+		madeFromReference,
+		existingCase,
+		userId,
+		previousCase,
+		answers,
+		updatedFieldNames
+	}: Omit<AuditEntriesArgs, 'caseId'> & { madeFromReference: string; existingCase: S62aCaseViewModel }
+): Promise<void> {
+	const { id: caseId, folderSyncResult, targetDecisionDate } = connectedCaseUpdate;
+
+	try {
+		const sharedFieldNames = updatedFieldNames.filter((field) =>
+			isSharedDetailsAnswer(field, answers as UpdateCaseAnswers, existingCase)
+		);
+		// Shared, so the values before the save are the same as this case's
+		const entries = resolveAuditEntries(res, {
+			caseId,
+			userId,
+			previousCase,
+			answers,
+			updatedFieldNames: sharedFieldNames
+		});
+
+		if (targetDecisionDate) {
+			entries.push(
+				...resolveAuditEntries(res, {
+					caseId,
+					userId,
+					previousCase: { targetDecisionDate: targetDecisionDate.previous ?? undefined },
+					answers: { targetDecisionDate: targetDecisionDate.updated },
+					updatedFieldNames: ['targetDecisionDate']
+				})
+			);
+		}
+
+		const folderEntry = resolvePreApplicationAdviceFolderAudit(caseId, getAuditUserId(userId), folderSyncResult);
+		if (folderEntry) {
+			entries.push(folderEntry);
+		}
+
+		if (entries.length > 0) {
+			await audit.recordMany(toConnectedCaseEntries(entries, caseId, madeFromReference), CASE_DATA_MODEL.S62A);
+		}
+	} catch (error: unknown) {
+		logger.error({ error, caseId }, 'Failed to record audit events on the connected case');
 	}
 }
 

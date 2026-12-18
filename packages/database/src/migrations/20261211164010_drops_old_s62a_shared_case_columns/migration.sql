@@ -52,8 +52,6 @@
   - You are about to drop the column `recoveredDate` on the `S62aDates` table. All the data in the column will be lost.
   - You are about to drop the column `recoveredReportSentDate` on the `S62aDates` table. All the data in the column will be lost.
   - You are about to drop the column `siteNoticeByLpaDate` on the `S62aDates` table. All the data in the column will be lost.
-  - You are about to drop the column `targetDecisionDate` on the `S62aDates` table. All the data in the column will be lost.
-  - You are about to drop the column `targetPublishDate` on the `S62aDates` table. All the data in the column will be lost.
   - You are about to drop the column `turnedAwayDate` on the `S62aDates` table. All the data in the column will be lost.
   - You are about to drop the column `withdrawnDate` on the `S62aDates` table. All the data in the column will be lost.
   - You are about to drop the column `s62aCaseId` on the `S62aEvent` table. All the data in the column will be lost.
@@ -74,7 +72,7 @@ BEGIN TRY
   -- AlterTable
   ALTER TABLE [dbo].[S62aCaseWasteType] DROP COLUMN [s62aCaseId];
   -- AlterTable
-  ALTER TABLE [dbo].[S62aDates] DROP COLUMN [applicationReceivedDate], [decisionDate], [environmentalStatementReceivedDate], [extendedTargetDecisionDate], [interimFindingsDate], [lpaQuestionnaireSentDate], [preApplicationAdviceIssuedDate], [preApplicationReceivedDate], [pressNoticeDate], [recoveredDate], [recoveredReportSentDate], [siteNoticeByLpaDate], [targetDecisionDate], [targetPublishDate], [turnedAwayDate], [withdrawnDate];
+  ALTER TABLE [dbo].[S62aDates] DROP COLUMN [applicationReceivedDate], [decisionDate], [environmentalStatementReceivedDate], [extendedTargetDecisionDate], [interimFindingsDate], [lpaQuestionnaireSentDate], [preApplicationAdviceIssuedDate], [preApplicationReceivedDate], [pressNoticeDate], [recoveredDate], [recoveredReportSentDate], [siteNoticeByLpaDate], [turnedAwayDate], [withdrawnDate];
   -- AlterTable
   ALTER TABLE [dbo].[S62aEvent] DROP COLUMN [s62aCaseId];
   -- AlterTable

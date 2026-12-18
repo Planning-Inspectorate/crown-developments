@@ -248,6 +248,92 @@ export const TARGET_DECISION_MAJOR_BUFFER = 13;
 export const TARGET_DECISION_EIA_BUFFER = 16;
 
 /**
+ * Shared answers the target decision date is calculated from. The application valid date it's also calculated
+ * from is the case's own, so a change to one of these changes the target decision date of every case that
+ * shares the details.
+ */
+export const TARGET_DECISION_DATE_SHARED_INPUTS = Object.freeze([
+	'classificationId',
+	'eiaScreening',
+	'eiaScreeningOutcome'
+] as const satisfies readonly (keyof UpdateCaseAnswers)[]);
+
+export interface TargetDecisionDateInputs {
+	applicationValidDate?: Date | null;
+	classificationId?: string | null;
+	eiaScreening?: boolean | YesNo | null;
+	eiaScreeningOutcome?: boolean | YesNo | null;
+}
+
+/**
+ * Calculates the target decision date from the valid date, classification, and EIA status.
+ * Returns null when there isn't enough to calculate it.
+ *
+ * Note:
+ *
+ * Because we receive dates in UTC here, we need to convert to "london time"
+ * before doing our calculation, otherwise a date that's in BST but moves
+ * into GMT in the calculation will be 1 day off, we then convert back
+ * to UTC before storage.
+ *
+ * E.g. 6th August 2026 0:00 arrives here as 5th August 2026 23:00 UTC
+ * because of BST, if we then add 13 weeks to that we will get 4th November
+ * 2026 23:00 which is now in GMT so it is now wrong.
+ *
+ * If the result lands on a weekend or an England and Wales bank holiday,
+ * it is moved forward to the next working day.
+ */
+export function calculateTargetDecisionDate({
+	applicationValidDate,
+	classificationId,
+	eiaScreening,
+	eiaScreeningOutcome
+}: TargetDecisionDateInputs): Date | null {
+	const isPresent = <T>(val: T): val is NonNullable<T> => val !== undefined && val !== null && (val as unknown) !== '';
+
+	if (!isPresent(applicationValidDate) || !isPresent(classificationId) || !isPresent(eiaScreening)) {
+		return null;
+	}
+
+	const isScreeningYes = yesNoToBoolean(eiaScreening);
+
+	if (isScreeningYes && !isPresent(eiaScreeningOutcome)) {
+		return null;
+	}
+
+	const isMajor = classificationId === MAJOR_OR_NON_MAJOR_ID.MAJOR;
+	const isOutcomeYes = isScreeningYes && yesNoToBoolean(eiaScreeningOutcome);
+
+	let weeksToAdd: number;
+
+	if (isOutcomeYes) {
+		weeksToAdd = TARGET_DECISION_EIA_BUFFER;
+	} else {
+		weeksToAdd = isMajor ? TARGET_DECISION_MAJOR_BUFFER : TARGET_DECISION_NON_MAJOR_BUFFER;
+	}
+
+	const londonDate = toZonedTime(applicationValidDate, 'Europe/London');
+
+	const targetLondon = addWeeks(londonDate, weeksToAdd);
+
+	return onOrNextWorkingDay(fromZonedTime(targetLondon, 'Europe/London'));
+}
+
+/**
+ * Is this answer saved on the case's shared details, so it's the same for every case that shares them
+ * (i.e. both cases of a connected application)? Works it out from where the mapper saves the answer,
+ * so it can't get out of step with the save.
+ */
+export function isSharedDetailsAnswer(
+	field: string,
+	answers: UpdateCaseAnswers,
+	existingCase?: S62aCaseViewModel
+): boolean {
+	const answer = { [field]: answers[field as keyof UpdateCaseAnswers] } as UpdateCaseAnswers;
+	return new S62aCaseUpdateMapper(answer, existingCase).generateUpdateInput().SharedDetails !== undefined;
+}
+
+/**
  * Class that handles mapping an update request into the correct
  * form for a DB interaction.
  *
@@ -616,77 +702,25 @@ export class S62aCaseUpdateMapper {
 	}
 
 	/**
-	 * Calculates or clears targetDecisionDate based on valid date, classification, and EIA status.
+	 * Calculates or clears targetDecisionDate when one of the answers it's calculated from is in the save.
 	 * Returns `true` if targetDecisionDate was mutated, `false` otherwise.
-	 *
-	 * Note:
-	 *
-	 * Because we receive dates in UTC here, we need to convert to "london time"
-	 * before doing our calculation, otherwise a date that's in BST but moves
-	 * into GMT in the calculation will be 1 day off, we then convert back
-	 * to UTC before storage.
-	 *
-	 * E.g. 6th August 2026 0:00 arrives here as 5th August 2026 23:00 UTC
-	 * because of BST, if we then add 13 weeks to that we will get 4th November
-	 * 2026 23:00 which is now in GMT so it is now wrong.
-	 *
-	 * If the result lands on a weekend or an England and Wales bank holiday,
-	 * it is moved forward to the next working day.
 	 */
 	private applyTargetDecisionDateLogic(datesToUpdate: DateUpdates): boolean {
 		const isAffected =
 			this.hasAnswer('applicationValidDate') ||
-			this.hasAnswer('classificationId') ||
-			this.hasAnswer('eiaScreening') ||
-			this.hasAnswer('eiaScreeningOutcome');
+			TARGET_DECISION_DATE_SHARED_INPUTS.some((field) => this.hasAnswer(field));
 
 		if (!isAffected) return false;
 
-		const validDate = this.hasAnswer('applicationValidDate')
-			? this.answers.applicationValidDate
-			: this.existingCase?.applicationValidDate;
+		const answerOrExisting = <K extends keyof TargetDecisionDateInputs & keyof UpdateCaseAnswers>(field: K) =>
+			this.hasAnswer(field) ? this.answers[field] : this.existingCase?.[field];
 
-		const classificationId = this.hasAnswer('classificationId')
-			? this.answers.classificationId
-			: this.existingCase?.classificationId;
-
-		const eiaScreening = this.hasAnswer('eiaScreening') ? this.answers.eiaScreening : this.existingCase?.eiaScreening;
-
-		const eiaScreeningOutcome = this.hasAnswer('eiaScreeningOutcome')
-			? this.answers.eiaScreeningOutcome
-			: this.existingCase?.eiaScreeningOutcome;
-
-		const isPresent = <T>(val: T): val is NonNullable<T> =>
-			val !== undefined && val !== null && (val as unknown) !== '';
-
-		if (!isPresent(validDate) || !isPresent(classificationId) || !isPresent(eiaScreening)) {
-			datesToUpdate.targetDecisionDate = null;
-			return true;
-		}
-
-		const isScreeningYes = yesNoToBoolean(eiaScreening);
-
-		if (isScreeningYes && !isPresent(eiaScreeningOutcome)) {
-			datesToUpdate.targetDecisionDate = null;
-			return true;
-		}
-
-		const isMajor = classificationId === MAJOR_OR_NON_MAJOR_ID.MAJOR;
-		const isOutcomeYes = isScreeningYes && yesNoToBoolean(eiaScreeningOutcome);
-
-		let weeksToAdd: number;
-
-		if (isOutcomeYes) {
-			weeksToAdd = TARGET_DECISION_EIA_BUFFER;
-		} else {
-			weeksToAdd = isMajor ? TARGET_DECISION_MAJOR_BUFFER : TARGET_DECISION_NON_MAJOR_BUFFER;
-		}
-
-		const londonDate = toZonedTime(validDate, 'Europe/London');
-
-		const targetLondon = addWeeks(londonDate, weeksToAdd);
-
-		datesToUpdate.targetDecisionDate = onOrNextWorkingDay(fromZonedTime(targetLondon, 'Europe/London'));
+		datesToUpdate.targetDecisionDate = calculateTargetDecisionDate({
+			applicationValidDate: answerOrExisting('applicationValidDate'),
+			classificationId: answerOrExisting('classificationId'),
+			eiaScreening: answerOrExisting('eiaScreening'),
+			eiaScreeningOutcome: answerOrExisting('eiaScreeningOutcome')
+		});
 		return true;
 	}
 

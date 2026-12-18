@@ -44,6 +44,10 @@ await audit.record({
 // Produces: "CROWN/2026/0000001 was created"
 ```
 
+## Connected cases (`connected-case.ts`)
+
+Cases can share details, e.g. the planning permission and LBC cases of an S62A connected application. A change to the shared details is recorded on both cases. `toConnectedCaseEntries()` copies the entries onto the other case with the reference of the case the change was made from, and the case history adds 'via connected case (reference)' to the end of the details.
+
 ## Adding a new audit action
 
 1. Add the action key to `AUDIT_ACTIONS` in `actions.ts`.
