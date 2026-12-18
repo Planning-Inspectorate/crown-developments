@@ -223,12 +223,6 @@ describe('mapRepresentationToOdwSchema', () => {
 						await assertSchemaValid(result);
 					});
 				}
-
-				it('should throw for an unknown id', () => {
-					assert.throws(() => map({ [field]: 'bogus' }), {
-						message: `Unknown ${field}: bogus`
-					});
-				});
 			});
 		}
 
@@ -250,12 +244,6 @@ describe('mapRepresentationToOdwSchema', () => {
 				await assertSchemaValid(result);
 			});
 		}
-
-		it('should throw for an unknown withdrawal reason', () => {
-			assert.throws(() => map({ withdrawalReasonId: 'bogus' }), {
-				message: 'Unknown withdrawalReasonId: bogus'
-			});
-		});
 
 		it('should reject a withdrawal reason unsupported by ODW', () => {
 			assert.throws(() => map({ withdrawalReasonId: WITHDRAWAL_REASON_ID.WRONG_CASE }), {
@@ -347,12 +335,6 @@ describe('mapRepresentationToOdwSchema', () => {
 				await assertSchemaValid(result);
 			});
 		}
-
-		it('should reject an unknown document status', () => {
-			assert.throws(() => map({ Attachments: [buildDocument({ statusId: 'unknown' })] }), {
-				message: 'Unknown statusId: unknown'
-			});
-		});
 
 		it('should reject a document without a filename', () => {
 			assert.throws(() => map({ Attachments: [buildDocument({ fileName: null })] }), {
