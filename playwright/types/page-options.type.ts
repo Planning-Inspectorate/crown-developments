@@ -6,3 +6,7 @@ export type PageDisplayOptions = {
 };
 
 export type ApplicationVariant = 'application' | 'preApplication';
+
+export type AdviceRequestedVariant = 'pins' | 'council' | 'no';
+
+export type PreApplicationReferenceVariant = Exclude<AdviceRequestedVariant, 'no'>;

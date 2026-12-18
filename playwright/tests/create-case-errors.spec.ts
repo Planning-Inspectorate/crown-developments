@@ -149,13 +149,22 @@ test.describe('S62A > Create case validation errors', { tag: '@regression' }, ()
 		let primaryPlanningAuthority = '';
 
 		await test.step('Application stage required error', async () => {
-			await pageManager.applicationStage.assertions.isPageDisplayed({
+			await pageManager.preApplicationOrApplication.assertions.isPageDisplayed({
 				pageValidation: 'basicValidation'
 			});
 			await pageManager.common.actions.clickActionButton('continue');
-			await pageManager.applicationStage.assertions.isErrorDisplayed();
-			await pageManager.applicationStage.actions.selectApplicationStage(VALIDATION_JOURNEY.variant);
-			await pageManager.applicationStage.assertions.hasSelectedRadioButton(VALIDATION_JOURNEY.variant);
+			await pageManager.preApplicationOrApplication.assertions.isErrorDisplayed();
+			await pageManager.preApplicationOrApplication.actions.selectApplicationStage(VALIDATION_JOURNEY.variant);
+			await pageManager.preApplicationOrApplication.assertions.hasSelectedRadioButton(VALIDATION_JOURNEY.variant);
+			await pageManager.common.actions.clickActionButton('continue');
+		});
+
+		await test.step('Advice requested required error', async () => {
+			await pageManager.adviceRequested.assertions.isPageDisplayed();
+			await pageManager.common.actions.clickActionButton('continue');
+			await pageManager.adviceRequested.assertions.isErrorDisplayed();
+			await pageManager.adviceRequested.actions.selectAdviceRequested('no');
+			await pageManager.adviceRequested.assertions.hasSelectedRadioButton('no');
 			await pageManager.common.actions.clickActionButton('continue');
 		});
 

@@ -9,7 +9,7 @@ import { APPLICATION_STAGE } from '../page-strings/create-case.strings.ts';
 
 const DEFAULT_TIMEOUT = PAGE_TIMEOUTS.pages.applicationStage;
 
-export class ApplicationStagePage {
+export class PreApplicationOrApplicationPage {
 	private readonly commonComponent: CommonComponent;
 	private readonly applicationStageRadioGroup: RadioGroupComponent;
 

@@ -10,15 +10,17 @@ import { DateUtility } from '../page-components/date.component.ts';
 import { ListboxComponent } from '../page-components/listbox.component.ts';
 import { RadioGroupComponent } from '../page-components/radio-group.component.ts';
 
+import { AdviceRequestedPage } from './advice-requested.page.ts';
 import { AgentOrganisationAddressPage } from './agent-organisation-address.page.ts';
 import { AgentOrganisationNamePage } from './agent-organisation-name.page.ts';
 import { ApplicantUsingAgentPage } from './applicant-using-agent.page.ts';
 import { ApplicationClassificationPage } from './application-classification.page.ts';
-import { ApplicationStagePage } from './application-stage.page.ts';
+import { PreApplicationOrApplicationPage } from './pre-application-or-application.page.ts';
 import { ApplicationTypePage } from './application-type.page.ts';
 import { CasesPage } from './cases.page.ts';
 import { LoginMicrosoftPage } from './microsoft-login.page.ts';
 import { LPAContactDetailsPage } from './lpa-contact-detail.page.ts';
+import { PreApplicationReferencePage } from './pre-application-reference.page.ts';
 import { SecondaryLocalPlanningAuthorityPage } from './secondary-planning-authority.page.ts';
 import { WhichPlanningAuthorityPage } from './which-planning-authority.page.ts';
 
@@ -33,15 +35,17 @@ export class PageManager {
 	public readonly coordinates: CoordinatesComponent;
 	public readonly date: DateUtility;
 
+	public readonly adviceRequested: AdviceRequestedPage;
 	public readonly agentOrganisationAddress: AgentOrganisationAddressPage;
 	public readonly agentOrganisationName: AgentOrganisationNamePage;
 	public readonly applicantUsingAgent: ApplicantUsingAgentPage;
 	public readonly applicationClassification: ApplicationClassificationPage;
-	public readonly applicationStage: ApplicationStagePage;
+	public readonly preApplicationOrApplication: PreApplicationOrApplicationPage;
 	public readonly applicationType: ApplicationTypePage;
 	public readonly cases: CasesPage;
 	public readonly loginMicrosoft: LoginMicrosoftPage;
 	public readonly lpaContactDetail: LPAContactDetailsPage;
+	public readonly preApplicationReference: PreApplicationReferencePage;
 	public readonly secondaryPlanningAuthority: SecondaryLocalPlanningAuthorityPage;
 	public readonly whichPlanningAuthority: WhichPlanningAuthorityPage;
 
@@ -56,15 +60,17 @@ export class PageManager {
 		this.coordinates = new CoordinatesComponent(page);
 		this.date = new DateUtility(page);
 
+		this.adviceRequested = new AdviceRequestedPage(page);
 		this.agentOrganisationAddress = new AgentOrganisationAddressPage(page);
 		this.agentOrganisationName = new AgentOrganisationNamePage(page);
 		this.applicantUsingAgent = new ApplicantUsingAgentPage(page);
 		this.applicationClassification = new ApplicationClassificationPage(page);
-		this.applicationStage = new ApplicationStagePage(page);
+		this.preApplicationOrApplication = new PreApplicationOrApplicationPage(page);
 		this.applicationType = new ApplicationTypePage(page);
 		this.cases = new CasesPage(page);
 		this.loginMicrosoft = new LoginMicrosoftPage(page);
 		this.lpaContactDetail = new LPAContactDetailsPage(page);
+		this.preApplicationReference = new PreApplicationReferencePage(page);
 		this.secondaryPlanningAuthority = new SecondaryLocalPlanningAuthorityPage(page);
 		this.whichPlanningAuthority = new WhichPlanningAuthorityPage(page);
 	}

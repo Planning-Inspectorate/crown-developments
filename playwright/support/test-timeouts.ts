@@ -15,6 +15,7 @@ export const PAGE_TIMEOUTS = {
 	},
 
 	pages: {
+		adviceRequested: DEFAULT_PAGE_TIMEOUT,
 		agentOrganisationAddress: DEFAULT_PAGE_TIMEOUT,
 		agentOrganisationName: DEFAULT_PAGE_TIMEOUT,
 		applicantUsingAgent: DEFAULT_PAGE_TIMEOUT,
@@ -24,6 +25,7 @@ export const PAGE_TIMEOUTS = {
 		cases: DEFAULT_PAGE_TIMEOUT,
 		loginMicrosoft: LONG_PAGE_TIMEOUT,
 		lpaContactDetail: DEFAULT_PAGE_TIMEOUT,
+		preApplicationReference: DEFAULT_PAGE_TIMEOUT,
 		secondaryPlanningAuthority: DEFAULT_PAGE_TIMEOUT,
 		whichPlanningAuthority: DEFAULT_PAGE_TIMEOUT
 	},
