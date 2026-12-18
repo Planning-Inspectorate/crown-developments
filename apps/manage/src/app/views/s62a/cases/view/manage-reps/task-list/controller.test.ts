@@ -655,6 +655,56 @@ describe('Representation Controllers', () => {
 				processMock.mock.restore();
 			});
 
+			it('does not trigger email if the parent case is part of a connected application, as its notifications are sent manually', async () => {
+				findUniqueMock.mock.mockImplementationOnce(
+					() => Promise.resolve({ statusId: REPRESENTATION_STATUS_ID.AWAITING_REVIEW }) as unknown as undefined
+				);
+				// The accepted representation, as the email check loads it
+				findUniqueMock.mock.mockImplementation(async (args: any) =>
+					args?.select?.publishedEmailSent
+						? { id: 'rep-uuid-1', statusId: REPRESENTATION_STATUS_ID.ACCEPTED, publishedEmailSent: false }
+						: { id: 'rep-uuid-1', statusId: REPRESENTATION_STATUS_ID.AWAITING_REVIEW, Attachments: [] }
+				);
+				caseFindUniqueMock.mock.mockImplementationOnce(
+					() =>
+						Promise.resolve(
+							nestSharedDetails({
+								id: '123',
+								reference: 'S62A/2026/0000001',
+								publishedToLegacyGovUk: false,
+								representationsPublishDate: new Date('2026-01-10T00:00:00.000Z'),
+								S62aDates: { publishDate: new Date('2026-01-01T00:00:00.000Z') },
+								Cases: [
+									{ id: '123', reference: 'S62A/2026/0000001' },
+									{ id: '456', reference: 'S62A/2026/0000001/LBC' }
+								]
+							})
+						) as unknown as any
+				);
+
+				const processMock = mock.method(
+					S62aManageNotificationService.prototype,
+					'processRepresentationPublished',
+					async () => ({ wasSent: false })
+				);
+
+				const req = mockReq({
+					session: {
+						account: { localAccountId: 'user-1' },
+						reviewDecisions: { 'REP-001': { comment: { reviewDecision: REPRESENTATION_STATUS_ID.ACCEPTED } } },
+						files: { 'REP-001': {} },
+						itemsToBeDeleted: { 'REP-001': [] }
+					}
+				});
+
+				const handler = buildReviewRepresentationSubmission(service);
+				await handler(req, mockRes(), mock.fn() as unknown as undefined);
+
+				assert.strictEqual(processMock.mock.calls.length, 0);
+
+				processMock.mock.restore();
+			});
+
 			it('does not trigger email when review decision is not ACCEPTED (e.g. REJECTED)', async () => {
 				findUniqueMock.mock.mockImplementationOnce(
 					() => Promise.resolve({ statusId: REPRESENTATION_STATUS_ID.AWAITING_REVIEW }) as unknown as undefined

@@ -127,23 +127,24 @@ export function buildSaveController(service: ManageService): AsyncRequestHandler
 			logContext: { caseId: id }
 		});
 
-		// Sent once, for the planning permission case of a connected application
+		// Notifications for connected applications are sent manually, so the right ones go out once
+		if (!isConnected) {
+			const emailPromise = notificationService.processAcknowledgementPreNotification(
+				answers,
+				reference,
+				{ major: service.s62aMajorContactEmail, nonMajor: service.s62aNonMajorContactEmail },
+				true
+			);
 
-		const emailPromise = notificationService.processAcknowledgementPreNotification(
-			answers,
-			reference,
-			{ major: service.s62aMajorContactEmail, nonMajor: service.s62aNonMajorContactEmail },
-			true
-		);
-
-		sendS62aNotificationAndUpdateFlag(
-			emailPromise,
-			service,
-			id,
-			'acknowledgePreNotificationEmailSent',
-			'Send Acknowledgement Pre-notification',
-			req
-		);
+			sendS62aNotificationAndUpdateFlag(
+				emailPromise,
+				service,
+				id,
+				'acknowledgePreNotificationEmailSent',
+				'Send Acknowledgement Pre-notification',
+				req
+			);
+		}
 
 		clearDataFromSession({
 			req,
