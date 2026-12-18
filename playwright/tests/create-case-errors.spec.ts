@@ -9,7 +9,6 @@ import { msLogin } from '../page-utilities/microsoft-login.utility.ts';
 type PlanningAuthorityInputId = 'lpaId' | 'secondaryLpaId';
 
 const CREATE_CASE_START_URL = '/s62a/cases/create-a-case/questions/pre-application-or-application';
-const CHECK_YOUR_ANSWERS_TITLE = 'Check your answers';
 
 const VALIDATION_JOURNEY = {
 	variant: 'application',
@@ -140,7 +139,7 @@ test.beforeEach(async ({ page }) => {
 	await msLogin(page);
 });
 
-test.describe('S62A > Create case validation errors', { tag: '@regression' }, () => {
+test.describe('S62A > Create case validation errors', { tag: ['@regression', '@application'] }, () => {
 	test('shows validation errors before continuing', async ({ page }) => {
 		const pageManager = new PageManager(page);
 
@@ -352,12 +351,8 @@ test.describe('S62A > Create case validation errors', { tag: '@regression' }, ()
 			await pageManager.common.actions.clickActionButton('continue');
 		});
 
-		await test.step('Check your answers page is displayed', async () => {
-			await pageManager.checkAnswers.assertions.isPageDisplayed({
-				expectedTitle: CHECK_YOUR_ANSWERS_TITLE,
-				pageValidation: 'basicValidation'
-			});
-			await expect(page.locator('h1')).toContainText(CHECK_YOUR_ANSWERS_TITLE);
+		await test.step('Agent contact list is initially empty', async () => {
+			await pageManager.checkAgentContactDetails.assertions.isPageDisplayed({ state: 'withoutDetails' });
 		});
 	});
 });

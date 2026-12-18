@@ -5,8 +5,6 @@ import { PageManager } from '../page-objects/page-manager.index.ts';
 import { CreateCaseUtility } from '../page-utilities/create-case.utility.ts';
 import { msLogin } from '../page-utilities/microsoft-login.utility.ts';
 
-const CHECK_YOUR_ANSWERS_TITLE = 'Check your answers';
-
 const BACK_NAVIGATION_JOURNEY = applicationCreateCaseJourneys.find(
 	(journey) =>
 		journey.adviceRequested === 'council' &&
@@ -31,7 +29,7 @@ test.beforeEach(async ({ page }) => {
 test.describe(
 	'S62A > Create case back navigation',
 	{
-		tag: '@regression'
+		tag: ['@regression', '@application']
 	},
 	() => {
 		test('retains saved values when navigating back through the create case journey', async ({ page }) => {
@@ -40,23 +38,24 @@ test.describe(
 
 			const answers = await createCaseUtility.createCase(BACK_NAVIGATION_JOURNEY, {
 				fullValidation: false,
-				validateCheckAnswers: true
+				validateCheckAnswers: false
 			});
 
-			await test.step('Check your answers page is displayed', async () => {
-				await pageManager.checkAnswers.assertions.isPageDisplayed({
-					expectedTitle: CHECK_YOUR_ANSWERS_TITLE,
-					pageValidation: 'basicValidation'
-				});
-				await expect(page.locator('h1')).toContainText(CHECK_YOUR_ANSWERS_TITLE);
+			await test.step('Return from applicant type to saved agent contacts', async () => {
+				await expect(page.locator('h1')).toContainText('Is the applicant an organisation or an individual?');
+				await pageManager.common.actions.goBack();
+				const contacts = pageManager.checkAgentContactDetails;
+				await contacts.assertions.isPageDisplayed({ state: 'withDetails' });
+				await contacts.checkDetails.assertions.hasRowCount(1);
+				if (!answers.agentContactDetails) throw new Error('Agent contact was not captured');
+				await contacts.checkDetails.assertions.hasRowValues(answers.agentContactDetails.email, 'exists', 1);
 			});
-
-			await test.step('Use browser Back to return to agent organisation address', async () => {
+			await test.step('Use Back link to return to agent organisation address', async () => {
 				if (!answers.agentOrganisationAddress) {
 					throw new Error('Agent organisation address was not captured by the journey');
 				}
 
-				await pageManager.common.actions.goBack();
+				await pageManager.common.actions.clickActionButton('back');
 				await pageManager.agentOrganisationAddress.assertions.isPageDisplayed({
 					pageValidation: 'basicValidation'
 				});

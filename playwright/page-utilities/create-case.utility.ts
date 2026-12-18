@@ -35,6 +35,7 @@ export type CreateCaseCapturedAnswers = {
 	hasAgent: string;
 	agentOrganisationName?: string;
 	agentOrganisationAddress?: UkAddress;
+	agentContactDetails?: ContactDetails;
 };
 
 type CreateCaseUtilityOptions = {
@@ -43,7 +44,7 @@ type CreateCaseUtilityOptions = {
 };
 
 const CREATE_CASE_START_URL = '/s62a/cases/create-a-case/questions/pre-application-or-application';
-const CHECK_YOUR_ANSWERS_TITLE = 'Check your answers';
+// const CHECK_YOUR_ANSWERS_TITLE = 'Check your answers';
 
 const CHECK_YOUR_ANSWERS_ROWS = {
 	applicationStage: {
@@ -123,7 +124,10 @@ export class CreateCaseUtility {
 		journey: CreateCaseJourney,
 		options: CreateCaseUtilityOptions = {}
 	): Promise<CreateCaseCapturedAnswers> {
-		const { fullValidation = true, validateCheckAnswers = true } = options;
+		const {
+			fullValidation = true
+			// validateCheckAnswers = true
+		} = options;
 
 		const pageValidation: PageValidation = fullValidation ? 'fullValidation' : 'basicValidation';
 
@@ -347,26 +351,80 @@ export class CreateCaseUtility {
 				pageValidation
 			});
 
-			answers.agentOrganisationAddress = await this.pageManager.agentOrganisationAddress.address.actions.enterAddress();
+			answers.agentOrganisationAddress = await this.pageManager.agentOrganisationAddress.address.actions.enterAddress(
+				journey.agentOrganisationAddress
+			);
 
 			await this.pageManager.agentOrganisationAddress.address.assertions.hasAddressValues(
 				answers.agentOrganisationAddress
 			);
 
 			await this.clickContinue();
+
+			// Check agent contact details - without details
+			await this.pageManager.checkAgentContactDetails.assertions.isPageDisplayed({
+				state: 'withoutDetails',
+				pageValidation
+			});
+
+			await this.pageManager.checkAgentContactDetails.actions.clickAddDetails();
+
+			// Add agent contact details
+			await this.pageManager.addAgentContactDetails.assertions.isPageDisplayed({
+				pageValidation
+			});
+
+			answers.agentContactDetails =
+				await this.pageManager.addAgentContactDetails.contactDetails.actions.enterGeneratedContactDetails(
+					journey.agentContactDetails
+				);
+
+			await this.pageManager.addAgentContactDetails.contactDetails.assertions.hasContactDetailsValues(
+				answers.agentContactDetails
+			);
+
+			await this.clickContinue();
+
+			// Check agent contact details - with details
+			await this.pageManager.checkAgentContactDetails.assertions.isPageDisplayed({
+				state: 'withDetails',
+				pageValidation
+			});
+
+			await this.pageManager.checkAgentContactDetails.checkDetails.assertions.hasRowCount(1);
+
+			await this.pageManager.checkAgentContactDetails.checkDetails.assertions.hasRowValues(
+				[
+					answers.agentContactDetails.firstName,
+					answers.agentContactDetails.lastName,
+					answers.agentContactDetails.email,
+					answers.agentContactDetails.telephoneNumber
+				],
+				'exists',
+				1
+			);
+
+			await this.clickContinue();
 		}
+
+		// Is the applicant an organisation or an individual?
+		// Check applicant contact details
+		// Check applicant organisation details
+
+		// What is the name of the applicant organisation?
+		// What is the address of the applicant organisation?
 
 		const capturedAnswers = this.toCapturedAnswers(answers);
 
 		// Check your answers
-		await this.pageManager.checkAnswers.assertions.isPageDisplayed({
-			expectedTitle: CHECK_YOUR_ANSWERS_TITLE,
-			pageValidation
-		});
+		// await this.pageManager.checkAnswers.assertions.isPageDisplayed({
+		// 	expectedTitle: CHECK_YOUR_ANSWERS_TITLE,
+		// 	pageValidation
+		// });
 
-		if (validateCheckAnswers) {
-			await this.validateCheckAnswers(capturedAnswers);
-		}
+		// if (validateCheckAnswers) {
+		// 	await this.validateCheckAnswers(capturedAnswers);
+		// }
 
 		return capturedAnswers;
 	}
@@ -414,7 +472,8 @@ export class CreateCaseUtility {
 			secondaryLpaContactDetails: answers.secondaryLpaContactDetails,
 			hasAgent: answers.hasAgent,
 			agentOrganisationName: answers.agentOrganisationName,
-			agentOrganisationAddress: answers.agentOrganisationAddress
+			agentOrganisationAddress: answers.agentOrganisationAddress,
+			agentContactDetails: answers.agentContactDetails
 		};
 	}
 

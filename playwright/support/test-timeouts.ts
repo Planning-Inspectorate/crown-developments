@@ -16,6 +16,7 @@ export const PAGE_TIMEOUTS = {
 
 	pages: {
 		adviceRequested: DEFAULT_PAGE_TIMEOUT,
+		addAgentContactDetails: DEFAULT_PAGE_TIMEOUT,
 		agentOrganisationAddress: DEFAULT_PAGE_TIMEOUT,
 		agentOrganisationName: DEFAULT_PAGE_TIMEOUT,
 		applicantUsingAgent: DEFAULT_PAGE_TIMEOUT,
@@ -27,7 +28,8 @@ export const PAGE_TIMEOUTS = {
 		lpaContactDetail: DEFAULT_PAGE_TIMEOUT,
 		preApplicationReference: DEFAULT_PAGE_TIMEOUT,
 		secondaryPlanningAuthority: DEFAULT_PAGE_TIMEOUT,
-		whichPlanningAuthority: DEFAULT_PAGE_TIMEOUT
+		whichPlanningAuthority: DEFAULT_PAGE_TIMEOUT,
+		checkAgentContactDetails: DEFAULT_PAGE_TIMEOUT
 	},
 
 	short: SHORT_PAGE_TIMEOUT,

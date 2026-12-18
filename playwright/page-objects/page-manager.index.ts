@@ -11,6 +11,7 @@ import { ListboxComponent } from '../page-components/listbox.component.ts';
 import { RadioGroupComponent } from '../page-components/radio-group.component.ts';
 
 import { AdviceRequestedPage } from './advice-requested.page.ts';
+import { AddAgentContactDetailsPage } from './add-agent-contact-details.page.ts';
 import { AgentOrganisationAddressPage } from './agent-organisation-address.page.ts';
 import { AgentOrganisationNamePage } from './agent-organisation-name.page.ts';
 import { ApplicantUsingAgentPage } from './applicant-using-agent.page.ts';
@@ -23,6 +24,7 @@ import { LPAContactDetailsPage } from './lpa-contact-detail.page.ts';
 import { PreApplicationReferencePage } from './pre-application-reference.page.ts';
 import { SecondaryLocalPlanningAuthorityPage } from './secondary-planning-authority.page.ts';
 import { WhichPlanningAuthorityPage } from './which-planning-authority.page.ts';
+import { CheckAgentContactDetailsPage } from './agent-contact-details.page.ts';
 
 export class PageManager {
 	private readonly page: Page;
@@ -36,6 +38,7 @@ export class PageManager {
 	public readonly date: DateUtility;
 
 	public readonly adviceRequested: AdviceRequestedPage;
+	public readonly addAgentContactDetails: AddAgentContactDetailsPage;
 	public readonly agentOrganisationAddress: AgentOrganisationAddressPage;
 	public readonly agentOrganisationName: AgentOrganisationNamePage;
 	public readonly applicantUsingAgent: ApplicantUsingAgentPage;
@@ -48,6 +51,7 @@ export class PageManager {
 	public readonly preApplicationReference: PreApplicationReferencePage;
 	public readonly secondaryPlanningAuthority: SecondaryLocalPlanningAuthorityPage;
 	public readonly whichPlanningAuthority: WhichPlanningAuthorityPage;
+	public readonly checkAgentContactDetails: CheckAgentContactDetailsPage;
 
 	constructor(page: Page) {
 		this.page = page;
@@ -61,6 +65,7 @@ export class PageManager {
 		this.date = new DateUtility(page);
 
 		this.adviceRequested = new AdviceRequestedPage(page);
+		this.addAgentContactDetails = new AddAgentContactDetailsPage(page);
 		this.agentOrganisationAddress = new AgentOrganisationAddressPage(page);
 		this.agentOrganisationName = new AgentOrganisationNamePage(page);
 		this.applicantUsingAgent = new ApplicantUsingAgentPage(page);
@@ -73,6 +78,7 @@ export class PageManager {
 		this.preApplicationReference = new PreApplicationReferencePage(page);
 		this.secondaryPlanningAuthority = new SecondaryLocalPlanningAuthorityPage(page);
 		this.whichPlanningAuthority = new WhichPlanningAuthorityPage(page);
+		this.checkAgentContactDetails = new CheckAgentContactDetailsPage(page);
 	}
 
 	/**
