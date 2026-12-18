@@ -57,11 +57,9 @@ export const S62A_DATE_FIELDS = Object.freeze([
 export const S62A_SHARED_DATE_FIELDS = Object.freeze([
 	'applicationReceivedDate',
 	'lpaQuestionnaireSentDate',
-	'targetPublishDate',
 	'pressNoticeDate',
 	'siteNoticeByLpaDate',
 	'interimFindingsDate',
-	'targetDecisionDate',
 	'extendedTargetDecisionDate',
 	'recoveredDate',
 	'withdrawnDate',

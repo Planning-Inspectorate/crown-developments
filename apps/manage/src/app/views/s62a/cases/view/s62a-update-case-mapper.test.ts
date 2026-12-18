@@ -46,6 +46,13 @@ function sharedDatesUpdate(input: Prisma.S62aCaseUpdateInput) {
 	return (upsert?.update ?? {}) as Prisma.S62aSharedDatesUpdateWithoutSharedDetailsInput;
 }
 
+/** The dates the mapper saves on the case's own S62aDates */
+function caseDatesUpdate(input: Prisma.S62aCaseUpdateInput) {
+	const upsert = input.S62aDates?.upsert;
+	assert.deepStrictEqual(upsert?.create, upsert?.update, 'case dates are created and updated with the same values');
+	return (upsert?.update ?? {}) as Prisma.S62aDatesUpdateWithoutS62aCaseInput;
+}
+
 type PersistedList =
 	| 'manageWasteTypes'
 	| 'manageCaseTeamInspectors'
@@ -463,17 +470,13 @@ describe('S62aCaseUpdateMapper', () => {
 			const mapper = new S62aCaseUpdateMapper({ applicationValidDate: validDate } as UpdateCaseAnswers);
 			const result = mapper.generateUpdateInput();
 
-			// The valid date is the case's own; the target dates are in the shared dates
-			assert.deepStrictEqual(result.S62aDates, {
-				upsert: {
-					create: { applicationValidDate: validDate },
-					update: { applicationValidDate: validDate }
-				}
-			});
-			assert.deepStrictEqual(sharedDatesUpdate(result), {
+			// The valid date and the target dates calculated from it are the case's own
+			assert.deepStrictEqual(caseDatesUpdate(result), {
+				applicationValidDate: validDate,
 				targetPublishDate: expectedTargetDate,
 				targetDecisionDate: null
 			});
+			assert.strictEqual(result.SharedDetails, undefined);
 		};
 
 		it('calculates targetPublishDate as 5 working days after applicationValidDate', () => {
@@ -498,13 +501,12 @@ describe('S62aCaseUpdateMapper', () => {
 			const mapper = new S62aCaseUpdateMapper(answers);
 			const result = mapper.generateUpdateInput();
 
-			assert.deepStrictEqual(result.S62aDates, {
-				upsert: {
-					create: { applicationValidDate: null },
-					update: { applicationValidDate: null }
-				}
+			assert.deepStrictEqual(caseDatesUpdate(result), {
+				applicationValidDate: null,
+				targetPublishDate: null,
+				targetDecisionDate: null
 			});
-			assert.deepStrictEqual(sharedDatesUpdate(result), { targetPublishDate: null, targetDecisionDate: null });
+			assert.strictEqual(result.SharedDetails, undefined);
 		});
 
 		it('does not overwrite targetPublishDate if applicationValidDate is not in the payload', () => {
@@ -521,7 +523,7 @@ describe('S62aCaseUpdateMapper', () => {
 					update: { publishDate: date }
 				}
 			});
-			assert.strictEqual(sharedDatesUpdate(result).targetPublishDate, undefined);
+			assert.strictEqual(caseDatesUpdate(result).targetPublishDate, undefined);
 		});
 
 		it('maps reconsultationDetailsDate to individual start and end dates', () => {
@@ -571,8 +573,8 @@ describe('S62aCaseUpdateMapper', () => {
 			const mapper = new S62aCaseUpdateMapper(answers);
 			const result = mapper.generateUpdateInput();
 
-			assert.strictEqual(sharedDatesUpdate(result).targetDecisionDate, null);
-			assert.strictEqual(sharedDatesUpdate(result).targetDecisionDate, null);
+			assert.strictEqual(caseDatesUpdate(result).targetDecisionDate, null);
+			assert.strictEqual(caseDatesUpdate(result).targetDecisionDate, null);
 		});
 
 		it('clears targetDecisionDate if a required field is explicitly removed', () => {
@@ -582,8 +584,8 @@ describe('S62aCaseUpdateMapper', () => {
 			const mapper = new S62aCaseUpdateMapper(answers);
 			const result = mapper.generateUpdateInput();
 
-			assert.strictEqual(sharedDatesUpdate(result).targetDecisionDate, null);
-			assert.strictEqual(sharedDatesUpdate(result).targetDecisionDate, null);
+			assert.strictEqual(caseDatesUpdate(result).targetDecisionDate, null);
+			assert.strictEqual(caseDatesUpdate(result).targetDecisionDate, null);
 		});
 
 		it('calculates 8 weeks (TARGET_DECISION_NON_MAJOR_BUFFER) for Non-major development with no EIA', () => {
@@ -596,7 +598,7 @@ describe('S62aCaseUpdateMapper', () => {
 			const mapper = new S62aCaseUpdateMapper(answers);
 			const result = mapper.generateUpdateInput();
 
-			assert.deepStrictEqual(sharedDatesUpdate(result).targetDecisionDate, expectedDate);
+			assert.deepStrictEqual(caseDatesUpdate(result).targetDecisionDate, expectedDate);
 		});
 
 		it('calculates 13 weeks (TARGET_DECISION_MAJOR_BUFFER) for Major development with no EIA', () => {
@@ -610,7 +612,7 @@ describe('S62aCaseUpdateMapper', () => {
 			const mapper = new S62aCaseUpdateMapper(answers);
 			const result = mapper.generateUpdateInput();
 
-			assert.deepStrictEqual(sharedDatesUpdate(result).targetDecisionDate, expectedDate);
+			assert.deepStrictEqual(caseDatesUpdate(result).targetDecisionDate, expectedDate);
 		});
 
 		it('calculates 16 weeks (TARGET_DECISION_EIA_BUFFER) for Major development requiring an EIA', () => {
@@ -624,7 +626,7 @@ describe('S62aCaseUpdateMapper', () => {
 			const mapper = new S62aCaseUpdateMapper(answers);
 			const result = mapper.generateUpdateInput();
 
-			assert.deepStrictEqual(sharedDatesUpdate(result).targetDecisionDate, expectedDate);
+			assert.deepStrictEqual(caseDatesUpdate(result).targetDecisionDate, expectedDate);
 		});
 
 		it('calculates 16 weeks (TARGET_DECISION_EIA_BUFFER) for Non-major development requiring an EIA', () => {
@@ -638,7 +640,7 @@ describe('S62aCaseUpdateMapper', () => {
 			const mapper = new S62aCaseUpdateMapper(answers);
 			const result = mapper.generateUpdateInput();
 
-			assert.deepStrictEqual(sharedDatesUpdate(result).targetDecisionDate, expectedDate);
+			assert.deepStrictEqual(caseDatesUpdate(result).targetDecisionDate, expectedDate);
 		});
 
 		it('moves the target decision date forward when it lands on a bank holiday', () => {
@@ -650,7 +652,7 @@ describe('S62aCaseUpdateMapper', () => {
 			};
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			assert.deepStrictEqual(sharedDatesUpdate(result).targetDecisionDate, new Date('2027-03-29T23:00:00.000Z'));
+			assert.deepStrictEqual(caseDatesUpdate(result).targetDecisionDate, new Date('2027-03-29T23:00:00.000Z'));
 		});
 
 		it('moves the target decision date past Christmas, the weekend and the substitute bank holiday', () => {
@@ -662,7 +664,7 @@ describe('S62aCaseUpdateMapper', () => {
 			};
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			assert.deepStrictEqual(sharedDatesUpdate(result).targetDecisionDate, new Date('2026-12-29T00:00:00.000Z'));
+			assert.deepStrictEqual(caseDatesUpdate(result).targetDecisionDate, new Date('2026-12-29T00:00:00.000Z'));
 		});
 
 		it('moves the target decision date to Monday when the valid date is a weekend', () => {
@@ -674,7 +676,7 @@ describe('S62aCaseUpdateMapper', () => {
 			};
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			assert.deepStrictEqual(sharedDatesUpdate(result).targetDecisionDate, new Date('2027-01-04T00:00:00.000Z'));
+			assert.deepStrictEqual(caseDatesUpdate(result).targetDecisionDate, new Date('2027-01-04T00:00:00.000Z'));
 		});
 
 		it('recalculates correctly using fallback values from existingCase when only a partial update occurs', () => {
@@ -693,8 +695,8 @@ describe('S62aCaseUpdateMapper', () => {
 			const mapper = new S62aCaseUpdateMapper(answers, existingCase);
 			const result = mapper.generateUpdateInput();
 
-			assert.deepStrictEqual(sharedDatesUpdate(result).targetDecisionDate, expectedDate);
-			assert.deepStrictEqual(sharedDatesUpdate(result).targetDecisionDate, expectedDate);
+			assert.deepStrictEqual(caseDatesUpdate(result).targetDecisionDate, expectedDate);
+			assert.deepStrictEqual(caseDatesUpdate(result).targetDecisionDate, expectedDate);
 		});
 	});
 
@@ -1227,8 +1229,8 @@ describe('S62aCaseUpdateMapper', () => {
 			const answers = { eiaScreening: true } as unknown as UpdateCaseAnswers;
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			assert.strictEqual(sharedDatesUpdate(result).targetDecisionDate, null);
-			assert.strictEqual(sharedDatesUpdate(result).targetDecisionDate, null);
+			assert.strictEqual(caseDatesUpdate(result).targetDecisionDate, null);
+			assert.strictEqual(caseDatesUpdate(result).targetDecisionDate, null);
 		});
 
 		it('maps environmentalStatementReceivedDate into the shared dates upsert', () => {

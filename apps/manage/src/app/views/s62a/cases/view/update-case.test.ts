@@ -483,8 +483,7 @@ describe('buildS62aUpdateCase', () => {
 				data: { answers }
 			} as unknown as SaveParams);
 
-		const savedTargetPublishDate = () =>
-			mockDbUpdateCalls.at(-1).data.SharedDetails.update.S62aSharedDates.upsert.update.targetPublishDate;
+		const savedTargetPublishDate = () => mockDbUpdateCalls.at(-1).data.S62aDates.upsert.update.targetPublishDate;
 
 		const targetPublishDateEntries = () =>
 			auditEntries.filter((entry) => entry.metadata?.fieldName === 'Target publish date');

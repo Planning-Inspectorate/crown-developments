@@ -466,16 +466,16 @@ model S62aDates {
   reconsultationDetailsSentDate            DateTime?
   reconsultationDetailsDeadlineDate        DateTime?
   s106SubmittedDate                        DateTime?
+  targetPublishDate                        DateTime?
+  targetDecisionDate                       DateTime?
 
   /// Deprecated: these columns moved to S62aSharedDates. They are kept, unused, until the copied data has been
   /// checked in every environment, then dropped in a follow-up migration. Do not read or write them.
   deprecatedApplicationReceivedDate            DateTime? @map("applicationReceivedDate")
   deprecatedLpaQuestionnaireSentDate           DateTime? @map("lpaQuestionnaireSentDate")
-  deprecatedTargetPublishDate                  DateTime? @map("targetPublishDate")
   deprecatedPressNoticeDate                    DateTime? @map("pressNoticeDate")
   deprecatedSiteNoticeByLpaDate                DateTime? @map("siteNoticeByLpaDate")
   deprecatedInterimFindingsDate                DateTime? @map("interimFindingsDate")
-  deprecatedTargetDecisionDate                 DateTime? @map("targetDecisionDate")
   deprecatedExtendedTargetDecisionDate         DateTime? @map("extendedTargetDecisionDate")
   deprecatedRecoveredDate                      DateTime? @map("recoveredDate")
   deprecatedWithdrawnDate                      DateTime? @map("withdrawnDate")
@@ -495,11 +495,9 @@ model S62aSharedDates {
 
   applicationReceivedDate            DateTime?
   lpaQuestionnaireSentDate           DateTime?
-  targetPublishDate                  DateTime?
   pressNoticeDate                    DateTime?
   siteNoticeByLpaDate                DateTime?
   interimFindingsDate                DateTime?
-  targetDecisionDate                 DateTime?
   extendedTargetDecisionDate         DateTime?
   recoveredDate                      DateTime?
   withdrawnDate                      DateTime?
