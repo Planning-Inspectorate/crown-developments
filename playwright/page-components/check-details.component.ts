@@ -180,6 +180,12 @@ export class CheckDetailsComponent {
 			return this.assertions;
 		},
 
+		hasRowCount: async (expectedCount: number, timeout = DEFAULT_TIMEOUT) => {
+			await expect(this.page.locator(DETAIL_ROW_SELECTOR)).toHaveCount(expectedCount, { timeout });
+
+			return this.assertions;
+		},
+
 		/**
 		 * Verifies that row text exists or does not exist.
 		 * When a row number is supplied, only that row is checked.

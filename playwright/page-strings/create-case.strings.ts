@@ -174,3 +174,19 @@ export const AGENT_ORGANISATION_ADDRESS = {
 	url: 'questions/agent-address',
 	hint: 'Optional'
 } as const;
+
+export const ADD_AGENT_CONTACT_DETAILS = {
+	title: "What are the agent's contact details?",
+	url: '/agent-contact'
+} as const;
+
+export const CHECK_AGENT_CONTACT_DETAILS = {
+	title: 'Check agent contact details',
+	url: 'questions/check-agent-contact-details',
+	emptyText: 'No agent contacts found',
+	headers: ['Name', 'Email', 'Phone number', 'Actions'],
+	buttons: {
+		addDetails: 'Add details',
+		continue: 'Continue'
+	}
+} as const;

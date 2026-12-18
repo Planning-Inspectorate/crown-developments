@@ -8,7 +8,7 @@ import { type CreateCaseJourney } from '../types/create-case-journey.type.ts';
 
 type JourneyTag = CreateCaseJourney['tags'][number];
 
-const CHECK_YOUR_ANSWERS_TITLE = 'Check your answers';
+const APPLICANT_TYPE_TITLE = 'Is the applicant an organisation or an individual?';
 
 const allJourneys: readonly CreateCaseJourney[] = [
 	...preApplicationCreateCaseJourneys,
@@ -148,21 +148,36 @@ test.beforeEach(async ({ page }) => {
 	await msLogin(page);
 });
 
-test.describe('S62A > Create case journeys', () => {
-	for (const journey of journeysToRun) {
-		test(`Create Case: ${journey.name} ${journey.tags.map((tag) => `@${tag}`).join(' ')}`, async ({ page }) => {
-			const createCaseUtility = new CreateCaseUtility(page);
-			const answers = await createCaseUtility.createCaseByJourneyName(journey.name as CreateCaseJourneyName, {
-				fullValidation: true,
-				validateCheckAnswers: true
-			});
-
-			await expect(page.locator('h1')).toContainText(CHECK_YOUR_ANSWERS_TITLE);
-
-			expect(answers.localPlanningAuthority).toBeTruthy();
-
-			if (answers.secondaryLocalPlanningAuthority) {
-				expect(answers.secondaryLocalPlanningAuthority).not.toBe(answers.localPlanningAuthority);
+test.describe('S62A > Create case', () => {
+	for (const [variant, title, tag] of [
+		['application', 'Application', '@application'],
+		['preApplication', 'Pre-application', '@pre-application']
+	] as const) {
+		test.describe(title, { tag }, () => {
+			for (const journey of journeysToRun.filter((item) => item.variant === variant)) {
+				test(journey.name, { tag: journey.tags.map((value) => '@' + value) }, async ({ page }) => {
+					const answers = await new CreateCaseUtility(page).createCase(journey, {
+						fullValidation: true,
+						validateCheckAnswers: false
+					});
+					await expect(page.locator('h1')).toContainText(APPLICANT_TYPE_TITLE);
+					expect(answers.localPlanningAuthority).toBeTruthy();
+					if (journey.hasSecondaryLocalPlanningAuthority === 'yes') {
+						expect(answers.secondaryLocalPlanningAuthority).toBeTruthy();
+						expect(answers.secondaryLocalPlanningAuthority).not.toBe(answers.localPlanningAuthority);
+					}
+					// Older fixtures end at the applicant type question.
+					if ('applicantType' in journey) {
+						const organisation = journey.applicantType === 'organisation';
+						const choice = page.getByRole('radio', { name: organisation ? 'Organisation' : 'Individual', exact: true });
+						await choice.check();
+						await expect(choice).toBeChecked();
+						await new PageManager(page).common.actions.clickActionButton('continue');
+						await expect(page.locator('h1')).toContainText(
+							organisation ? 'Check applicant organisation details' : 'Check applicant contact details'
+						);
+					}
+				});
 			}
 		});
 	}
