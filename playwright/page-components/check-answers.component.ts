@@ -1,8 +1,9 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
-import { PAGE_TIMEOUTS } from '../support/test-timeouts.ts';
+import { PAGE_TIMEOUTS } from '../page-timeouts/test-timeouts.ts';
 import { CommonComponent } from './common.component.ts';
-import { runPageValidation, type PageValidation } from '../page-utilities/page-validation.utility.ts';
+import { runPageValidation } from '../page-utilities/page-validation.utility.ts';
+import type { PageValidation } from '../types/page-options.type.ts';
 
 const DEFAULT_TIMEOUT = PAGE_TIMEOUTS.components.checkAnswers;
 

@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 
-import { PAGE_TIMEOUTS } from '../support/test-timeouts.ts';
+import { PAGE_TIMEOUTS } from '../page-timeouts/test-timeouts.ts';
 import { CommonComponent } from '../page-components/common.component.ts';
 import { CheckDetailsComponent, type CheckDetailsPageState } from '../page-components/check-details.component.ts';
 import { CHECK_AGENT_CONTACT_DETAILS } from '../page-strings/create-case.strings.ts';

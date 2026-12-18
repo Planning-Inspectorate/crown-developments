@@ -3,8 +3,7 @@ import { type Page } from '@playwright/test';
 
 import { applicationCreateCaseJourneys } from '../fixtures/application-journeys.ts';
 import { preApplicationCreateCaseJourneys } from '../fixtures/pre-application-journeys.ts';
-import { type UkAddress } from '../page-components/address.component.ts';
-import { type ContactDetails } from '../page-components/contact-details.component.ts';
+
 import { PageManager } from '../page-objects/page-manager.index.ts';
 import {
 	ADVICE_REQUESTED,
@@ -14,34 +13,12 @@ import {
 	APPLICATION_TYPE,
 	SECONDARY_LOCAL_PLANNING_AUTHORITY
 } from '../page-strings/create-case.strings.ts';
-import { type CreateCaseJourney } from '../types/create-case-journey.type.ts';
-import { type PageValidation } from './page-validation.utility.ts';
+import { type CreateCaseJourney, type CreateCaseUtilityOptions } from '../types/create-case-journey.type.ts';
+import type { CreateCaseCapturedAnswers } from '../types/create-case-answers.type.ts';
+import type { PageValidation } from '../types/page-options.type.ts';
 
 export type CreateCaseJourneyName =
 	(typeof preApplicationCreateCaseJourneys)[number]['name'] | (typeof applicationCreateCaseJourneys)[number]['name'];
-
-export type CreateCaseCapturedAnswers = {
-	journeyName: string;
-	applicationStage: string;
-	adviceRequested?: string;
-	preApplicationReference?: string;
-	applicationClassification?: string;
-	applicationType: string;
-	localPlanningAuthority: string;
-	lpaContactDetails: ContactDetails;
-	hasSecondaryLocalPlanningAuthority: string;
-	secondaryLocalPlanningAuthority?: string;
-	secondaryLpaContactDetails?: ContactDetails;
-	hasAgent: string;
-	agentOrganisationName?: string;
-	agentOrganisationAddress?: UkAddress;
-	agentContactDetails?: ContactDetails;
-};
-
-type CreateCaseUtilityOptions = {
-	fullValidation?: boolean;
-	validateCheckAnswers?: boolean;
-};
 
 const CREATE_CASE_START_URL = '/s62a/cases/create-a-case/questions/pre-application-or-application';
 // const CHECK_YOUR_ANSWERS_TITLE = 'Check your answers';

@@ -1,11 +1,12 @@
 import { expect, type Page } from '@playwright/test';
 
-import { PAGE_TIMEOUTS } from '../support/test-timeouts.ts';
+import { PAGE_TIMEOUTS } from '../page-timeouts/test-timeouts.ts';
 import { CommonComponent } from '../page-components/common.component.ts';
 import { ListboxComponent } from '../page-components/listbox.component.ts';
 import { runPageValidation } from '../page-utilities/page-validation.utility.ts';
 import { PRE_APPLICATION_REFERENCE } from '../page-strings/create-case.strings.ts';
-import { type PageDisplayOptions, type PreApplicationReferenceVariant } from '../types/page-options.type.ts';
+import { type PageDisplayOptions } from '../types/page-options.type.ts';
+import type { PreApplicationReferenceVariant } from '../types/create-case-options.types.ts';
 
 const DEFAULT_TIMEOUT = PAGE_TIMEOUTS.pages.preApplicationReference;
 
