@@ -26,6 +26,8 @@ import {
 	TARGET_DECISION_EIA_BUFFER,
 	TARGET_DECISION_MAJOR_BUFFER,
 	TARGET_DECISION_NON_MAJOR_BUFFER,
+	calculateTargetDecisionDate,
+	isSharedDetailsAnswer,
 	type UpdateCaseAnswers
 } from './s62a-update-case-mapper.ts';
 import { BOOLEAN_OPTIONS, type Address } from '@planning-inspectorate/dynamic-forms';
@@ -44,6 +46,13 @@ function sharedDatesUpdate(input: Prisma.S62aCaseUpdateInput) {
 	const upsert = sharedDetailsUpdate(input).S62aSharedDates?.upsert;
 	assert.deepStrictEqual(upsert?.create, upsert?.update, 'shared dates are created and updated with the same values');
 	return (upsert?.update ?? {}) as Prisma.S62aSharedDatesUpdateWithoutSharedDetailsInput;
+}
+
+/** The dates the mapper saves on the case's own S62aDates */
+function caseDatesUpdate(input: Prisma.S62aCaseUpdateInput) {
+	const upsert = input.S62aDates?.upsert;
+	assert.deepStrictEqual(upsert?.create, upsert?.update, 'case dates are created and updated with the same values');
+	return (upsert?.update ?? {}) as Prisma.S62aDatesUpdateWithoutS62aCaseInput;
 }
 
 type PersistedList =
@@ -463,17 +472,13 @@ describe('S62aCaseUpdateMapper', () => {
 			const mapper = new S62aCaseUpdateMapper({ applicationValidDate: validDate } as UpdateCaseAnswers);
 			const result = mapper.generateUpdateInput();
 
-			// The valid date is the case's own; the target dates are in the shared dates
-			assert.deepStrictEqual(result.S62aDates, {
-				upsert: {
-					create: { applicationValidDate: validDate },
-					update: { applicationValidDate: validDate }
-				}
-			});
-			assert.deepStrictEqual(sharedDatesUpdate(result), {
+			// The valid date and the target dates calculated from it are the case's own
+			assert.deepStrictEqual(caseDatesUpdate(result), {
+				applicationValidDate: validDate,
 				targetPublishDate: expectedTargetDate,
 				targetDecisionDate: null
 			});
+			assert.strictEqual(result.SharedDetails, undefined);
 		};
 
 		it('calculates targetPublishDate as 5 working days after applicationValidDate', () => {
@@ -498,13 +503,12 @@ describe('S62aCaseUpdateMapper', () => {
 			const mapper = new S62aCaseUpdateMapper(answers);
 			const result = mapper.generateUpdateInput();
 
-			assert.deepStrictEqual(result.S62aDates, {
-				upsert: {
-					create: { applicationValidDate: null },
-					update: { applicationValidDate: null }
-				}
+			assert.deepStrictEqual(caseDatesUpdate(result), {
+				applicationValidDate: null,
+				targetPublishDate: null,
+				targetDecisionDate: null
 			});
-			assert.deepStrictEqual(sharedDatesUpdate(result), { targetPublishDate: null, targetDecisionDate: null });
+			assert.strictEqual(result.SharedDetails, undefined);
 		});
 
 		it('does not overwrite targetPublishDate if applicationValidDate is not in the payload', () => {
@@ -521,7 +525,7 @@ describe('S62aCaseUpdateMapper', () => {
 					update: { publishDate: date }
 				}
 			});
-			assert.strictEqual(sharedDatesUpdate(result).targetPublishDate, undefined);
+			assert.strictEqual(caseDatesUpdate(result).targetPublishDate, undefined);
 		});
 
 		it('maps reconsultationDetailsDate to individual start and end dates', () => {
@@ -571,8 +575,8 @@ describe('S62aCaseUpdateMapper', () => {
 			const mapper = new S62aCaseUpdateMapper(answers);
 			const result = mapper.generateUpdateInput();
 
-			assert.strictEqual(sharedDatesUpdate(result).targetDecisionDate, null);
-			assert.strictEqual(sharedDatesUpdate(result).targetDecisionDate, null);
+			assert.strictEqual(caseDatesUpdate(result).targetDecisionDate, null);
+			assert.strictEqual(caseDatesUpdate(result).targetDecisionDate, null);
 		});
 
 		it('clears targetDecisionDate if a required field is explicitly removed', () => {
@@ -582,8 +586,8 @@ describe('S62aCaseUpdateMapper', () => {
 			const mapper = new S62aCaseUpdateMapper(answers);
 			const result = mapper.generateUpdateInput();
 
-			assert.strictEqual(sharedDatesUpdate(result).targetDecisionDate, null);
-			assert.strictEqual(sharedDatesUpdate(result).targetDecisionDate, null);
+			assert.strictEqual(caseDatesUpdate(result).targetDecisionDate, null);
+			assert.strictEqual(caseDatesUpdate(result).targetDecisionDate, null);
 		});
 
 		it('calculates 8 weeks (TARGET_DECISION_NON_MAJOR_BUFFER) for Non-major development with no EIA', () => {
@@ -596,7 +600,7 @@ describe('S62aCaseUpdateMapper', () => {
 			const mapper = new S62aCaseUpdateMapper(answers);
 			const result = mapper.generateUpdateInput();
 
-			assert.deepStrictEqual(sharedDatesUpdate(result).targetDecisionDate, expectedDate);
+			assert.deepStrictEqual(caseDatesUpdate(result).targetDecisionDate, expectedDate);
 		});
 
 		it('calculates 13 weeks (TARGET_DECISION_MAJOR_BUFFER) for Major development with no EIA', () => {
@@ -610,7 +614,7 @@ describe('S62aCaseUpdateMapper', () => {
 			const mapper = new S62aCaseUpdateMapper(answers);
 			const result = mapper.generateUpdateInput();
 
-			assert.deepStrictEqual(sharedDatesUpdate(result).targetDecisionDate, expectedDate);
+			assert.deepStrictEqual(caseDatesUpdate(result).targetDecisionDate, expectedDate);
 		});
 
 		it('calculates 16 weeks (TARGET_DECISION_EIA_BUFFER) for Major development requiring an EIA', () => {
@@ -624,7 +628,7 @@ describe('S62aCaseUpdateMapper', () => {
 			const mapper = new S62aCaseUpdateMapper(answers);
 			const result = mapper.generateUpdateInput();
 
-			assert.deepStrictEqual(sharedDatesUpdate(result).targetDecisionDate, expectedDate);
+			assert.deepStrictEqual(caseDatesUpdate(result).targetDecisionDate, expectedDate);
 		});
 
 		it('calculates 16 weeks (TARGET_DECISION_EIA_BUFFER) for Non-major development requiring an EIA', () => {
@@ -638,7 +642,7 @@ describe('S62aCaseUpdateMapper', () => {
 			const mapper = new S62aCaseUpdateMapper(answers);
 			const result = mapper.generateUpdateInput();
 
-			assert.deepStrictEqual(sharedDatesUpdate(result).targetDecisionDate, expectedDate);
+			assert.deepStrictEqual(caseDatesUpdate(result).targetDecisionDate, expectedDate);
 		});
 
 		it('moves the target decision date forward when it lands on a bank holiday', () => {
@@ -650,7 +654,7 @@ describe('S62aCaseUpdateMapper', () => {
 			};
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			assert.deepStrictEqual(sharedDatesUpdate(result).targetDecisionDate, new Date('2027-03-29T23:00:00.000Z'));
+			assert.deepStrictEqual(caseDatesUpdate(result).targetDecisionDate, new Date('2027-03-29T23:00:00.000Z'));
 		});
 
 		it('moves the target decision date past Christmas, the weekend and the substitute bank holiday', () => {
@@ -662,7 +666,7 @@ describe('S62aCaseUpdateMapper', () => {
 			};
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			assert.deepStrictEqual(sharedDatesUpdate(result).targetDecisionDate, new Date('2026-12-29T00:00:00.000Z'));
+			assert.deepStrictEqual(caseDatesUpdate(result).targetDecisionDate, new Date('2026-12-29T00:00:00.000Z'));
 		});
 
 		it('moves the target decision date to Monday when the valid date is a weekend', () => {
@@ -674,7 +678,7 @@ describe('S62aCaseUpdateMapper', () => {
 			};
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			assert.deepStrictEqual(sharedDatesUpdate(result).targetDecisionDate, new Date('2027-01-04T00:00:00.000Z'));
+			assert.deepStrictEqual(caseDatesUpdate(result).targetDecisionDate, new Date('2027-01-04T00:00:00.000Z'));
 		});
 
 		it('recalculates correctly using fallback values from existingCase when only a partial update occurs', () => {
@@ -693,8 +697,8 @@ describe('S62aCaseUpdateMapper', () => {
 			const mapper = new S62aCaseUpdateMapper(answers, existingCase);
 			const result = mapper.generateUpdateInput();
 
-			assert.deepStrictEqual(sharedDatesUpdate(result).targetDecisionDate, expectedDate);
-			assert.deepStrictEqual(sharedDatesUpdate(result).targetDecisionDate, expectedDate);
+			assert.deepStrictEqual(caseDatesUpdate(result).targetDecisionDate, expectedDate);
+			assert.deepStrictEqual(caseDatesUpdate(result).targetDecisionDate, expectedDate);
 		});
 	});
 
@@ -1236,8 +1240,8 @@ describe('S62aCaseUpdateMapper', () => {
 			const answers = { eiaScreening: true } as unknown as UpdateCaseAnswers;
 			const result = new S62aCaseUpdateMapper(answers).generateUpdateInput();
 
-			assert.strictEqual(sharedDatesUpdate(result).targetDecisionDate, null);
-			assert.strictEqual(sharedDatesUpdate(result).targetDecisionDate, null);
+			assert.strictEqual(caseDatesUpdate(result).targetDecisionDate, null);
+			assert.strictEqual(caseDatesUpdate(result).targetDecisionDate, null);
 		});
 
 		it('maps environmentalStatementReceivedDate into the shared dates upsert', () => {
@@ -3035,4 +3039,81 @@ describe('S62aCaseUpdateMapper statutory consultee and councillor contacts', () 
 			});
 		});
 	}
+});
+
+describe('calculateTargetDecisionDate', () => {
+	const applicationValidDate = new Date('2026-01-07T00:00:00Z');
+
+	it('adds the non-major buffer for a non-major application with no EIA', () => {
+		assert.deepStrictEqual(
+			calculateTargetDecisionDate({
+				applicationValidDate,
+				classificationId: MAJOR_OR_NON_MAJOR_ID.NON_MAJOR,
+				eiaScreening: false
+			}),
+			new Date('2026-03-04T00:00:00Z')
+		);
+	});
+
+	it('adds the EIA buffer when the EIA screening outcome is yes', () => {
+		assert.deepStrictEqual(
+			calculateTargetDecisionDate({
+				applicationValidDate,
+				classificationId: MAJOR_OR_NON_MAJOR_ID.NON_MAJOR,
+				eiaScreening: BOOLEAN_OPTIONS.YES,
+				eiaScreeningOutcome: BOOLEAN_OPTIONS.YES
+			}),
+			// Wed 29 April 2026 UK midnight, in BST
+			new Date('2026-04-28T23:00:00Z')
+		);
+	});
+
+	it('returns null when there is not enough to calculate it', () => {
+		const complete = {
+			applicationValidDate,
+			classificationId: MAJOR_OR_NON_MAJOR_ID.MAJOR,
+			eiaScreening: false
+		};
+
+		assert.strictEqual(calculateTargetDecisionDate({ ...complete, applicationValidDate: null }), null);
+		assert.strictEqual(calculateTargetDecisionDate({ ...complete, classificationId: undefined }), null);
+		assert.strictEqual(calculateTargetDecisionDate({ ...complete, eiaScreening: null }), null);
+		assert.strictEqual(calculateTargetDecisionDate({ ...complete, eiaScreening: true }), null);
+	});
+});
+
+describe('isSharedDetailsAnswer', () => {
+	it('is true for answers saved on the shared details', () => {
+		const answers = {
+			developmentDescription: 'A description',
+			classificationId: MAJOR_OR_NON_MAJOR_ID.MAJOR,
+			pressNoticeReference: 'PN/1',
+			decisionDate: new Date('2026-10-01T00:00:00Z'),
+			vehicleParking: [{ id: 'new-1', vehicleType: 'Cars', existingSpaces: 1, proposedSpaces: 2 }]
+		} as unknown as UpdateCaseAnswers;
+
+		for (const field of Object.keys(answers)) {
+			assert.strictEqual(isSharedDetailsAnswer(field, answers), true, field);
+		}
+	});
+
+	it("is false for the case's own answers", () => {
+		const answers = {
+			lpaReference: 'LPA/1',
+			applicationValidDate: new Date('2026-01-07T00:00:00Z'),
+			targetPublishDate: new Date('2026-01-14T00:00:00Z'),
+			targetDecisionDate: new Date('2026-03-04T00:00:00Z'),
+			pressNoticeCost: 100,
+			hasApplicationFee: BOOLEAN_OPTIONS.NO,
+			stageId: 'stage-1'
+		} as unknown as UpdateCaseAnswers;
+
+		for (const field of Object.keys(answers)) {
+			assert.strictEqual(isSharedDetailsAnswer(field, answers), false, field);
+		}
+	});
+
+	it('is true for a shared answer that was cleared', () => {
+		assert.strictEqual(isSharedDetailsAnswer('pressNoticeReference', { pressNoticeReference: null }), true);
+	});
 });

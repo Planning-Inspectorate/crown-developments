@@ -367,4 +367,38 @@ describe('createCaseHistoryViewModel', () => {
 
 		assert.deepStrictEqual(result[0].fileList, ['Site map.pdf']);
 	});
+
+	it('should end the details with the case the change was made from, for an entry recorded on a connected case', () => {
+		const events = [
+			event({
+				action: 'FIELD_UPDATED',
+				metadata: {
+					fieldName: 'Description',
+					oldValue: 'Old',
+					newValue: 'New',
+					connectedCaseReference: 'S62A/2026/0000001'
+				}
+			})
+		];
+
+		const result = createCaseHistoryViewModel(events, SHARED_AUDIT_TEMPLATES);
+
+		assert.strictEqual(
+			result[0].details,
+			'Description was updated from "Old" to "New" via connected case (S62A/2026/0000001)'
+		);
+	});
+
+	it('should leave the details as they are for an entry recorded on the case the change was made from', () => {
+		const events = [
+			event({
+				action: 'FIELD_UPDATED',
+				metadata: { fieldName: 'Description', oldValue: 'Old', newValue: 'New' }
+			})
+		];
+
+		const result = createCaseHistoryViewModel(events, SHARED_AUDIT_TEMPLATES);
+
+		assert.strictEqual(result[0].details, 'Description was updated from "Old" to "New"');
+	});
 });

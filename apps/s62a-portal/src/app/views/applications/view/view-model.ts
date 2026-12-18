@@ -195,7 +195,7 @@ export function s62aCaseToRawViewModel(dbCase: S62aCaseWithRelations): S62aCaseR
 
 		// Key Dates
 		applicationValidDate: S62aDates?.applicationValidDate ?? undefined,
-		targetDecisionDate: S62aSharedDates?.targetDecisionDate ?? undefined,
+		targetDecisionDate: S62aDates?.targetDecisionDate ?? undefined,
 		extendedTargetDecisionDate: S62aSharedDates?.extendedTargetDecisionDate ?? undefined,
 		decisionDate: S62aSharedDates?.decisionDate ?? undefined,
 		withdrawnDate: S62aSharedDates?.withdrawnDate ?? undefined,

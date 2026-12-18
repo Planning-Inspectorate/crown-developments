@@ -18,12 +18,14 @@ import type { Request, Response } from 'express';
 import { BOOLEAN_OPTIONS, type SaveParams } from '@planning-inspectorate/dynamic-forms';
 import type { ManageService } from '../../../../service.js';
 import {
+	MAJOR_OR_NON_MAJOR_ID,
 	PRE_APPLICATION_ADVICE_ID,
 	PRE_APPLICATION_OR_APPLICATION_ID
 } from '@pins/crowndev-database/src/seed/s62a/data-static.ts';
 import { FOLDER_SYNC_RESULT } from '../util/folders.ts';
 import { S62aManageNotificationService } from '../util/notification-service.ts';
 import { nestSharedDetails } from '@pins/crowndev-lib/testing/s62a-shared-details.ts';
+import { s62aCaseToViewModel, type S62aCaseDbModel } from './view-model.ts';
 
 type FolderUpdateArgs = { where: { id: string }; data: { deletedAt: Date | null } };
 
@@ -38,6 +40,10 @@ describe('buildS62aUpdateCase', () => {
 	let liveAdviceFolder: { id: string } | null;
 	let deletedAdviceFolder: { id: string } | null;
 	let caseRecord: Record<string, unknown>;
+	// The other case of a connected application's own dates, as stored
+	let connectedCaseDates: { applicationValidDate: Date | null; targetDecisionDate: Date | null } | null;
+	let mockDatesFindUniqueCalls: unknown[];
+	let mockDatesUpsertCalls: Array<{ where: { s62aCaseId: string }; update: Record<string, unknown> }>;
 	let mockService: ManageService;
 	let mockReq: Partial<Request>;
 	let mockRes: Partial<Response>;
@@ -53,6 +59,20 @@ describe('buildS62aUpdateCase', () => {
 		liveAdviceFolder = null;
 		deletedAdviceFolder = null;
 		caseRecord = { id: 'case-123' };
+		connectedCaseDates = null;
+		mockDatesFindUniqueCalls = [];
+		mockDatesUpsertCalls = [];
+
+		const s62aDates = {
+			findUnique: async (args: unknown) => {
+				mockDatesFindUniqueCalls.push(args);
+				return connectedCaseDates;
+			},
+			upsert: async (args: (typeof mockDatesUpsertCalls)[number]) => {
+				mockDatesUpsertCalls.push(args);
+				return {};
+			}
+		};
 
 		const folder = {
 			// The helper looks up the live folder first, then any soft-deleted one
@@ -85,7 +105,8 @@ describe('buildS62aUpdateCase', () => {
 				},
 				// Runs the callback against the same s62aCase mock, so tests that
 				// override update still take effect inside the transaction
-				$transaction: async (cb: (tx: unknown) => Promise<unknown>) => cb({ s62aCase: mockService.db.s62aCase, folder })
+				$transaction: async (cb: (tx: unknown) => Promise<unknown>) =>
+					cb({ s62aCase: mockService.db.s62aCase, folder, s62aDates })
 			},
 			logger: {
 				info: (obj: unknown, msg?: string) => {
@@ -483,8 +504,7 @@ describe('buildS62aUpdateCase', () => {
 				data: { answers }
 			} as unknown as SaveParams);
 
-		const savedTargetPublishDate = () =>
-			mockDbUpdateCalls.at(-1).data.SharedDetails.update.S62aSharedDates.upsert.update.targetPublishDate;
+		const savedTargetPublishDate = () => mockDbUpdateCalls.at(-1).data.S62aDates.upsert.update.targetPublishDate;
 
 		const targetPublishDateEntries = () =>
 			auditEntries.filter((entry) => entry.metadata?.fieldName === 'Target publish date');
@@ -638,6 +658,220 @@ describe('buildS62aUpdateCase', () => {
 				auditEntries.map((entry) => entry.metadata),
 				[{ fieldName: 'Site visit', oldValue: '-', newValue: '27 March 2027, 10:00am to 12:30pm' }]
 			);
+		});
+	});
+
+	describe('connected applications', () => {
+		type RecordedEntry = { caseId: string; action: string; metadata?: Record<string, unknown> };
+		let auditEntries: RecordedEntry[];
+
+		const planningCase = { id: 'case-123', reference: 'S62A/2026/0000001' };
+		const lbcCase = { id: 'case-456', reference: 'S62A/2026/0000001/LBC' };
+
+		const save = (answers: Record<string, unknown>) =>
+			buildS62aUpdateCase(mockService)({
+				req: mockReq,
+				res: mockRes,
+				data: { answers }
+			} as unknown as SaveParams);
+
+		const entriesFor = (caseId: string) => auditEntries.filter((entry) => entry.caseId === caseId);
+
+		beforeEach(() => {
+			auditEntries = [];
+			caseRecord = {
+				...planningCase,
+				applicationPhaseId: PRE_APPLICATION_OR_APPLICATION_ID.APPLICATION,
+				classificationId: MAJOR_OR_NON_MAJOR_ID.NON_MAJOR,
+				eiaScreening: false,
+				lpaReference: 'LPA/1',
+				pressNoticeReference: 'PN/1',
+				S62aDates: { applicationValidDate: new Date('2026-01-14T00:00:00Z') },
+				Cases: [planningCase, lbcCase]
+			};
+			// As the case details controller sets them, from the question titles
+			mockRes = {
+				locals: { fieldDisplayNames: { classificationId: 'Major or non-major' } }
+			} as unknown as Partial<Response>;
+			mockReq = {
+				params: { id: 'case-123' },
+				session: { account: { localAccountId: 'user-1' } }
+			} as unknown as Request;
+			Object.assign(mockService, {
+				audit: {
+					recordMany: async (entries: RecordedEntry[]) => {
+						auditEntries.push(...entries);
+					}
+				}
+			});
+		});
+
+		it('saves a shared answer on the shared details, so the other case shows the change', async () => {
+			// Both cases read the same shared details record
+			const lbcRecord = nestSharedDetails({ ...lbcCase, pressNoticeReference: 'PN/1', Cases: [planningCase, lbcCase] });
+			mockService.db.s62aCase.update = (async (args: { data: { SharedDetails?: { update: object } } }) => {
+				mockDbUpdateCalls.push(args);
+				Object.assign(lbcRecord.SharedDetails as object, args.data.SharedDetails?.update);
+				return { id: 'case-123' };
+			}) as unknown as typeof mockService.db.s62aCase.update;
+
+			await save({ pressNoticeReference: 'PN/2' });
+
+			assert.strictEqual(mockDbUpdateCalls[0].data.pressNoticeReference, undefined, 'not saved on the case itself');
+			assert.strictEqual(mockDbUpdateCalls[0].data.SharedDetails.update.pressNoticeReference, 'PN/2');
+			assert.strictEqual(s62aCaseToViewModel(lbcRecord as unknown as S62aCaseDbModel).pressNoticeReference, 'PN/2');
+		});
+
+		it('records a shared change on both cases, ending the connected case entry with the case it was made from', async () => {
+			await save({ pressNoticeReference: 'PN/2' });
+
+			assert.deepStrictEqual(
+				entriesFor('case-123').map((entry) => entry.metadata),
+				[{ fieldName: 'Press notice reference', oldValue: 'PN/1', newValue: 'PN/2' }]
+			);
+			assert.deepStrictEqual(
+				entriesFor('case-456').map((entry) => entry.metadata),
+				[
+					{
+						fieldName: 'Press notice reference',
+						oldValue: 'PN/1',
+						newValue: 'PN/2',
+						connectedCaseReference: 'S62A/2026/0000001'
+					}
+				]
+			);
+		});
+
+		it("records a change to the case's own answers on that case only", async () => {
+			await save({ lpaReference: 'LPA/2' });
+
+			assert.strictEqual(entriesFor('case-123').length, 1);
+			assert.deepStrictEqual(entriesFor('case-456'), []);
+		});
+
+		it('records only the shared changes on the other case when a save has both', async () => {
+			await save({ lpaReference: 'LPA/2', pressNoticeReference: 'PN/2' });
+
+			assert.strictEqual(entriesFor('case-123').length, 2);
+			assert.deepStrictEqual(
+				entriesFor('case-456').map((entry) => entry.metadata?.fieldName),
+				['Press notice reference']
+			);
+		});
+
+		it("does not update the other case's target dates when this case's valid date changes", async () => {
+			await save({ applicationValidDate: new Date('2026-02-04T00:00:00Z') });
+
+			assert.strictEqual(mockDatesFindUniqueCalls.length, 0);
+			assert.strictEqual(mockDatesUpsertCalls.length, 0);
+			assert.ok(mockDbUpdateCalls[0].data.S62aDates.upsert.update.targetDecisionDate instanceof Date);
+			assert.deepStrictEqual(entriesFor('case-456'), []);
+		});
+
+		it("recalculates the other case's target decision date from its own valid date when the classification changes", async () => {
+			connectedCaseDates = {
+				applicationValidDate: new Date('2026-01-07T00:00:00Z'),
+				// 8 weeks, non-major
+				targetDecisionDate: new Date('2026-03-04T00:00:00Z')
+			};
+
+			await save({ classificationId: MAJOR_OR_NON_MAJOR_ID.MAJOR });
+
+			// 13 weeks, major. Wed 8 April 2026 UK midnight, in BST
+			const expected = new Date('2026-04-07T23:00:00Z');
+			assert.deepStrictEqual(mockDatesUpsertCalls, [
+				{
+					where: { s62aCaseId: 'case-456' },
+					create: { s62aCaseId: 'case-456', targetDecisionDate: expected },
+					update: { targetDecisionDate: expected }
+				}
+			]);
+			// This case's own target decision date comes from its own valid date
+			assert.deepStrictEqual(
+				mockDbUpdateCalls[0].data.S62aDates.upsert.update.targetDecisionDate,
+				new Date('2026-04-14T23:00:00Z')
+			);
+
+			const connectedEntries = entriesFor('case-456');
+			assert.deepStrictEqual(
+				connectedEntries.map((entry) => [entry.metadata?.fieldName, entry.metadata?.connectedCaseReference]),
+				[
+					['Major or non-major', 'S62A/2026/0000001'],
+					['Target decision date', 'S62A/2026/0000001']
+				]
+			);
+			assert.strictEqual(connectedEntries[1].metadata?.oldValue, '4 March 2026');
+			assert.strictEqual(connectedEntries[1].metadata?.newValue, '8 April 2026');
+		});
+
+		it("leaves the other case's target decision date alone when the recalculation gives the same date", async () => {
+			connectedCaseDates = {
+				applicationValidDate: new Date('2026-01-07T00:00:00Z'),
+				targetDecisionDate: new Date('2026-03-04T00:00:00Z')
+			};
+
+			// Still non-major, so still 8 weeks
+			await save({ eiaScreening: false });
+
+			assert.strictEqual(mockDatesFindUniqueCalls.length, 1);
+			assert.strictEqual(mockDatesUpsertCalls.length, 0);
+			assert.deepStrictEqual(
+				entriesFor('case-456').filter((entry) => entry.metadata?.fieldName === 'Target decision date'),
+				[]
+			);
+		});
+
+		it("clears the other case's target decision date when it has no valid date", async () => {
+			connectedCaseDates = { applicationValidDate: null, targetDecisionDate: new Date('2026-03-04T00:00:00Z') };
+
+			await save({ classificationId: MAJOR_OR_NON_MAJOR_ID.MAJOR });
+
+			assert.strictEqual(mockDatesUpsertCalls[0].update.targetDecisionDate, null);
+		});
+
+		it('adds the pre-application advice folder to both cases, and records it on both', async () => {
+			await save({ preApplicationAdviceId: PRE_APPLICATION_ADVICE_ID.PINS });
+
+			assert.deepStrictEqual(
+				mockFolderCreateCalls.map((call) => call.data.s62aCaseId),
+				['case-123', 'case-456']
+			);
+			const folderEntries = auditEntries.filter((entry) => entry.action === 'FOLDER_CREATED');
+			assert.deepStrictEqual(
+				folderEntries.map((entry) => [entry.caseId, entry.metadata?.connectedCaseReference]),
+				[
+					['case-123', undefined],
+					['case-456', 'S62A/2026/0000001']
+				]
+			);
+		});
+
+		it('does not touch another case when the case is not connected', async () => {
+			caseRecord = { ...caseRecord, Cases: [planningCase] };
+
+			await save({ classificationId: MAJOR_OR_NON_MAJOR_ID.MAJOR, pressNoticeReference: 'PN/2' });
+
+			assert.strictEqual(mockDatesFindUniqueCalls.length, 0);
+			assert.deepStrictEqual(entriesFor('case-456'), []);
+		});
+
+		it('still saves when recording on the other case fails', async () => {
+			const errors: unknown[] = [];
+			Object.assign(mockService.logger, { error: (obj: unknown) => errors.push(obj) });
+			Object.assign(mockService, {
+				audit: {
+					recordMany: async (entries: RecordedEntry[]) => {
+						if (entries[0].caseId === 'case-456') throw new Error('Audit unavailable');
+						auditEntries.push(...entries);
+					}
+				}
+			});
+
+			await save({ pressNoticeReference: 'PN/2' });
+
+			assert.strictEqual(mockDbUpdateCalls.length, 1);
+			assert.strictEqual(entriesFor('case-123').length, 1);
+			assert.strictEqual(errors.length, 1);
 		});
 	});
 });

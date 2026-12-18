@@ -416,6 +416,7 @@ model S62aDates {
   applicationValidDate                     DateTime?
   validLettersSentDate                     DateTime?
   lpaQuestionnaireReceivedDate             DateTime?
+  targetPublishDate                        DateTime?
   publishDate                              DateTime?
   neighboursNotifiedByLpaDate              DateTime?
   lpaInterestedPartiesDeadlineDate         DateTime?
@@ -424,6 +425,7 @@ model S62aDates {
   reconsultationDetailsSentDate            DateTime?
   reconsultationDetailsDeadlineDate        DateTime?
   s106SubmittedDate                        DateTime?
+  targetDecisionDate                       DateTime?
 }
 
 /// Dates that are the same for every case that shares the same S62aSharedCaseDetails
@@ -434,11 +436,9 @@ model S62aSharedDates {
 
   applicationReceivedDate            DateTime?
   lpaQuestionnaireSentDate           DateTime?
-  targetPublishDate                  DateTime?
   pressNoticeDate                    DateTime?
   siteNoticeByLpaDate                DateTime?
   interimFindingsDate                DateTime?
-  targetDecisionDate                 DateTime?
   extendedTargetDecisionDate         DateTime?
   recoveredDate                      DateTime?
   withdrawnDate                      DateTime?
