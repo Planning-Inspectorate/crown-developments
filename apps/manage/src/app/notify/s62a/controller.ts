@@ -285,10 +285,14 @@ export function buildS62aRepresentationsPublishedController(service: ManageServi
 			include: S62A_VIEW_SELECT_INCLUDE
 		});
 
-		logger.info({ casesCount: casesToNotify.length }, 'Triggering scheduled representation published notifications');
+		// Notifications for connected applications are sent manually, so they're skipped
+		const viewModels = casesToNotify
+			.map((s62aCase) => s62aCaseToViewModel(s62aCase))
+			.filter((viewModel) => !viewModel.connectedApplicationId);
 
-		for (const s62aCase of casesToNotify) {
-			const viewModel = s62aCaseToViewModel(s62aCase);
+		logger.info({ casesCount: viewModels.length }, 'Triggering scheduled representation published notifications');
+
+		for (const viewModel of viewModels) {
 			const emailPromise = notificationService.processRepresentationPublished(
 				viewModel,
 				db,
@@ -299,7 +303,7 @@ export function buildS62aRepresentationsPublishedController(service: ManageServi
 			sendS62aNotificationAndUpdateFlag(
 				emailPromise,
 				service,
-				s62aCase.id,
+				viewModel.id,
 				null,
 				'Send Representation Published Notification (Scheduled)'
 			);
@@ -307,7 +311,7 @@ export function buildS62aRepresentationsPublishedController(service: ManageServi
 
 		res.status(200).json({
 			message: 'Representation published notifications triggered',
-			casesProcessed: casesToNotify.length
+			casesProcessed: viewModels.length
 		});
 	};
 }

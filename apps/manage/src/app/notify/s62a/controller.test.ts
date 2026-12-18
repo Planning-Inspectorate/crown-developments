@@ -309,6 +309,44 @@ describe('S62A Notify Callback Controller', () => {
 				processMock.mock.restore();
 			});
 
+			it('skips cases that are part of a connected application, as their notifications are sent manually', async () => {
+				mockService.db.s62aRepresentation.findMany = async () => [
+					{ applicationId: 'case-1' },
+					{ applicationId: 'case-2' }
+				];
+				mockService.db.s62aCase.findMany = async () => [
+					nestSharedDetails({ id: 'case-1', reference: 'S62A/2026/0000001' }),
+					nestSharedDetails({
+						id: 'case-2',
+						reference: 'S62A/2026/0000002',
+						Cases: [
+							{ id: 'case-2', reference: 'S62A/2026/0000002' },
+							{ id: 'case-3', reference: 'S62A/2026/0000002/LBC' }
+						]
+					})
+				];
+
+				const processMock = mock.method(
+					S62aManageNotificationService.prototype,
+					'processRepresentationPublished',
+					async () => ({ wasSent: false })
+				);
+
+				const handler = buildS62aRepresentationsPublishedController(mockService);
+				await handler(mockReq, mockRes, () => {});
+
+				assert.deepStrictEqual(
+					processMock.mock.calls.map((call) => call.arguments[0].id),
+					['case-1']
+				);
+				assert.deepStrictEqual(mockRes.jsonData, {
+					message: 'Representation published notifications triggered',
+					casesProcessed: 1
+				});
+
+				processMock.mock.restore();
+			});
+
 			it('returns casesProcessed: 0 when pending representations exist but their cases are unpublished or in the future', async () => {
 				mockService.db.s62aRepresentation.findMany = async () => [{ applicationId: 'case-future' }];
 				mockService.db.s62aCase.findMany = async () => [];

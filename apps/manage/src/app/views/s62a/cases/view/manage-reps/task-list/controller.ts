@@ -368,6 +368,8 @@ async function triggerRepresentationPublishedEmail(
 	const viewModel = s62aCaseToViewModel(s62aCase);
 
 	if (viewModel.publishedToLegacyGovUk) return;
+	// Notifications for connected applications are sent manually
+	if (viewModel.connectedApplicationId) return;
 
 	const emailPromise = notificationService.processRepresentationPublished(
 		viewModel,

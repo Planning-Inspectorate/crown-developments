@@ -15,6 +15,7 @@ import { SHARED_AUDIT_ACTIONS } from '@pins/crowndev-lib/audit/shared-actions.ts
 import { CASE_DATA_MODEL, type CaseDataModel } from '@pins/crowndev-lib/util/types.ts';
 import { APPLICATION_SUB_TYPE_ID, APPLICATION_TYPE_ID } from '@pins/crowndev-database/src/seed/data-static.ts';
 import { JOURNEY_ID } from './journey.ts';
+import { S62aManageNotificationService } from '../util/notification-service.ts';
 
 describe('S62A Save Controller Module', () => {
 	describe('generateS62aReference', () => {
@@ -589,6 +590,39 @@ describe('S62A Save Controller Module', () => {
 
 			const createdData = (create: ReturnType<typeof mockConnectedService>['create']) =>
 				create.mock.calls.map((call) => call.arguments[0].data);
+
+			describe('pre-notification acknowledgement', () => {
+				const mockPreNotification = () =>
+					mock.method(S62aManageNotificationService.prototype, 'processAcknowledgementPreNotification', async () => ({
+						wasSent: false
+					}));
+
+				it('is not sent for a connected application, as its notifications are sent manually', async () => {
+					const preNotificationMock = mockPreNotification();
+					const { service } = mockConnectedService();
+					const { req, res } = mockReqRes(connectedAnswers);
+
+					await buildSaveController(service)(req, res, () => {});
+
+					assert.strictEqual(preNotificationMock.mock.callCount(), 0);
+					preNotificationMock.mock.restore();
+				});
+
+				it('is sent for an application that is not connected', async () => {
+					const preNotificationMock = mockPreNotification();
+					const { service, create } = mockConnectedService();
+					const { req, res } = mockReqRes({
+						...connectedAnswers,
+						applicationType: APPLICATION_TYPE_ID.PLANNING_PERMISSION
+					});
+
+					await buildSaveController(service)(req, res, () => {});
+
+					assert.strictEqual(create.mock.callCount(), 1);
+					assert.strictEqual(preNotificationMock.mock.callCount(), 1);
+					preNotificationMock.mock.restore();
+				});
+			});
 
 			it('creates a planning permission case and an LBC case', async () => {
 				const { service, create } = mockConnectedService();

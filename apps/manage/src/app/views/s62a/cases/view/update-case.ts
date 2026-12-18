@@ -437,6 +437,8 @@ function handleUpdateEmails(
 	res: Response
 ): void {
 	if (previousCase.publishedToLegacyGovUk) return;
+	// Notifications for connected applications are sent manually, so the right ones go out once
+	if (previousCase.connectedApplicationId) return;
 
 	acknowledgePreNotificationEmail(answers, previousCase, notificationService, service, id, req);
 	acknowledgePreApplicationEmail(answers, previousCase, notificationService, service, id, req);

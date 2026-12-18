@@ -253,6 +253,55 @@ describe('buildS62aUpdateCase', () => {
 			applicationReceivedMock.mock.restore();
 		});
 
+		it('does not send any update emails if the case is part of a connected application, as they are sent manually', async () => {
+			const methods = [
+				'processAcknowledgementPreNotification',
+				'processAcknowledgementPreApplication',
+				'processApplicantDecision',
+				'processLpaDecision',
+				'processRepresentationPublished',
+				'processAcknowledgementApplicationReceived',
+				'processInterestedPartyDecision',
+				'processHearingNotification',
+				'processSiteVisitNotification'
+			] as const;
+			const mocks = methods.map((method) =>
+				mock.method(S62aManageNotificationService.prototype, method, async () => ({ wasSent: true }))
+			);
+
+			caseRecord = {
+				id: 'case-123',
+				publishedToLegacyGovUk: false,
+				reference: 'S62A/2026/0000001',
+				applicationPhaseId: PRE_APPLICATION_OR_APPLICATION_ID.APPLICATION,
+				Cases: [
+					{ id: 'case-123', reference: 'S62A/2026/0000001' },
+					{ id: 'case-456', reference: 'S62A/2026/0000001/LBC' }
+				]
+			};
+			const handler = buildS62aUpdateCase(mockService);
+
+			await handler({
+				req: mockReq,
+				res: mockRes,
+				data: {
+					answers: {
+						notificationReceivedDate: '2026-10-30',
+						applicationReceivedDate: new Date('2026-10-30'),
+						representationsPublishDate: new Date('2026-10-30'),
+						siteVisitDate: new Date('2027-03-17')
+					}
+				}
+			} as unknown as SaveParams);
+
+			for (const [index, method] of methods.entries()) {
+				assert.strictEqual(mocks[index].mock.calls.length, 0, method);
+				mocks[index].mock.restore();
+			}
+			// Only the save itself, no email sent flags
+			assert.strictEqual(mockDbUpdateCalls.length, 1);
+		});
+
 		it('delegates to acknowledgePreNotificationEmail when the case is not migrated', async () => {
 			const processMock = mock.method(
 				S62aManageNotificationService.prototype,
