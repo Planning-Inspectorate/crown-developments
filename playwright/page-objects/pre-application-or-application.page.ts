@@ -16,7 +16,7 @@ export class PreApplicationOrApplicationPage {
 
 	constructor(page: Page) {
 		this.commonComponent = new CommonComponent(page);
-		this.applicationStageRadioGroup = new RadioGroupComponent(page, 'applicationStage');
+		this.applicationStageRadioGroup = new RadioGroupComponent(page, 'applicationPhase');
 	}
 
 	private readonly optionTextMap: Record<ApplicationVariant, string> = APPLICATION_STAGE.options;
@@ -26,7 +26,7 @@ export class PreApplicationOrApplicationPage {
 		 * Selects the application stage option.
 		 */
 		selectApplicationStage: async (option: ApplicationVariant) => {
-			await this.applicationStageRadioGroup.actions.selectOptionContaining(this.optionTextMap[option]);
+			await this.applicationStageRadioGroup.actions.selectOption(this.optionTextMap[option]);
 
 			return this.actions;
 		}

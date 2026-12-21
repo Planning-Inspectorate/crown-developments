@@ -1,196 +1,208 @@
 import { expect, test } from '@playwright/test';
-
 import { applicationCreateCaseJourneys } from '../fixtures/application-journeys.ts';
+import { preApplicationCreateCaseJourneys } from '../fixtures/pre-application-journeys.ts';
 import { PageManager } from '../page-objects/page-manager.index.ts';
 import { CreateCaseUtility } from '../page-utilities/create-case.utility.ts';
 import { msLogin } from '../page-utilities/microsoft-login.utility.ts';
+import type { CreateCaseJourney } from '../types/create-case-journey.type.ts';
 
-const BACK_NAVIGATION_JOURNEY = applicationCreateCaseJourneys.find(
-	(journey) =>
-		journey.adviceRequested === 'council' &&
-		journey.applicationClassification === 'nonMajor' &&
-		journey.applicationType === 'planningPermission' &&
-		journey.hasSecondaryLocalPlanningAuthority === 'yes' &&
-		journey.hasAgent === 'yes'
-);
-if (!BACK_NAVIGATION_JOURNEY) throw new Error('Expected a council advice journey with a secondary LPA and an agent');
+const basic = { pageValidation: 'basicValidation' } as const;
+const fixtures: readonly CreateCaseJourney[] = [...applicationCreateCaseJourneys, ...preApplicationCreateCaseJourneys];
 
-test.use({
-	storageState: undefined
-});
+const routes = [
+	{ variant: 'application', adviceRequested: 'council', secondary: 'yes', agent: 'yes' },
+	{ variant: 'application', adviceRequested: 'pins', secondary: 'no', agent: 'yes' },
+	{ variant: 'application', adviceRequested: 'no', secondary: 'yes', agent: 'no' },
+	{ variant: 'preApplication', adviceRequested: undefined, secondary: 'yes', agent: 'yes' },
+	{ variant: 'preApplication', adviceRequested: undefined, secondary: 'no', agent: 'no' }
+] as const;
 
+function findJourney(route: (typeof routes)[number]): CreateCaseJourney {
+	const match = fixtures.find(
+		(j) =>
+			j.variant === route.variant &&
+			j.adviceRequested === route.adviceRequested &&
+			j.applicationType === 'planningPermission' &&
+			(j.variant === 'preApplication' || j.applicationClassification === 'nonMajor') &&
+			j.hasSecondaryLocalPlanningAuthority === route.secondary &&
+			j.hasAgent === route.agent
+	);
+	if (!match) throw new Error('Missing back-navigation fixture ' + JSON.stringify(route));
+	return match;
+}
+
+test.use({ storageState: undefined });
 test.beforeEach(async ({ page }) => {
-	const pageManager = new PageManager(page);
-
-	await pageManager.common.actions.clearBrowserState();
+	test.setTimeout(120_000);
+	await new PageManager(page).common.actions.clearBrowserState();
 	await msLogin(page);
 });
 
-test.describe(
-	'S62A > Create case back navigation',
-	{
-		tag: ['@regression', '@application']
-	},
-	() => {
-		test('retains saved values when navigating back through the create case journey', async ({ page }) => {
-			const pageManager = new PageManager(page);
-			const createCaseUtility = new CreateCaseUtility(page);
-
-			const answers = await createCaseUtility.createCase(BACK_NAVIGATION_JOURNEY, {
+test.describe('S62A > Create case back navigation', { tag: '@regression' }, () => {
+	for (const route of routes) {
+		const journey = findJourney(route);
+		const { variant } = journey;
+		test(journey.name, { tag: variant === 'application' ? '@application' : '@pre-application' }, async ({ page }) => {
+			const manager = new PageManager(page);
+			const back = () => manager.common.actions.clickActionButton('back');
+			const next = () => manager.common.actions.clickActionButton('continue');
+			const answers = await new CreateCaseUtility(page).createCase(journey, {
 				fullValidation: false,
 				validateCheckAnswers: false
 			});
+			await manager.common.assertions.verifyPageTitle('Is the applicant an organisation or an individual?');
+			// Retain the browser-history check on the original Council journey.
+			if (journey.adviceRequested === 'council') await manager.common.actions.goBack();
+			else await back();
 
-			await test.step('Return from applicant type to saved agent contacts', async () => {
-				await expect(page.locator('h1')).toContainText('Is the applicant an organisation or an individual?');
-				await pageManager.common.actions.goBack();
-				const contacts = pageManager.checkAgentContactDetails;
-				await contacts.assertions.isPageDisplayed({ state: 'withDetails' });
-				await contacts.checkDetails.assertions.hasRowCount(1);
-				if (!answers.agentContactDetails) throw new Error('Agent contact was not captured');
-				await contacts.checkDetails.assertions.hasRowValues(answers.agentContactDetails.email, 'exists', 1);
+			if (journey.hasAgent === 'yes') {
+				const list = manager.checkAgentContactDetails;
+				const contact = answers.agentContactDetails;
+				if (!contact) throw new Error('Agent contact was not captured');
+				const verifyContact = async () => {
+					await list.assertions.isPageDisplayed({ state: 'withDetails' });
+					await list.checkDetails.assertions.hasRowCount(1);
+					await list.checkDetails.assertions.hasRowValues(
+						[contact.firstName, contact.lastName, contact.email, contact.telephoneNumber],
+						'exists',
+						1
+					);
+				};
+				await test.step('Check the saved agent contact and reopen it using Change', async () => {
+					await verifyContact();
+					await list.checkDetails.actions.clickAction('change', 1);
+					await manager.addAgentContactDetails.assertions.isPageDisplayed(basic);
+					await manager.addAgentContactDetails.contactDetails.assertions.hasContactDetailsValues(contact);
+					await back();
+					await verifyContact();
+				});
+				await test.step('Leave Add details without saving a second row', async () => {
+					await list.actions.clickAddDetails();
+					await manager.addAgentContactDetails.assertions.isPageDisplayed(basic);
+					await manager.addAgentContactDetails.contactDetails.actions.enterFirstName('Unsaved');
+					await back();
+					await verifyContact();
+				});
+				await test.step('Return to the saved agent address and organisation name', async () => {
+					if (!answers.agentOrganisationAddress || !answers.agentOrganisationName)
+						throw new Error('Agent organisation was not captured');
+					await back();
+					await manager.agentOrganisationAddress.assertions.isPageDisplayed(basic);
+					await manager.agentOrganisationAddress.address.assertions.hasAddressValues(answers.agentOrganisationAddress);
+					await back();
+					await manager.agentOrganisationName.assertions.isPageDisplayed(basic);
+					await manager.agentOrganisationName.assertions.hasAgentOrganisationNameValue(answers.agentOrganisationName);
+					await back();
+				});
+			}
+			await test.step('Check the agent choice, skipping agent details for No', async () => {
+				await manager.applicantUsingAgent.assertions.isPageDisplayed(basic);
+				await manager.applicantUsingAgent.assertions.hasSelectedRadioButton(journey.hasAgent);
 			});
-			await test.step('Use Back link to return to agent organisation address', async () => {
-				if (!answers.agentOrganisationAddress) {
-					throw new Error('Agent organisation address was not captured by the journey');
+
+			// On the short route, exercise Back before the first contact has been saved.
+			if (variant === 'preApplication' && journey.hasAgent === 'no') {
+				await test.step('Leave an unsaved first contact and return through the empty list', async () => {
+					const agent = manager.applicantUsingAgent;
+					await agent.actions.selectApplicantUsingAgent('yes');
+					await next();
+					await manager.agentOrganisationName.assertions.isPageDisplayed(basic);
+					const name = await manager.agentOrganisationName.actions.enterAgentOrganisationName('Test Agency');
+					await next();
+					await manager.agentOrganisationAddress.assertions.isPageDisplayed(basic);
+					const address = await manager.agentOrganisationAddress.address.actions.enterAddress({}, false);
+					await next();
+					const list = manager.checkAgentContactDetails;
+					await list.assertions.isPageDisplayed({ state: 'withoutDetails' });
+					await list.actions.clickAddDetails();
+					await manager.addAgentContactDetails.assertions.isPageDisplayed(basic);
+					await manager.addAgentContactDetails.contactDetails.actions.enterFirstName('Unsaved');
+					await back();
+					await list.assertions.isPageDisplayed({ state: 'withoutDetails' });
+					await back();
+					await manager.agentOrganisationAddress.assertions.isPageDisplayed(basic);
+					await manager.agentOrganisationAddress.address.assertions.hasAddressValues(address);
+					await back();
+					await manager.agentOrganisationName.assertions.isPageDisplayed(basic);
+					await manager.agentOrganisationName.assertions.hasAgentOrganisationNameValue(name);
+					await back();
+					await agent.assertions.isPageDisplayed(basic);
+					await agent.assertions.hasSelectedRadioButton('yes');
+					await agent.actions.selectApplicantUsingAgent('no');
+					await next();
+					await manager.common.assertions.verifyPageTitle('Is the applicant an organisation or an individual?');
+					await back();
+					await agent.assertions.hasSelectedRadioButton('no');
+				});
+			}
+
+			async function checkAuthority(type: 'primary' | 'secondary') {
+				const secondary = type === 'secondary';
+				const contact = secondary ? answers.secondaryLpaContactDetails : answers.lpaContactDetails;
+				const authority = secondary ? answers.secondaryLocalPlanningAuthority : answers.localPlanningAuthority;
+				if (!contact || !authority) throw new Error('Missing captured ' + type + ' LPA answers');
+				const lpa = manager.lpaContactDetail;
+				await back();
+				await lpa.assertions.isPageDisplayed({ ...basic, localPlanningAuthorityContactDetailsType: type });
+				const fields = secondary ? lpa.secondaryContactDetails : lpa.contactDetails;
+				await fields.assertions.hasContactDetailsValues(contact);
+				await back();
+				await manager.whichPlanningAuthority.assertions.isPageDisplayed({
+					...basic,
+					variant,
+					whichPlanningAuthorityType: type
+				});
+				await manager.whichPlanningAuthority.assertions.hasPlanningAuthorityValue(authority, {
+					whichPlanningAuthorityType: type
+				});
+			}
+			if (journey.hasSecondaryLocalPlanningAuthority === 'yes') {
+				await test.step('Check secondary LPA contacts and authority', () => checkAuthority('secondary'));
+			}
+			await test.step('Check the secondary LPA choice, skipping details for No', async () => {
+				await back();
+				await manager.secondaryPlanningAuthority.assertions.isPageDisplayed({ ...basic, variant });
+				await manager.secondaryPlanningAuthority.assertions.hasSelectedRadioButton(
+					journey.hasSecondaryLocalPlanningAuthority
+				);
+			});
+			await test.step('Check primary LPA contacts and authority', () => checkAuthority('primary'));
+			await test.step('Return to application type', async () => {
+				await back();
+				await manager.applicationType.assertions.isPageDisplayed({ ...basic, variant });
+				await manager.applicationType.assertions.hasSelectedRadioButton(journey.applicationType);
+			});
+			if (journey.variant === 'application') {
+				const advice = journey.adviceRequested;
+				await test.step('Return to classification', async () => {
+					await back();
+					await manager.applicationClassification.assertions.isPageDisplayed(basic);
+					await manager.applicationClassification.assertions.hasSelectedRadioButton(journey.applicationClassification);
+				});
+				if (advice !== 'no') {
+					await test.step('Check saved pre-application reference', async () => {
+						if (!answers.preApplicationReference) throw new Error('Reference was not captured');
+						await back();
+						await manager.preApplicationReference.assertions.isPageDisplayed({ ...basic, variant: advice });
+						await manager.preApplicationReference.assertions.hasReferenceValue(answers.preApplicationReference, {
+							variant: advice
+						});
+					});
 				}
-
-				await pageManager.common.actions.clickActionButton('back');
-				await pageManager.agentOrganisationAddress.assertions.isPageDisplayed({
-					pageValidation: 'basicValidation'
+				await test.step('Return to advice requested, skipping the reference for No', async () => {
+					await back();
+					await manager.adviceRequested.assertions.isPageDisplayed(basic);
+					await manager.adviceRequested.assertions.hasSelectedRadioButton(advice);
 				});
-				await pageManager.agentOrganisationAddress.address.assertions.hasAddressValues(
-					answers.agentOrganisationAddress
-				);
-			});
-
-			await test.step('Use Back link to return to agent organisation name', async () => {
-				if (!answers.agentOrganisationName) {
-					throw new Error('Agent organisation name was not captured by the journey');
-				}
-
-				await pageManager.common.actions.clickActionButton('back');
-				await pageManager.agentOrganisationName.assertions.isPageDisplayed({
-					pageValidation: 'basicValidation'
-				});
-				await pageManager.agentOrganisationName.assertions.hasAgentOrganisationNameValue(answers.agentOrganisationName);
-			});
-
-			await test.step('Use Back link to return to applicant using agent', async () => {
-				await pageManager.common.actions.clickActionButton('back');
-				await pageManager.applicantUsingAgent.assertions.isPageDisplayed({
-					pageValidation: 'basicValidation'
-				});
-				await pageManager.applicantUsingAgent.assertions.hasSelectedRadioButton(BACK_NAVIGATION_JOURNEY.hasAgent);
-			});
-
-			await test.step('Use Back link to return to secondary LPA contact details', async () => {
-				if (!answers.secondaryLpaContactDetails) {
-					throw new Error('Secondary LPA contact details were not captured by the journey');
-				}
-
-				await pageManager.common.actions.clickActionButton('back');
-				await pageManager.lpaContactDetail.assertions.isPageDisplayed({
-					localPlanningAuthorityContactDetailsType: 'secondary',
-					pageValidation: 'basicValidation'
-				});
-				await pageManager.lpaContactDetail.secondaryContactDetails.assertions.hasContactDetailsValues(
-					answers.secondaryLpaContactDetails
-				);
-			});
-
-			await test.step('Use Back link to return to secondary planning authority', async () => {
-				if (!answers.secondaryLocalPlanningAuthority) {
-					throw new Error('Secondary planning authority was not captured by the journey');
-				}
-
-				await pageManager.common.actions.clickActionButton('back');
-				await pageManager.whichPlanningAuthority.assertions.isPageDisplayed({
-					variant: BACK_NAVIGATION_JOURNEY.variant,
-					whichPlanningAuthorityType: 'secondary',
-					pageValidation: 'basicValidation'
-				});
-				await pageManager.whichPlanningAuthority.assertions.hasPlanningAuthorityValue(
-					answers.secondaryLocalPlanningAuthority,
-					{
-						whichPlanningAuthorityType: 'secondary'
-					}
-				);
-			});
-
-			await test.step('Use Back link to return to secondary LPA question', async () => {
-				await pageManager.common.actions.clickActionButton('back');
-				await pageManager.secondaryPlanningAuthority.assertions.isPageDisplayed({
-					variant: BACK_NAVIGATION_JOURNEY.variant,
-					pageValidation: 'basicValidation'
-				});
-				await pageManager.secondaryPlanningAuthority.assertions.hasSelectedRadioButton(
-					BACK_NAVIGATION_JOURNEY.hasSecondaryLocalPlanningAuthority
-				);
-			});
-
-			await test.step('Use Back link to return to primary LPA contact details', async () => {
-				await pageManager.common.actions.clickActionButton('back');
-				await pageManager.lpaContactDetail.assertions.isPageDisplayed({
-					localPlanningAuthorityContactDetailsType: 'primary',
-					pageValidation: 'basicValidation'
-				});
-				await pageManager.lpaContactDetail.contactDetails.assertions.hasContactDetailsValues(answers.lpaContactDetails);
-			});
-
-			await test.step('Use Back link to return to primary planning authority', async () => {
-				await pageManager.common.actions.clickActionButton('back');
-				await pageManager.whichPlanningAuthority.assertions.isPageDisplayed({
-					variant: BACK_NAVIGATION_JOURNEY.variant,
-					whichPlanningAuthorityType: 'primary',
-					pageValidation: 'basicValidation'
-				});
-				await pageManager.whichPlanningAuthority.assertions.hasPlanningAuthorityValue(answers.localPlanningAuthority);
-			});
-
-			await test.step('Use Back link to return to application type', async () => {
-				await pageManager.common.actions.clickActionButton('back');
-				await pageManager.applicationType.assertions.isPageDisplayed({
-					variant: BACK_NAVIGATION_JOURNEY.variant,
-					pageValidation: 'basicValidation'
-				});
-				await pageManager.applicationType.assertions.hasSelectedRadioButton(BACK_NAVIGATION_JOURNEY.applicationType);
-			});
-
-			await test.step('Use Back link to return to application classification', async () => {
-				await pageManager.common.actions.clickActionButton('back');
-				await pageManager.applicationClassification.assertions.isPageDisplayed({
-					pageValidation: 'basicValidation'
-				});
-				await pageManager.applicationClassification.assertions.hasSelectedRadioButton(
-					BACK_NAVIGATION_JOURNEY.applicationClassification
-				);
-			});
-
-			await test.step('Return to council reference and advice requested', async () => {
-				await pageManager.common.actions.clickActionButton('back');
-				await pageManager.preApplicationReference.assertions.isPageDisplayed({
-					variant: 'council',
-					pageValidation: 'basicValidation'
-				});
-				if (!answers.preApplicationReference) throw new Error('Council reference was not captured');
-				await pageManager.preApplicationReference.assertions.hasReferenceValue(answers.preApplicationReference, {
-					variant: 'council'
-				});
-				await pageManager.common.actions.clickActionButton('back');
-				await pageManager.adviceRequested.assertions.isPageDisplayed();
-				await pageManager.adviceRequested.assertions.hasSelectedRadioButton('council');
-			});
-			await test.step('Use Back link to return to application stage', async () => {
-				await pageManager.common.actions.clickActionButton('back');
-				await pageManager.preApplicationOrApplication.assertions.isPageDisplayed({
-					pageValidation: 'basicValidation'
-				});
-				await pageManager.preApplicationOrApplication.assertions.hasSelectedRadioButton(
-					BACK_NAVIGATION_JOURNEY.variant
-				);
-				await expect(page).toHaveURL(/pre-application-or-application/);
+			}
+			await test.step('Return to the first question and then All cases', async () => {
+				await back();
+				await manager.preApplicationOrApplication.assertions.isPageDisplayed(basic);
+				await manager.preApplicationOrApplication.assertions.hasSelectedRadioButton(variant);
+				await back();
+				await expect(page).toHaveURL((url) => url.pathname === '/s62a/cases');
+				await manager.cases.assertions.isPageDisplayed();
 			});
 		});
 	}
-);
+});

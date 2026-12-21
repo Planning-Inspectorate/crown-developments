@@ -1,214 +1,182 @@
-import { randomInt } from 'node:crypto';
-import { expect, test, type Page } from '@playwright/test';
-
-import { generateRandomString } from '../page-utilities/generate.utility.ts';
+import { expect, test } from '@playwright/test';
 import { type ContactDetailsComponent } from '../page-components/contact-details.component.ts';
 import { PageManager } from '../page-objects/page-manager.index.ts';
 import { msLogin } from '../page-utilities/microsoft-login.utility.ts';
+import { PRE_APPLICATION_REFERENCE } from '../page-strings/create-case.strings.ts';
 
-type PlanningAuthorityInputId = 'lpaId' | 'secondaryLpaId';
+test.use({ storageState: undefined });
+test.beforeEach(async ({ page }) => {
+	test.setTimeout(120_000);
+	await msLogin(page);
+});
 
-const CREATE_CASE_START_URL = '/s62a/cases/create-a-case/questions/pre-application-or-application';
-
-const VALIDATION_JOURNEY = {
-	variant: 'application',
-	applicationClassification: 'nonMajor',
-	applicationType: 'planningPermission',
-	hasSecondaryLocalPlanningAuthority: 'yes',
-	hasAgent: 'yes'
-} as const;
-
-/**
- * Selects a random planning authority.
- *
- * An existing authority can be excluded so the secondary authority
- * is different from the primary authority.
- */
-async function selectRandomPlanningAuthority(
-	page: Page,
-	pageManager: PageManager,
-	inputId: PlanningAuthorityInputId,
-	excludedPlanningAuthority?: string
-): Promise<string> {
-	await pageManager.listbox(inputId).actions.openOptions(' ');
-
-	const options = page.locator(`[id^="${inputId}__option--"]`);
-	const count = await options.count();
-
-	if (count === 0) {
-		throw new Error(`No planning authority options were found for '${inputId}'`);
+async function checkContacts(
+	manager: PageManager,
+	contact: ContactDetailsComponent,
+	kind: 'primary' | 'secondary' | 'agent'
+) {
+	const submit = () => manager.common.actions.clickActionButton('continue');
+	if (kind === 'agent') {
+		await submit();
+		await contact.assertions.isErrorDisplayed(['firstNameRequired', 'lastNameRequired', 'emailRequired']);
 	}
-
-	const availableOptions: string[] = [];
-
-	for (let index = 0; index < count; index++) {
-		const optionText = (await options.nth(index).innerText()).trim();
-
-		if (optionText && optionText !== excludedPlanningAuthority) {
-			availableOptions.push(optionText);
-		}
-	}
-
-	if (availableOptions.length === 0) {
-		throw new Error(
-			[
-				`No available planning authority was found for '${inputId}'`,
-				`Excluded planning authority: '${excludedPlanningAuthority}'`
-			].join('\n')
-		);
-	}
-
-	const randomIndex = randomInt(availableOptions.length);
-	const selectedPlanningAuthority = availableOptions[randomIndex];
-
-	if (!selectedPlanningAuthority) {
-		throw new Error(`Unable to select a planning authority from ${availableOptions.length} available option(s)`);
-	}
-
-	await pageManager.listbox(inputId).actions.selectDropListOption('specific', selectedPlanningAuthority);
-
-	return selectedPlanningAuthority;
-}
-
-/**
- * Verifies the supported LPA contact-details validation errors,
- * then enters valid generated contact details and continues.
- */
-async function validateLpaContactDetailsErrors(
-	pageManager: PageManager,
-	contactDetails: ContactDetailsComponent
-): Promise<void> {
-	await test.step('Required contact detail errors', async () => {
-		await pageManager.common.actions.clickActionButton('continue');
-		await contactDetails.assertions.isErrorDisplayed(['firstNameRequired', 'lastNameRequired', 'emailRequired']);
-	});
-
-	await test.step('Invalid contact detail errors', async () => {
-		const invalidFirstName = generateRandomString(20, {
-			requiredSpecialWords: ['@']
+	await test.step('Reject invalid names, email and phone', async () => {
+		await contact.actions.enterContactDetails({
+			firstName: 'Test@',
+			lastName: 'Test#',
+			email: 'test@example',
+			telephoneNumber: 'invalid'
 		});
-		const invalidLastName = generateRandomString(20, {
-			requiredSpecialWords: ['#']
-		});
-		const invalidEmail = 'test@example';
-		const invalidTelephoneNumber = generateRandomString(10).replace(/[^a-zA-Z]/g, 'x');
-
-		await contactDetails.actions.enterContactDetails({
-			firstName: invalidFirstName,
-			lastName: invalidLastName,
-			email: invalidEmail,
-			telephoneNumber: invalidTelephoneNumber
-		});
-		await pageManager.common.actions.clickActionButton('continue');
-		await contactDetails.assertions.isErrorDisplayed([
+		await submit();
+		await contact.assertions.isErrorDisplayed([
 			'firstNameInvalidCharacters',
 			'lastNameInvalidCharacters',
 			'emailInvalid',
 			'telephoneNumberInvalid'
 		]);
 	});
-
-	await test.step('Contact detail maximum-length errors', async () => {
-		const firstNameTooLong = generateRandomString(251).replace(/[^a-zA-Z\s'-]/g, 'a');
-		const lastNameTooLong = generateRandomString(251).replace(/[^a-zA-Z\s'-]/g, 'b');
-		const telephoneNumberTooLong = generateRandomString(16).replace(/\D/g, '1');
-
-		await contactDetails.actions.enterContactDetails({
-			firstName: firstNameTooLong,
-			lastName: lastNameTooLong,
-			telephoneNumber: telephoneNumberTooLong
+	await test.step('Reject overlong contact details', async () => {
+		// 251 characters, with each domain label under 64 characters.
+		const email = 'a'.repeat(62) + '@' + ('b'.repeat(60) + '.').repeat(3) + 'co.uk';
+		await contact.actions.enterContactDetails({
+			firstName: 'A'.repeat(251),
+			lastName: 'B'.repeat(251),
+			email,
+			telephoneNumber: '1'.repeat(16)
 		});
-		await pageManager.common.actions.clickActionButton('continue');
-		await contactDetails.assertions.isErrorDisplayed([
+		await submit();
+		await contact.assertions.isErrorDisplayed([
 			'firstNameTooLong',
 			'lastNameTooLong',
-			'emailRequired',
+			'emailTooLong',
 			'telephoneNumberTooLong'
 		]);
 	});
-
-	await test.step('Enter valid generated contact details', async () => {
-		const validContactDetails = await contactDetails.actions.enterGeneratedContactDetails();
-
-		await contactDetails.assertions.hasContactDetailsValues(validContactDetails);
-		await pageManager.common.actions.clickActionButton('continue');
-	});
+	const values =
+		kind === 'agent'
+			? await contact.actions.enterContactDetails({
+					firstName: 'Alex',
+					lastName: 'Taylor',
+					email: 'alex.taylor@example.com',
+					telephoneNumber: '07700900123'
+				})
+			: await contact.actions.enterContactDetails({});
+	await contact.assertions.hasContactDetailsValues(values);
+	await submit();
+	return values;
 }
 
-test.beforeEach(async ({ page }) => {
-	await msLogin(page);
-});
-
-test.describe('S62A > Create case validation errors', { tag: ['@regression', '@application'] }, () => {
-	test('shows validation errors before continuing', async ({ page }) => {
+for (const route of ['council', 'pins', 'no', 'preApplication'] as const) {
+	const variant = route === 'preApplication' ? 'preApplication' : 'application';
+	const tag = variant === 'application' ? '@application' : '@pre-application';
+	const titles = {
+		council: 'Application > Council advice > validate through applicant type',
+		pins: 'Application > PINS advice > validate reference selection',
+		no: 'Application > No advice > skip the reference and validate classification',
+		preApplication: 'Pre-application > validate through applicant type'
+	};
+	test('S62A > Create case validation > ' + titles[route], { tag: ['@regression', tag] }, async ({ page }) => {
 		const pageManager = new PageManager(page);
-
-		await page.goto(CREATE_CASE_START_URL);
-
-		let primaryPlanningAuthority = '';
-
+		const submit = () => pageManager.common.actions.clickActionButton('continue');
+		await pageManager.cases.assertions.isPageDisplayed();
+		await pageManager.header.actions.clickHeaderLink('createNewCase');
 		await test.step('Application stage required error', async () => {
 			await pageManager.preApplicationOrApplication.assertions.isPageDisplayed({
 				pageValidation: 'basicValidation'
 			});
-			await pageManager.common.actions.clickActionButton('continue');
+			await submit();
 			await pageManager.preApplicationOrApplication.assertions.isErrorDisplayed();
-			await pageManager.preApplicationOrApplication.actions.selectApplicationStage(VALIDATION_JOURNEY.variant);
-			await pageManager.preApplicationOrApplication.assertions.hasSelectedRadioButton(VALIDATION_JOURNEY.variant);
-			await pageManager.common.actions.clickActionButton('continue');
+			await pageManager.preApplicationOrApplication.actions.selectApplicationStage(variant);
+			await pageManager.preApplicationOrApplication.assertions.hasSelectedRadioButton(variant);
+			await submit();
 		});
 
-		await test.step('Advice requested required error', async () => {
-			await pageManager.adviceRequested.assertions.isPageDisplayed();
-			await pageManager.common.actions.clickActionButton('continue');
-			await pageManager.adviceRequested.assertions.isErrorDisplayed();
-			await pageManager.adviceRequested.actions.selectAdviceRequested('no');
-			await pageManager.adviceRequested.assertions.hasSelectedRadioButton('no');
-			await pageManager.common.actions.clickActionButton('continue');
-		});
-
-		await test.step('Application classification required error', async () => {
-			await pageManager.applicationClassification.assertions.isPageDisplayed({
-				pageValidation: 'basicValidation'
+		if (route !== 'preApplication') {
+			const advice = route;
+			await test.step('Advice requested required error', async () => {
+				await pageManager.adviceRequested.assertions.isPageDisplayed();
+				await submit();
+				await pageManager.adviceRequested.assertions.isErrorDisplayed();
+				await pageManager.adviceRequested.actions.selectAdviceRequested(advice);
+				await pageManager.adviceRequested.assertions.hasSelectedRadioButton(advice);
+				await submit();
 			});
-			await pageManager.common.actions.clickActionButton('continue');
-			await pageManager.applicationClassification.assertions.isErrorDisplayed();
-			await pageManager.applicationClassification.actions.selectApplicationClassification(
-				VALIDATION_JOURNEY.applicationClassification
-			);
-			await pageManager.applicationClassification.assertions.hasSelectedRadioButton(
-				VALIDATION_JOURNEY.applicationClassification
-			);
-			await pageManager.common.actions.clickActionButton('continue');
-		});
 
+			if (advice === 'pins') {
+				const ref = pageManager.preApplicationReference;
+				await ref.assertions.isPageDisplayed({ variant: 'pins' });
+				const available = await page.locator('#preApplicationCaseId-select option:not([value=""])').count();
+				await submit();
+				if (!available) {
+					await ref.assertions.isErrorDisplayed('pins', PRE_APPLICATION_REFERENCE.noOptions);
+					return;
+				}
+				await ref.assertions.isErrorDisplayed('pins');
+				const selected = await ref.preApplicationReferenceListbox.actions.selectDropListOption('autoRandom', {
+					searchText: 's'
+				});
+				await ref.assertions.hasReferenceValue(selected, { variant: 'pins' });
+				await submit();
+			}
+			if (advice === 'council') {
+				const ref = pageManager.preApplicationReference;
+				await ref.assertions.isPageDisplayed({ variant: 'council' });
+				await submit();
+				await ref.assertions.isErrorDisplayed('council');
+				await ref.actions.enterReference('X'.repeat(31));
+				await submit();
+				await ref.assertions.isErrorDisplayed('council', PRE_APPLICATION_REFERENCE.tooLong);
+				await ref.actions.enterReference('REF-123456');
+				await submit();
+			}
+			await test.step('Application classification required error', async () => {
+				await pageManager.applicationClassification.assertions.isPageDisplayed({
+					pageValidation: 'basicValidation'
+				});
+				await submit();
+				await pageManager.applicationClassification.assertions.isErrorDisplayed();
+				await pageManager.applicationClassification.actions.selectApplicationClassification('nonMajor');
+				await pageManager.applicationClassification.assertions.hasSelectedRadioButton('nonMajor');
+				await submit();
+			});
+
+			// The remaining application pages are shared across advice choices.
+			if (advice !== 'council') {
+				await pageManager.applicationType.assertions.isPageDisplayed({ variant });
+				return;
+			}
+		}
+		let primaryPlanningAuthority = '';
 		await test.step('Application type required error', async () => {
 			await pageManager.applicationType.assertions.isPageDisplayed({
-				variant: VALIDATION_JOURNEY.variant,
+				variant,
 				pageValidation: 'basicValidation'
 			});
-			await pageManager.common.actions.clickActionButton('continue');
+			await submit();
 			await pageManager.applicationType.assertions.isErrorDisplayed();
-			await pageManager.applicationType.actions.selectApplicationType(VALIDATION_JOURNEY.applicationType);
-			await pageManager.applicationType.assertions.hasSelectedRadioButton(VALIDATION_JOURNEY.applicationType);
-			await pageManager.common.actions.clickActionButton('continue');
+			await pageManager.applicationType.actions.selectApplicationType('planningPermission');
+			await pageManager.applicationType.assertions.hasSelectedRadioButton('planningPermission');
+			await submit();
 		});
 
 		await test.step('Primary planning authority required error', async () => {
 			await pageManager.whichPlanningAuthority.assertions.isPageDisplayed({
-				variant: VALIDATION_JOURNEY.variant,
+				variant,
 				whichPlanningAuthorityType: 'primary',
 				pageValidation: 'basicValidation'
 			});
-			await pageManager.common.actions.clickActionButton('continue');
+			await submit();
 			await pageManager.whichPlanningAuthority.assertions.isErrorDisplayed({
 				whichPlanningAuthorityType: 'primary'
 			});
 
-			primaryPlanningAuthority = await selectRandomPlanningAuthority(page, pageManager, 'lpaId');
+			primaryPlanningAuthority =
+				await pageManager.whichPlanningAuthority.WhichPlanningAuthorityListbox.actions.selectDropListOption(
+					'autoRandom'
+				);
 
 			await pageManager.whichPlanningAuthority.assertions.hasPlanningAuthorityValue(primaryPlanningAuthority);
-			await pageManager.common.actions.clickActionButton('continue');
+			await submit();
 		});
 
 		await test.step('Primary LPA contact details validation', async () => {
@@ -216,48 +184,47 @@ test.describe('S62A > Create case validation errors', { tag: ['@regression', '@a
 				localPlanningAuthorityContactDetailsType: 'primary',
 				pageValidation: 'basicValidation'
 			});
-			await validateLpaContactDetailsErrors(pageManager, pageManager.lpaContactDetail.contactDetails);
+			await checkContacts(pageManager, pageManager.lpaContactDetail.contactDetails, 'primary');
 		});
 
 		await test.step('Secondary planning authority question required error', async () => {
 			await pageManager.secondaryPlanningAuthority.assertions.isPageDisplayed({
-				variant: VALIDATION_JOURNEY.variant,
+				variant,
 				pageValidation: 'basicValidation'
 			});
-			await pageManager.common.actions.clickActionButton('continue');
+			await submit();
 			await pageManager.secondaryPlanningAuthority.assertions.isErrorDisplayed();
-			await pageManager.secondaryPlanningAuthority.actions.selectSecondaryLPAOption(
-				VALIDATION_JOURNEY.hasSecondaryLocalPlanningAuthority
-			);
-			await pageManager.secondaryPlanningAuthority.assertions.hasSelectedRadioButton(
-				VALIDATION_JOURNEY.hasSecondaryLocalPlanningAuthority
-			);
-			await pageManager.common.actions.clickActionButton('continue');
+			await pageManager.secondaryPlanningAuthority.actions.selectSecondaryLPAOption('yes');
+			await pageManager.secondaryPlanningAuthority.assertions.hasSelectedRadioButton('yes');
+			await submit();
 		});
 
 		await test.step('Secondary planning authority required error', async () => {
 			await pageManager.whichPlanningAuthority.assertions.isPageDisplayed({
-				variant: VALIDATION_JOURNEY.variant,
+				variant,
 				whichPlanningAuthorityType: 'secondary',
 				pageValidation: 'basicValidation'
 			});
-			await pageManager.common.actions.clickActionButton('continue');
+			await submit();
 			await pageManager.whichPlanningAuthority.assertions.isErrorDisplayed({
 				whichPlanningAuthorityType: 'secondary'
 			});
 
-			const secondaryPlanningAuthority = await selectRandomPlanningAuthority(
-				page,
-				pageManager,
-				'secondaryLpaId',
-				primaryPlanningAuthority
+			const listbox = pageManager.whichPlanningAuthority.secondaryLocalPlanningAuthorityListbox;
+			await listbox.actions.selectDropListOption('specific', primaryPlanningAuthority);
+			await submit();
+			await pageManager.common.assertions.verifyErrorSummary(
+				'Secondary local planning authority cannot be the same as the local planning authority',
+				{ href: '#secondaryLpaId', inlineId: 'secondaryLpaId-error' }
 			);
-
+			const secondaryPlanningAuthority = await listbox.actions.selectDropListOption('autoRandom', {
+				excludedOptions: [primaryPlanningAuthority]
+			});
 			await pageManager.whichPlanningAuthority.assertions.hasPlanningAuthorityValue(secondaryPlanningAuthority, {
 				whichPlanningAuthorityType: 'secondary'
 			});
 			expect(secondaryPlanningAuthority).not.toBe(primaryPlanningAuthority);
-			await pageManager.common.actions.clickActionButton('continue');
+			await submit();
 		});
 
 		await test.step('Secondary LPA contact details validation', async () => {
@@ -265,94 +232,78 @@ test.describe('S62A > Create case validation errors', { tag: ['@regression', '@a
 				localPlanningAuthorityContactDetailsType: 'secondary',
 				pageValidation: 'basicValidation'
 			});
-			await validateLpaContactDetailsErrors(pageManager, pageManager.lpaContactDetail.secondaryContactDetails);
+			await checkContacts(pageManager, pageManager.lpaContactDetail.secondaryContactDetails, 'secondary');
 		});
 
 		await test.step('Applicant using an agent required error', async () => {
 			await pageManager.applicantUsingAgent.assertions.isPageDisplayed({
 				pageValidation: 'basicValidation'
 			});
-			await pageManager.common.actions.clickActionButton('continue');
+			await submit();
 			await pageManager.applicantUsingAgent.assertions.isErrorDisplayed();
-			await pageManager.applicantUsingAgent.actions.selectApplicantUsingAgent(VALIDATION_JOURNEY.hasAgent);
-			await pageManager.applicantUsingAgent.assertions.hasSelectedRadioButton(VALIDATION_JOURNEY.hasAgent);
-			await pageManager.common.actions.clickActionButton('continue');
+			await pageManager.applicantUsingAgent.actions.selectApplicantUsingAgent('yes');
+			await pageManager.applicantUsingAgent.assertions.hasSelectedRadioButton('yes');
+			await submit();
 		});
 
 		await test.step('Agent organisation name validation', async () => {
-			const organisationNameTooLong = generateRandomString(251).replace(/[^a-zA-Z0-9\s,'-]/g, 'a');
-			const organisationNameInvalidCharacters = generateRandomString(20, {
-				requiredSpecialWords: ['@']
-			});
-
+			const organisationNameTooLong = 'A'.repeat(251);
+			const organisationNameInvalidCharacters = 'Example@Agency';
 			await pageManager.agentOrganisationName.assertions.isPageDisplayed({
 				pageValidation: 'basicValidation'
 			});
-			await pageManager.common.actions.clickActionButton('continue');
+			await submit();
 			await pageManager.agentOrganisationName.assertions.isErrorDisplayed('required');
 			await pageManager.agentOrganisationName.actions.enterAgentOrganisationName(organisationNameTooLong);
-			await pageManager.common.actions.clickActionButton('continue');
+			await submit();
 			await pageManager.agentOrganisationName.assertions.isErrorDisplayed('tooLong');
 			await pageManager.agentOrganisationName.actions.enterAgentOrganisationName(organisationNameInvalidCharacters);
-			await pageManager.common.actions.clickActionButton('continue');
+			await submit();
 			await pageManager.agentOrganisationName.assertions.isErrorDisplayed('invalidCharacters');
 
 			const validOrganisationName = await pageManager.agentOrganisationName.actions.enterAgentOrganisationName();
 
 			await pageManager.agentOrganisationName.assertions.hasAgentOrganisationNameValue(validOrganisationName);
-			await pageManager.common.actions.clickActionButton('continue');
+			await submit();
 		});
 
-		await test.step('Agent organisation address validation', async () => {
-			const addressComponent = pageManager.agentOrganisationAddress.address;
-			const over250Characters = generateRandomString(251);
-
-			await pageManager.agentOrganisationAddress.assertions.isPageDisplayed({
-				pageValidation: 'basicValidation'
-			});
-			await addressComponent.actions.enterAddress({
-				postcode: 'bAdP0stCode'
-			});
-			await pageManager.common.actions.clickActionButton('continue');
-			await addressComponent.assertions.isErrorDisplayed('postcodeLength');
-			await addressComponent.actions.enterAddress({
-				postcode: 'u4852fw'
-			});
-			await pageManager.common.actions.clickActionButton('continue');
-			await addressComponent.assertions.isErrorDisplayed('invalidPostcodeFormat');
-			await addressComponent.actions.enterAddress({
-				postcode: ''
-			});
-			await addressComponent.actions.enterAddress({
-				line1: over250Characters
-			});
-			await pageManager.common.actions.clickActionButton('continue');
-			await addressComponent.assertions.isErrorDisplayed('line1TooLong');
-			await addressComponent.actions.enterAddress({
-				line1: over250Characters,
-				county: over250Characters
-			});
-			await pageManager.common.actions.clickActionButton('continue');
-			await addressComponent.assertions.isErrorDisplayed(['line1TooLong', 'countyTooLong']);
-			await addressComponent.actions.enterAddress({
-				line1: '',
-				county: '',
-				town: over250Characters
-			});
-			await pageManager.common.actions.clickActionButton('continue');
-			await addressComponent.assertions.isErrorDisplayed('townTooLong');
-			await addressComponent.actions.enterAddress({
-				town: ''
-			});
-
-			const address = await addressComponent.actions.enterAddress();
-
-			await addressComponent.assertions.hasAddressValues(address);
-			await pageManager.common.actions.clickActionButton('continue');
+		await test.step('Agent address errors and optional blank submission', async () => {
+			const address = pageManager.agentOrganisationAddress.address;
+			await pageManager.agentOrganisationAddress.assertions.isPageDisplayed();
+			for (const postcode of ['1234', '123456789', 'LI0 1FM']) {
+				await address.actions.enterAddress({ postcode }, false);
+				await submit();
+				await address.assertions.isErrorDisplayed(postcode === 'LI0 1FM' ? 'invalidPostcodeFormat' : 'postcodeLength');
+			}
+			const long = 'A'.repeat(251);
+			await address.actions.enterAddress({ line1: long, line2: long, town: long, county: long }, false);
+			await submit();
+			await address.assertions.isErrorDisplayed(['line1TooLong', 'line2TooLong', 'townTooLong', 'countyTooLong']);
+			await address.actions.enterAddress({}, false);
+			await submit();
 		});
-
-		await test.step('Agent contact list is initially empty', async () => {
-			await pageManager.checkAgentContactDetails.assertions.isPageDisplayed({ state: 'withoutDetails' });
+		await test.step('Add the first agent contact and check the saved row', async () => {
+			const list = pageManager.checkAgentContactDetails;
+			await list.assertions.isPageDisplayed({ state: 'withoutDetails' });
+			await list.actions.clickAddDetails();
+			await pageManager.addAgentContactDetails.assertions.isPageDisplayed();
+			const contact = await checkContacts(pageManager, pageManager.addAgentContactDetails.contactDetails, 'agent');
+			await list.assertions.isPageDisplayed({ state: 'withDetails' });
+			await list.checkDetails.assertions.hasRowCount(1);
+			await list.checkDetails.assertions.hasRowValues(
+				[contact.firstName, contact.lastName, contact.email, contact.telephoneNumber],
+				'exists',
+				1
+			);
+			await submit();
+		});
+		await test.step('Applicant type is required', async () => {
+			await pageManager.common.assertions.verifyPageTitle('Is the applicant an organisation or an individual?');
+			await submit();
+			await pageManager.common.assertions.verifyErrorSummary(
+				'Select whether the applicant is an organisation or an individual',
+				{ href: '#applicantType', inlineId: 'applicantType-error' }
+			);
 		});
 	});
-});
+}

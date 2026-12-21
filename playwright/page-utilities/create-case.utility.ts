@@ -20,7 +20,6 @@ import type { PageValidation } from '../types/page-options.type.ts';
 export type CreateCaseJourneyName =
 	(typeof preApplicationCreateCaseJourneys)[number]['name'] | (typeof applicationCreateCaseJourneys)[number]['name'];
 
-const CREATE_CASE_START_URL = '/s62a/cases/create-a-case/questions/pre-application-or-application';
 // const CHECK_YOUR_ANSWERS_TITLE = 'Check your answers';
 
 const CHECK_YOUR_ANSWERS_ROWS = {
@@ -76,11 +75,9 @@ const allJourneys: readonly CreateCaseJourney[] = [
 ];
 
 export class CreateCaseUtility {
-	private readonly page: Page;
 	private readonly pageManager: PageManager;
 
 	constructor(page: Page) {
-		this.page = page;
 		this.pageManager = new PageManager(page);
 	}
 
@@ -117,7 +114,9 @@ export class CreateCaseUtility {
 			hasAgent: APPLICANT_USING_AGENT.options[journey.hasAgent]
 		};
 
-		await this.page.goto(CREATE_CASE_START_URL);
+		// Start from the cases page using the service navigation.
+		await this.pageManager.cases.assertions.isPageDisplayed();
+		await this.pageManager.header.actions.clickHeaderLink('createNewCase');
 
 		// Is this a pre-application or an application?
 		await this.pageManager.preApplicationOrApplication.assertions.isPageDisplayed({

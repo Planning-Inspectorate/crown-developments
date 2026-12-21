@@ -10,6 +10,8 @@ import { DateUtility } from '../page-components/date.component.ts';
 import { ListboxComponent } from '../page-components/listbox.component.ts';
 import { RadioGroupComponent } from '../page-components/radio-group.component.ts';
 
+import { HeaderUtility } from '../page-utilities/header.utility.ts';
+
 import { AdviceRequestedPage } from './advice-requested.page.ts';
 import { AddAgentContactDetailsPage } from './add-agent-contact-details.page.ts';
 import { AgentOrganisationAddressPage } from './agent-organisation-address.page.ts';
@@ -36,6 +38,7 @@ export class PageManager {
 	public readonly contactDetails: ContactDetailsComponent;
 	public readonly coordinates: CoordinatesComponent;
 	public readonly date: DateUtility;
+	public readonly header: HeaderUtility;
 
 	public readonly adviceRequested: AdviceRequestedPage;
 	public readonly addAgentContactDetails: AddAgentContactDetailsPage;
@@ -63,6 +66,7 @@ export class PageManager {
 		this.contactDetails = new ContactDetailsComponent(page);
 		this.coordinates = new CoordinatesComponent(page);
 		this.date = new DateUtility(page);
+		this.header = new HeaderUtility(page);
 
 		this.adviceRequested = new AdviceRequestedPage(page);
 		this.addAgentContactDetails = new AddAgentContactDetailsPage(page);
@@ -72,7 +76,7 @@ export class PageManager {
 		this.applicationClassification = new ApplicationClassificationPage(page);
 		this.preApplicationOrApplication = new PreApplicationOrApplicationPage(page);
 		this.applicationType = new ApplicationTypePage(page);
-		this.cases = new CasesPage(page);
+		this.cases = new CasesPage(page, this.header);
 		this.loginMicrosoft = new LoginMicrosoftPage(page);
 		this.lpaContactDetail = new LPAContactDetailsPage(page);
 		this.preApplicationReference = new PreApplicationReferencePage(page);

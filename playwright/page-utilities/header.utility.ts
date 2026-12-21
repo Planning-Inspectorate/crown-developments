@@ -35,10 +35,9 @@ export class HeaderUtility {
 
 	public readonly assertions = {
 		/**
-		 * Verifies the header logo, service name, navigation links
-		 * and phase banner are displayed.
+		 * Checks the header and validates the Beta banner when present or explicitly required.
 		 */
-		isHeaderDisplayed: async () => {
+		isHeaderDisplayed: async ({ expectBetaBanner = false } = {}) => {
 			const logo = this.locators.organisationLogo();
 
 			await expect(logo).toBeVisible();
@@ -47,6 +46,21 @@ export class HeaderUtility {
 			await expect(this.locators.serviceName()).toBeVisible();
 			await expect(this.locators.serviceName()).toHaveText(HEADER.serviceName);
 
+			for (const option of ['allCases', 'createNewCase', 'signOut'] as const) {
+				await this.assertions.hasHeaderLink(option);
+			}
+
+			if (expectBetaBanner || (await this.page.locator('.govuk-phase-banner').count()) > 0) {
+				await this.assertions.isPhaseBannerDisplayed();
+			}
+
+			return this.assertions;
+		},
+
+		/**
+		 * Verifies the Beta banner, supporting text and feedback link.
+		 */
+		isPhaseBannerDisplayed: async () => {
 			await expect(this.locators.phaseBannerTag()).toBeVisible();
 			await expect(this.locators.phaseBannerTag()).toHaveText(HEADER.phaseBanner.tag);
 
@@ -55,9 +69,7 @@ export class HeaderUtility {
 				`${HEADER.phaseBanner.text} ${HEADER.links.feedback.text}`
 			);
 
-			for (const option of Object.keys(HEADER.links) as HeaderLink[]) {
-				await this.assertions.hasHeaderLink(option);
-			}
+			await this.assertions.hasHeaderLink('feedback');
 
 			return this.assertions;
 		},

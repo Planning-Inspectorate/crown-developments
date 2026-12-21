@@ -129,21 +129,18 @@ export class PreApplicationReferencePage {
 		},
 
 		/**
-		 * Verifies the pre-application reference required error.
+		 * Checks the summary and inline error for the active reference field.
 		 */
-		isErrorDisplayed: async () => {
-			await this.commonComponent.assertions.verifyErrorSummary(PRE_APPLICATION_REFERENCE.error, {
-				href: PRE_APPLICATION_REFERENCE.errorHref,
-				inlineId: PRE_APPLICATION_REFERENCE.inlineErrorId
+		isErrorDisplayed: async (
+			variant: PreApplicationReferenceVariant = 'council',
+			message: string = PRE_APPLICATION_REFERENCE.error
+		) => {
+			const { inputId } = this.getPageConfig(variant);
+			await this.commonComponent.assertions.verifyErrorSummary(message, {
+				href: '#' + inputId,
+				inlineId: inputId + '-error'
 			});
-
-			await expect(
-				this.page.locator('.govuk-form-group--error', {
-					hasText: PRE_APPLICATION_REFERENCE.error
-				}),
-				'Pre-application reference form group should show an error'
-			).toBeVisible();
-
+			await expect(this.page.locator('.govuk-form-group--error', { hasText: message })).toBeVisible();
 			return this.assertions;
 		}
 	};

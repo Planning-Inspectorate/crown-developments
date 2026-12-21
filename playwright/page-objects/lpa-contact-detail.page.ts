@@ -15,19 +15,13 @@ import type { LPAContactDetailsType } from '../types/create-case-options.types.t
 
 const DEFAULT_TIMEOUT = PAGE_TIMEOUTS.pages.lpaContactDetail;
 
-const REQUIRED_CONTACT_DETAILS_ERRORS = [
-	'firstNameRequired',
-	'lastNameRequired',
-	'emailRequired'
-] as const satisfies readonly ContactDetailsError[];
-
 type LPAContactDetailsPageOptions = PageDisplayOptions & {
 	localPlanningAuthorityContactDetailsType?: LPAContactDetailsType;
 };
 
 type LPAContactDetailsErrorOptions = {
 	localPlanningAuthorityContactDetailsType?: LPAContactDetailsType;
-	errors?: ContactDetailsError | readonly ContactDetailsError[];
+	errors: ContactDetailsError | readonly ContactDetailsError[];
 	timeout?: number;
 };
 
@@ -45,28 +39,14 @@ const SECONDARY_LPA_CONTACT_DETAILS_FIELD_IDS: ContactDetailsFieldIds = {
 	telephoneNumber: 'secondaryLpaPhoneNumber'
 };
 
-/**
- * Page-specific error wording for the primary LPA page.
- *
- * Errors not defined here use the generic wording from
- * ContactDetailsComponent.
- */
 const LPA_CONTACT_DETAILS_ERROR_MESSAGES: ContactDetailsErrorMessages = {
-	firstNameRequired: "Enter LPA contact's first name",
-	lastNameRequired: "Enter LPA contact's last name",
-	emailRequired: "Enter LPA contact's email address"
+	emailTooLong: 'Email of the local planning authority contact must be 250 characters or less',
+	telephoneNumberTooLong: 'Telephone number of the local planning authority contact must be 15 characters or less'
 };
-
-/**
- * Page-specific error wording for the secondary LPA page.
- *
- * Update these three messages if the secondary page HTML uses
- * different wording.
- */
 const SECONDARY_LPA_CONTACT_DETAILS_ERROR_MESSAGES: ContactDetailsErrorMessages = {
-	firstNameRequired: "Enter secondary LPA contact's first name",
-	lastNameRequired: "Enter secondary LPA contact's last name",
-	emailRequired: "Enter secondary LPA contact's email address"
+	emailTooLong: 'Email of the secondary local planning authority contact must be 250 characters or less',
+	telephoneNumberTooLong:
+		'Telephone number of the secondary local planning authority contact must be 15 characters or less'
 };
 
 const LPA_CONTACT_DETAILS_FIELDS = [
@@ -207,16 +187,10 @@ export class LPAContactDetailsPage {
 		/**
 		 * Verifies LPA contact detail errors using the shared component.
 		 *
-		 * When no errors are supplied, the required first name,
-		 * last name and email errors are checked.
+		 * All LPA fields are optional, so callers specify the expected errors.
 		 */
-		isErrorDisplayed: async (options: LPAContactDetailsErrorOptions = {}) => {
-			const {
-				localPlanningAuthorityContactDetailsType = 'primary',
-				errors = REQUIRED_CONTACT_DETAILS_ERRORS,
-				timeout = DEFAULT_TIMEOUT
-			} = options;
-
+		isErrorDisplayed: async (options: LPAContactDetailsErrorOptions) => {
+			const { localPlanningAuthorityContactDetailsType = 'primary', errors, timeout = DEFAULT_TIMEOUT } = options;
 			const pageConfig = this.getPageConfig(localPlanningAuthorityContactDetailsType);
 
 			await pageConfig.contactDetailsComponent.assertions.isErrorDisplayed(errors, {

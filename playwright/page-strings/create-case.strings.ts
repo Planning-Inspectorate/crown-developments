@@ -2,8 +2,8 @@ export const APPLICATION_STAGE = {
 	title: 'Is this a pre-application or an application?',
 	url: 'pre-application-or-application',
 	error: 'Select whether this is a pre-application or an application',
-	errorHref: '#applicationStage',
-	inlineErrorId: 'applicationStage-error',
+	errorHref: '#applicationPhase',
+	inlineErrorId: 'applicationPhase-error',
 	options: {
 		preApplication: 'Pre-application',
 		application: 'Application'
@@ -26,8 +26,8 @@ export const ADVICE_REQUESTED = {
 export const PRE_APPLICATION_REFERENCE = {
 	title: 'What is the pre-application reference?',
 	error: 'Enter the pre-application reference',
-	errorHref: '#preApplicationReference',
-	inlineErrorId: 'preApplicationReference-error',
+	tooLong: 'Pre application advice reference must be less than 30 characters',
+	noOptions: 'All pre-application cases are either withdrawn or already linked to an application.',
 	pins: {
 		inputId: 'preApplicationCaseId'
 	},
@@ -104,11 +104,11 @@ export const WHICH_PLANNING_AUTHORITY = {
 export const LPA_CONTACT_DETAILS = {
 	pages: {
 		primary: {
-			title: "What are the LPA's contact details?",
+			title: "What are the local planning authority's contact details?",
 			url: 'questions/lpa-contact-details'
 		},
 		secondary: {
-			title: "What are the secondary LPA's contact details?",
+			title: "What are the secondary local planning authority's contact details?",
 			url: 'questions/secondary-lpa-contact-details'
 		}
 	}
@@ -137,7 +137,7 @@ export const SECONDARY_LOCAL_PLANNING_AUTHORITY = {
 export const APPLICANT_USING_AGENT = {
 	title: 'Is the applicant using an agent?',
 	url: '/s62a/cases/create-a-case/questions/has-agent',
-	error: 'Select if the applicant is using an agent',
+	error: 'Select yes if the applicant is using an agent',
 	errorHref: '#hasAgent',
 	inlineErrorId: 'hasAgent-error',
 	options: {
@@ -171,8 +171,7 @@ export const AGENT_ORGANISATION_NAME = {
 
 export const AGENT_ORGANISATION_ADDRESS = {
 	title: 'What is the address of the agent organisation?',
-	url: 'questions/agent-address',
-	hint: 'Optional'
+	url: 'questions/agent-address'
 } as const;
 
 export const ADD_AGENT_CONTACT_DETAILS = {

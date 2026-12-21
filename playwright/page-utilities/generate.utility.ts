@@ -626,6 +626,14 @@ export function generateRandomDateByDayOffset(
 }
 
 /**
+ * Generates a synthetic UK postcode in AA9 9AA format.
+ * The postcode is not guaranteed to be assigned to a real address.
+ */
+export function generateUkPostcode(): string {
+	return faker.helpers.fromRegExp(/[A-PR-UWY-Z][A-HK-Y][0-9] [0-9][ABDEFGHJLNPQRSTUWXYZ]{2}/);
+}
+
+/**
  * Generates a realistic UK-style address with optional fields
  * using Faker and weighted probabilities.
  */
@@ -648,7 +656,7 @@ export function generateUkAddress(): UkAddress {
 				probability: 0.6
 			}) ?? '',
 		postcode:
-			faker.helpers.maybe(() => faker.location.zipCode('??# #??').toUpperCase(), {
+			faker.helpers.maybe(() => generateUkPostcode(), {
 				probability: 0.7
 			}) ?? ''
 	};
