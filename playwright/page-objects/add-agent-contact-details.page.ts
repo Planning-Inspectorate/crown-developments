@@ -9,12 +9,21 @@ export class AddAgentContactDetailsPage {
 	public readonly contactDetails: ContactDetailsComponent;
 
 	constructor(page: Page) {
-		this.contactDetails = new ContactDetailsComponent(page, {
-			firstName: 'agentFirstName',
-			lastName: 'agentLastName',
-			email: 'agentContactEmail',
-			telephoneNumber: 'agentContactTelephoneNumber'
-		});
+		this.contactDetails = new ContactDetailsComponent(
+			page,
+			{
+				firstName: 'agentFirstName',
+				lastName: 'agentLastName',
+				email: 'agentContactEmail',
+				telephoneNumber: 'agentContactTelephoneNumber'
+			},
+			{
+				firstNameRequired: "Enter the agent's first name",
+				lastNameRequired: "Enter the agent's last name",
+				emailRequired: "Enter the agent's email address",
+				emailTooLong: 'Input too long - Please enter no more than 250 characters'
+			}
+		);
 	}
 
 	public readonly assertions = {

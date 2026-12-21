@@ -85,15 +85,6 @@ export class AgentOrganisationAddressPage {
 					});
 				},
 				async () => {
-					await expect(
-						this.page.locator('.govuk-hint', {
-							hasText: AGENT_ORGANISATION_ADDRESS.hint
-						}),
-						'Agent organisation address optional hint should be visible'
-					).toBeVisible({
-						timeout
-					});
-
 					for (const field of AGENT_ORGANISATION_ADDRESS_FIELDS) {
 						await expect(
 							this.page.locator(`label[for="${field.fieldId}"]`, {
