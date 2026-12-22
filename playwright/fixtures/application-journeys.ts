@@ -10,7 +10,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['smoke', 'regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > PINS advice > Major > Planning permission > No secondary LPA > Agent',
@@ -21,7 +21,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > PINS advice > Major > Planning permission > Secondary LPA > No agent',
@@ -32,7 +32,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > PINS advice > Major > Planning permission > Secondary LPA > Agent',
@@ -43,7 +43,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > PINS advice > Major > Outline planning permission with some matters reserved > No secondary LPA > No agent',
@@ -54,7 +54,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > PINS advice > Major > Outline planning permission with some matters reserved > No secondary LPA > Agent',
@@ -65,7 +65,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > PINS advice > Major > Outline planning permission with some matters reserved > Secondary LPA > No agent',
@@ -76,7 +76,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['regression', 'full-regression']
 	},
 	{
 		name: 'Application > PINS advice > Major > Outline planning permission with some matters reserved > Secondary LPA > Agent',
@@ -87,7 +87,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > PINS advice > Major > Outline planning permission with all matters reserved > No secondary LPA > No agent',
@@ -98,7 +98,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > PINS advice > Major > Outline planning permission with all matters reserved > No secondary LPA > Agent',
@@ -109,7 +109,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > PINS advice > Major > Outline planning permission with all matters reserved > Secondary LPA > No agent',
@@ -120,7 +120,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > PINS advice > Major > Outline planning permission with all matters reserved > Secondary LPA > Agent',
@@ -131,7 +131,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > PINS advice > Major > Approval of reserved matters following outline approval > No secondary LPA > No agent',
@@ -142,7 +142,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > PINS advice > Major > Approval of reserved matters following outline approval > No secondary LPA > Agent',
@@ -153,7 +153,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['regression', 'full-regression']
 	},
 	{
 		name: 'Application > PINS advice > Major > Approval of reserved matters following outline approval > Secondary LPA > No agent',
@@ -164,7 +164,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > PINS advice > Major > Approval of reserved matters following outline approval > Secondary LPA > Agent',
@@ -175,7 +175,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > PINS advice > Major > Planning permission and listed building consent > No secondary LPA > No agent',
@@ -186,7 +186,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > PINS advice > Major > Planning permission and listed building consent > No secondary LPA > Agent',
@@ -197,7 +197,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > PINS advice > Major > Planning permission and listed building consent > Secondary LPA > No agent',
@@ -208,7 +208,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > PINS advice > Major > Planning permission and listed building consent > Secondary LPA > Agent',
@@ -219,7 +219,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['regression', 'full-regression']
 	},
 	{
 		name: 'Application > PINS advice > Non-major > Planning permission > No secondary LPA > No agent',
@@ -230,7 +230,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > PINS advice > Non-major > Planning permission > No secondary LPA > Agent',
@@ -241,7 +241,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > PINS advice > Non-major > Planning permission > Secondary LPA > No agent',
@@ -252,7 +252,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > PINS advice > Non-major > Planning permission > Secondary LPA > Agent',
@@ -263,7 +263,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > PINS advice > Non-major > Outline planning permission with some matters reserved > No secondary LPA > No agent',
@@ -274,7 +274,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > PINS advice > Non-major > Outline planning permission with some matters reserved > No secondary LPA > Agent',
@@ -285,7 +285,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['smoke', 'regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > PINS advice > Non-major > Outline planning permission with some matters reserved > Secondary LPA > No agent',
@@ -296,7 +296,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['regression', 'full-regression']
 	},
 	{
 		name: 'Application > PINS advice > Non-major > Outline planning permission with some matters reserved > Secondary LPA > Agent',
@@ -307,7 +307,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > PINS advice > Non-major > Outline planning permission with all matters reserved > No secondary LPA > No agent',
@@ -318,7 +318,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > PINS advice > Non-major > Outline planning permission with all matters reserved > No secondary LPA > Agent',
@@ -329,7 +329,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > PINS advice > Non-major > Outline planning permission with all matters reserved > Secondary LPA > No agent',
@@ -340,7 +340,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > PINS advice > Non-major > Outline planning permission with all matters reserved > Secondary LPA > Agent',
@@ -351,7 +351,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > PINS advice > Non-major > Approval of reserved matters following outline approval > No secondary LPA > No agent',
@@ -362,7 +362,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > PINS advice > Non-major > Approval of reserved matters following outline approval > No secondary LPA > Agent',
@@ -373,7 +373,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['regression', 'full-regression']
 	},
 	{
 		name: 'Application > PINS advice > Non-major > Approval of reserved matters following outline approval > Secondary LPA > No agent',
@@ -384,7 +384,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > PINS advice > Non-major > Approval of reserved matters following outline approval > Secondary LPA > Agent',
@@ -395,7 +395,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > PINS advice > Non-major > Planning permission and listed building consent > No secondary LPA > No agent',
@@ -406,7 +406,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > PINS advice > Non-major > Planning permission and listed building consent > No secondary LPA > Agent',
@@ -417,7 +417,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > PINS advice > Non-major > Planning permission and listed building consent > Secondary LPA > No agent',
@@ -428,7 +428,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > PINS advice > Non-major > Planning permission and listed building consent > Secondary LPA > Agent',
@@ -439,7 +439,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['regression', 'full-regression']
 	},
 	{
 		name: 'Application > Council advice > Major > Planning permission > No secondary LPA > No agent',
@@ -450,7 +450,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > Council advice > Major > Planning permission > No secondary LPA > Agent',
@@ -461,7 +461,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > Council advice > Major > Planning permission > Secondary LPA > No agent',
@@ -472,7 +472,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > Council advice > Major > Planning permission > Secondary LPA > Agent',
@@ -483,7 +483,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > Council advice > Major > Outline planning permission with some matters reserved > No secondary LPA > No agent',
@@ -494,7 +494,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > Council advice > Major > Outline planning permission with some matters reserved > No secondary LPA > Agent',
@@ -505,7 +505,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > Council advice > Major > Outline planning permission with some matters reserved > Secondary LPA > No agent',
@@ -516,7 +516,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['regression', 'full-regression']
 	},
 	{
 		name: 'Application > Council advice > Major > Outline planning permission with some matters reserved > Secondary LPA > Agent',
@@ -527,7 +527,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > Council advice > Major > Outline planning permission with all matters reserved > No secondary LPA > No agent',
@@ -538,7 +538,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > Council advice > Major > Outline planning permission with all matters reserved > No secondary LPA > Agent',
@@ -549,7 +549,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > Council advice > Major > Outline planning permission with all matters reserved > Secondary LPA > No agent',
@@ -560,7 +560,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['smoke', 'regression']
+		tags: ['smoke', 'regression', 'full-regression']
 	},
 	{
 		name: 'Application > Council advice > Major > Outline planning permission with all matters reserved > Secondary LPA > Agent',
@@ -571,7 +571,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > Council advice > Major > Approval of reserved matters following outline approval > No secondary LPA > No agent',
@@ -582,7 +582,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > Council advice > Major > Approval of reserved matters following outline approval > No secondary LPA > Agent',
@@ -593,7 +593,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['regression', 'full-regression']
 	},
 	{
 		name: 'Application > Council advice > Major > Approval of reserved matters following outline approval > Secondary LPA > No agent',
@@ -604,7 +604,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > Council advice > Major > Approval of reserved matters following outline approval > Secondary LPA > Agent',
@@ -615,7 +615,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > Council advice > Major > Planning permission and listed building consent > No secondary LPA > No agent',
@@ -626,7 +626,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > Council advice > Major > Planning permission and listed building consent > No secondary LPA > Agent',
@@ -637,7 +637,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > Council advice > Major > Planning permission and listed building consent > Secondary LPA > No agent',
@@ -648,7 +648,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > Council advice > Major > Planning permission and listed building consent > Secondary LPA > Agent',
@@ -659,7 +659,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['regression', 'full-regression']
 	},
 	{
 		name: 'Application > Council advice > Non-major > Planning permission > No secondary LPA > No agent',
@@ -670,7 +670,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > Council advice > Non-major > Planning permission > No secondary LPA > Agent',
@@ -681,7 +681,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > Council advice > Non-major > Planning permission > Secondary LPA > No agent',
@@ -692,7 +692,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > Council advice > Non-major > Planning permission > Secondary LPA > Agent',
@@ -703,7 +703,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['smoke', 'regression']
+		tags: ['smoke', 'regression', 'full-regression']
 	},
 	{
 		name: 'Application > Council advice > Non-major > Outline planning permission with some matters reserved > No secondary LPA > No agent',
@@ -714,7 +714,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > Council advice > Non-major > Outline planning permission with some matters reserved > No secondary LPA > Agent',
@@ -725,7 +725,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > Council advice > Non-major > Outline planning permission with some matters reserved > Secondary LPA > No agent',
@@ -736,7 +736,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['regression', 'full-regression']
 	},
 	{
 		name: 'Application > Council advice > Non-major > Outline planning permission with some matters reserved > Secondary LPA > Agent',
@@ -747,7 +747,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > Council advice > Non-major > Outline planning permission with all matters reserved > No secondary LPA > No agent',
@@ -758,7 +758,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > Council advice > Non-major > Outline planning permission with all matters reserved > No secondary LPA > Agent',
@@ -769,7 +769,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > Council advice > Non-major > Outline planning permission with all matters reserved > Secondary LPA > No agent',
@@ -780,7 +780,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > Council advice > Non-major > Outline planning permission with all matters reserved > Secondary LPA > Agent',
@@ -791,7 +791,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > Council advice > Non-major > Approval of reserved matters following outline approval > No secondary LPA > No agent',
@@ -802,7 +802,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > Council advice > Non-major > Approval of reserved matters following outline approval > No secondary LPA > Agent',
@@ -813,7 +813,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['regression', 'full-regression']
 	},
 	{
 		name: 'Application > Council advice > Non-major > Approval of reserved matters following outline approval > Secondary LPA > No agent',
@@ -824,7 +824,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > Council advice > Non-major > Approval of reserved matters following outline approval > Secondary LPA > Agent',
@@ -835,7 +835,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > Council advice > Non-major > Planning permission and listed building consent > No secondary LPA > No agent',
@@ -846,7 +846,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > Council advice > Non-major > Planning permission and listed building consent > No secondary LPA > Agent',
@@ -857,7 +857,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > Council advice > Non-major > Planning permission and listed building consent > Secondary LPA > No agent',
@@ -868,7 +868,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > Council advice > Non-major > Planning permission and listed building consent > Secondary LPA > Agent',
@@ -879,7 +879,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['regression', 'full-regression']
 	},
 	{
 		name: 'Application > No advice > Major > Planning permission > No secondary LPA > No agent',
@@ -890,7 +890,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['smoke', 'regression']
+		tags: ['smoke', 'regression', 'full-regression']
 	},
 	{
 		name: 'Application > No advice > Major > Planning permission > No secondary LPA > Agent',
@@ -901,7 +901,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > No advice > Major > Planning permission > Secondary LPA > No agent',
@@ -912,7 +912,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > No advice > Major > Planning permission > Secondary LPA > Agent',
@@ -923,7 +923,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > No advice > Major > Outline planning permission with some matters reserved > No secondary LPA > No agent',
@@ -934,7 +934,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > No advice > Major > Outline planning permission with some matters reserved > No secondary LPA > Agent',
@@ -945,7 +945,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > No advice > Major > Outline planning permission with some matters reserved > Secondary LPA > No agent',
@@ -956,7 +956,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['regression', 'full-regression']
 	},
 	{
 		name: 'Application > No advice > Major > Outline planning permission with some matters reserved > Secondary LPA > Agent',
@@ -967,7 +967,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > No advice > Major > Outline planning permission with all matters reserved > No secondary LPA > No agent',
@@ -978,7 +978,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > No advice > Major > Outline planning permission with all matters reserved > No secondary LPA > Agent',
@@ -989,7 +989,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > No advice > Major > Outline planning permission with all matters reserved > Secondary LPA > No agent',
@@ -1000,7 +1000,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > No advice > Major > Outline planning permission with all matters reserved > Secondary LPA > Agent',
@@ -1011,7 +1011,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > No advice > Major > Approval of reserved matters following outline approval > No secondary LPA > No agent',
@@ -1022,7 +1022,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > No advice > Major > Approval of reserved matters following outline approval > No secondary LPA > Agent',
@@ -1033,7 +1033,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['regression', 'full-regression']
 	},
 	{
 		name: 'Application > No advice > Major > Approval of reserved matters following outline approval > Secondary LPA > No agent',
@@ -1044,7 +1044,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > No advice > Major > Approval of reserved matters following outline approval > Secondary LPA > Agent',
@@ -1055,7 +1055,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > No advice > Major > Planning permission and listed building consent > No secondary LPA > No agent',
@@ -1066,7 +1066,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > No advice > Major > Planning permission and listed building consent > No secondary LPA > Agent',
@@ -1077,7 +1077,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > No advice > Major > Planning permission and listed building consent > Secondary LPA > No agent',
@@ -1088,7 +1088,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > No advice > Major > Planning permission and listed building consent > Secondary LPA > Agent',
@@ -1099,7 +1099,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['smoke', 'regression']
+		tags: ['smoke', 'regression', 'full-regression']
 	},
 	{
 		name: 'Application > No advice > Non-major > Planning permission > No secondary LPA > No agent',
@@ -1110,7 +1110,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > No advice > Non-major > Planning permission > No secondary LPA > Agent',
@@ -1121,7 +1121,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > No advice > Non-major > Planning permission > Secondary LPA > No agent',
@@ -1132,7 +1132,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > No advice > Non-major > Planning permission > Secondary LPA > Agent',
@@ -1143,7 +1143,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > No advice > Non-major > Outline planning permission with some matters reserved > No secondary LPA > No agent',
@@ -1154,7 +1154,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > No advice > Non-major > Outline planning permission with some matters reserved > No secondary LPA > Agent',
@@ -1165,7 +1165,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['smoke', 'regression', 'full-regression']
 	},
 	{
 		name: 'Application > No advice > Non-major > Outline planning permission with some matters reserved > Secondary LPA > No agent',
@@ -1176,7 +1176,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > No advice > Non-major > Outline planning permission with some matters reserved > Secondary LPA > Agent',
@@ -1187,7 +1187,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > No advice > Non-major > Outline planning permission with all matters reserved > No secondary LPA > No agent',
@@ -1198,7 +1198,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > No advice > Non-major > Outline planning permission with all matters reserved > No secondary LPA > Agent',
@@ -1209,7 +1209,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > No advice > Non-major > Outline planning permission with all matters reserved > Secondary LPA > No agent',
@@ -1220,7 +1220,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > No advice > Non-major > Outline planning permission with all matters reserved > Secondary LPA > Agent',
@@ -1231,7 +1231,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > No advice > Non-major > Approval of reserved matters following outline approval > No secondary LPA > No agent',
@@ -1242,7 +1242,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > No advice > Non-major > Approval of reserved matters following outline approval > No secondary LPA > Agent',
@@ -1253,7 +1253,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['smoke', 'regression']
+		tags: ['smoke', 'regression', 'full-regression']
 	},
 	{
 		name: 'Application > No advice > Non-major > Approval of reserved matters following outline approval > Secondary LPA > No agent',
@@ -1264,7 +1264,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > No advice > Non-major > Approval of reserved matters following outline approval > Secondary LPA > Agent',
@@ -1275,7 +1275,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > No advice > Non-major > Planning permission and listed building consent > No secondary LPA > No agent',
@@ -1286,7 +1286,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > No advice > Non-major > Planning permission and listed building consent > No secondary LPA > Agent',
@@ -1297,7 +1297,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > No advice > Non-major > Planning permission and listed building consent > Secondary LPA > No agent',
@@ -1308,7 +1308,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['full-regression']
 	},
 	{
 		name: 'Application > No advice > Non-major > Planning permission and listed building consent > Secondary LPA > Agent',
@@ -1319,7 +1319,7 @@ const individualJourneys = [
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
 		applicantType: 'individual',
-		tags: ['regression']
+		tags: ['regression', 'full-regression']
 	},
 	{
 		name: 'Application > Council advice > Major > Planning permission > No secondary LPA > Agent > Skip applicant contact',
@@ -1331,25 +1331,40 @@ const individualJourneys = [
 		hasAgent: 'yes',
 		applicantType: 'individual',
 		applicantContacts: [],
-		tags: ['regression']
+		tags: ['regression', 'full-regression']
 	}
 ] as const satisfies readonly ApplicationCreateCaseJourney[];
 
+type RouteName = (typeof individualJourneys)[number]['name'];
+const smokeOrganisations = new Set<RouteName>([
+	'Application > Council advice > Non-major > Planning permission > No secondary LPA > No agent',
+	'Application > Council advice > Non-major > Planning permission > No secondary LPA > Agent',
+	'Application > Council advice > Major > Planning permission > No secondary LPA > Agent > Skip applicant contact'
+]);
+const regressionOrganisations = new Set<RouteName>([
+	'Application > PINS advice > Major > Planning permission > No secondary LPA > Agent',
+	'Application > PINS advice > Major > Outline planning permission with all matters reserved > No secondary LPA > No agent',
+	'Application > PINS advice > Non-major > Planning permission > No secondary LPA > Agent',
+	'Application > PINS advice > Non-major > Outline planning permission with all matters reserved > No secondary LPA > No agent',
+	'Application > Council advice > Major > Planning permission > No secondary LPA > Agent',
+	'Application > Council advice > Non-major > Outline planning permission with all matters reserved > No secondary LPA > No agent',
+	'Application > No advice > Major > Outline planning permission with all matters reserved > No secondary LPA > No agent',
+	'Application > No advice > Non-major > Planning permission > No secondary LPA > Agent',
+	'Application > No advice > Non-major > Outline planning permission with all matters reserved > No secondary LPA > No agent'
+]);
 // Mirror each route without maintaining a second copy of the LPA and agent combinations.
 const organisationJourneys = individualJourneys.map((journey) => {
 	const { applicantContacts, ...base }: typeof journey & { applicantContacts?: readonly [] } = journey;
-	const smoke =
-		journey.applicationType === 'planningPermission' &&
-		journey.hasSecondaryLocalPlanningAuthority === 'no' &&
-		!applicantContacts &&
-		journey.adviceRequested === 'council' &&
-		journey.applicationClassification === 'nonMajor';
 	return {
 		...base,
 		name: `${journey.name} > Organisation`,
 		applicantType: 'organisation',
 		applicantOrganisations: [{ contacts: applicantContacts }],
-		tags: smoke ? (['smoke', 'regression'] as const) : (['regression'] as const)
+		tags: smokeOrganisations.has(journey.name)
+			? (['smoke', 'regression', 'full-regression'] as const)
+			: regressionOrganisations.has(journey.name)
+				? (['regression', 'full-regression'] as const)
+				: (['full-regression'] as const)
 	} as const;
 });
 export const applicationCreateCaseJourneys = [

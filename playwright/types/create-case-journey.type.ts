@@ -9,7 +9,7 @@ import type {
 	SecondaryLocalPlanningAuthorityOption
 } from '../types/create-case-options.types.ts';
 
-export type TestTag = 'smoke' | 'regression';
+export type TestTag = 'smoke' | 'regression' | 'full-regression';
 
 export type ApplicantOrganisationInput = {
 	name?: string;

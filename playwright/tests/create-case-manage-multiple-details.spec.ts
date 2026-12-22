@@ -143,7 +143,7 @@ test.beforeEach(async ({ page }) => {
 
 test.describe(
 	'S62A > Create case > Manage multiple details',
-	{ tag: ['@regression', '@manage-multiple-details', '@pre-application'] },
+	{ tag: ['@full-regression', '@regression', '@manage-multiple-details', '@pre-application'] },
 	() => {
 		for (const scenario of [
 			{ kind: 'agent', title: 'Agent contacts', hasAgent: true },
@@ -176,20 +176,28 @@ test.describe(
 						});
 						await test.step('Verify both contacts after Continue and Back', () => persist(expected));
 					});
-					test(`Cancel and confirm removal of the ${position} ${kind} contact`, async ({ page }) => {
-						const { contacts, remove, persist } = await setupContacts(page, kind, hasAgent);
-						const remaining = await remove(row, contacts);
-						await test.step('Verify the remaining contact and its removal rule after navigation', () =>
-							persist(remaining));
-					});
+					test(
+						`Cancel and confirm removal of the ${position} ${kind} contact`,
+						{ tag: kind === 'agent' && row === 2 ? ['@smoke'] : [] },
+						async ({ page }) => {
+							const { contacts, remove, persist } = await setupContacts(page, kind, hasAgent);
+							const remaining = await remove(row, contacts);
+							await test.step('Verify the remaining contact and its removal rule after navigation', () =>
+								persist(remaining));
+						}
+					);
 				}
 				if (kind === 'applicant' && hasAgent) {
-					test('Remove the final applicant contact and continue with an empty list', async ({ page }) => {
-						const { contacts, remove, persist } = await setupContacts(page, kind, hasAgent);
-						const last = await remove(2, contacts);
-						await remove(1, last);
-						await persist([]);
-					});
+					test(
+						'Remove the final applicant contact and continue with an empty list',
+						{ tag: '@smoke' },
+						async ({ page }) => {
+							const { contacts, remove, persist } = await setupContacts(page, kind, hasAgent);
+							const last = await remove(2, contacts);
+							await remove(1, last);
+							await persist([]);
+						}
+					);
 				}
 			});
 		}
@@ -224,7 +232,9 @@ async function setupOrganisations(page: Page, optional = false) {
 
 test.describe(
 	'S62A > Create case > Manage multiple details > Applicant organisations',
-	{ tag: ['@regression', '@pre-application', '@manage-multiple-details', '@applicant-organisations'] },
+	{
+		tag: ['@full-regression', '@regression', '@pre-application', '@manage-multiple-details', '@applicant-organisations']
+	},
 	() => {
 		for (const row of [1, 2]) {
 			test(`Change organisation ${row} and preserve its contact links`, async ({ page }) => {
@@ -334,11 +344,12 @@ test.describe(
 
 test.describe(
 	'S62A > Application > Organisation contact links',
-	{ tag: ['@regression', '@application', '@manage-multiple-details', '@applicant-organisations'] },
+	{ tag: ['@full-regression', '@regression', '@application', '@manage-multiple-details', '@applicant-organisations'] },
 	() => {
 		for (const two of [false, true]) {
 			test(
 				two ? 'Link contacts to two organisations' : 'Automatically link two contacts to one organisation',
+				{ tag: two ? ['@smoke'] : [] },
 				async ({ page }) => {
 					const base = applicationCreateCaseJourneys.find(
 						(j) =>
