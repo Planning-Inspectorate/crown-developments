@@ -16,5 +16,5 @@ export type CreateCaseCapturedAnswers = {
 	hasAgent: string;
 	agentOrganisationName?: string;
 	agentOrganisationAddress?: UkAddress;
-	agentContactDetails?: ContactDetails;
+	agentContacts?: ContactDetails[];
 };

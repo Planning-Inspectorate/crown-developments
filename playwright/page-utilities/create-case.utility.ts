@@ -349,43 +349,19 @@ export class CreateCaseUtility {
 				pageValidation
 			});
 
-			await this.pageManager.checkAgentContactDetails.actions.clickAddDetails();
-
-			// Add agent contact details
-			await this.pageManager.addAgentContactDetails.assertions.isPageDisplayed({
-				pageValidation
-			});
-
-			answers.agentContactDetails =
-				await this.pageManager.addAgentContactDetails.contactDetails.actions.enterGeneratedContactDetails(
-					journey.agentContactDetails
-				);
-
-			await this.pageManager.addAgentContactDetails.contactDetails.assertions.hasContactDetailsValues(
-				answers.agentContactDetails
-			);
-
-			await this.clickContinue();
-
-			// Check agent contact details - with details
-			await this.pageManager.checkAgentContactDetails.assertions.isPageDisplayed({
-				state: 'withDetails',
-				pageValidation
-			});
-
-			await this.pageManager.checkAgentContactDetails.checkDetails.assertions.hasRowCount(1);
-
-			await this.pageManager.checkAgentContactDetails.checkDetails.assertions.hasRowValues(
-				[
-					answers.agentContactDetails.firstName,
-					answers.agentContactDetails.lastName,
-					answers.agentContactDetails.email,
-					answers.agentContactDetails.telephoneNumber
-				],
-				'exists',
-				1
-			);
-
+			const list = this.pageManager.checkAgentContactDetails;
+			const form = this.pageManager.addAgentContactDetails;
+			answers.agentContacts = [];
+			for (const details of journey.agentContacts ?? [{}]) {
+				await list.actions.clickAddDetails();
+				await form.assertions.isPageDisplayed({ pageValidation });
+				const contact = await form.contactDetails.actions.enterGeneratedContactDetails(details);
+				await form.contactDetails.assertions.hasContactDetailsValues(contact);
+				await this.clickContinue();
+				answers.agentContacts.push(contact);
+				await list.assertions.isPageDisplayed({ state: 'withDetails', pageValidation });
+				await list.assertions.hasContacts(answers.agentContacts);
+			}
 			await this.clickContinue();
 		}
 
@@ -455,7 +431,7 @@ export class CreateCaseUtility {
 			hasAgent: answers.hasAgent,
 			agentOrganisationName: answers.agentOrganisationName,
 			agentOrganisationAddress: answers.agentOrganisationAddress,
-			agentContactDetails: answers.agentContactDetails
+			agentContacts: answers.agentContacts
 		};
 	}
 

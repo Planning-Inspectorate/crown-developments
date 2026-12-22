@@ -57,31 +57,28 @@ test.describe('S62A > Create case back navigation', { tag: '@regression' }, () =
 
 			if (journey.hasAgent === 'yes') {
 				const list = manager.checkAgentContactDetails;
-				const contact = answers.agentContactDetails;
-				if (!contact) throw new Error('Agent contact was not captured');
-				const verifyContact = async () => {
+				const contacts = answers.agentContacts;
+				if (!contacts?.length) throw new Error('Agent contacts were not captured');
+				const verifyContacts = async () => {
 					await list.assertions.isPageDisplayed({ state: 'withDetails' });
-					await list.checkDetails.assertions.hasRowCount(1);
-					await list.checkDetails.assertions.hasRowValues(
-						[contact.firstName, contact.lastName, contact.email, contact.telephoneNumber],
-						'exists',
-						1
-					);
+					await list.assertions.hasContacts(contacts);
 				};
-				await test.step('Check the saved agent contact and reopen it using Change', async () => {
-					await verifyContact();
-					await list.checkDetails.actions.clickAction('change', 1);
-					await manager.addAgentContactDetails.assertions.isPageDisplayed(basic);
-					await manager.addAgentContactDetails.contactDetails.assertions.hasContactDetailsValues(contact);
-					await back();
-					await verifyContact();
-				});
-				await test.step('Leave Add details without saving a second row', async () => {
+				await verifyContacts();
+				for (const [index, contact] of contacts.entries()) {
+					await test.step(`Reopen agent contact ${index + 1} using Change and return without saving`, async () => {
+						await list.checkDetails.actions.clickAction('change', index + 1);
+						await manager.addAgentContactDetails.assertions.isPageDisplayed(basic);
+						await manager.addAgentContactDetails.contactDetails.assertions.hasContactDetailsValues(contact);
+						await back();
+						await verifyContacts();
+					});
+				}
+				await test.step('Leave Add details without saving another row', async () => {
 					await list.actions.clickAddDetails();
 					await manager.addAgentContactDetails.assertions.isPageDisplayed(basic);
 					await manager.addAgentContactDetails.contactDetails.actions.enterFirstName('Unsaved');
 					await back();
-					await verifyContact();
+					await verifyContacts();
 				});
 				await test.step('Return to the saved agent address and organisation name', async () => {
 					if (!answers.agentOrganisationAddress || !answers.agentOrganisationName)
