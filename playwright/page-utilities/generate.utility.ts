@@ -2,6 +2,18 @@ import { fakerEN_GB as faker } from '@faker-js/faker';
 import { randomInt } from 'node:crypto';
 import type { UkAddress } from '../types/component-types/address.type.ts';
 
+import type { ContactEmailLocation } from '../types/component-types/contact-details.type.ts';
+
+export function generateOrganisationName(index: number): string {
+	return (
+		randomItem(['Oak Grove', 'Willow Park', 'Greenfield', 'Harbour', 'Northgate', 'Brook Lane']) +
+		' ' +
+		randomItem(['Homes', 'Developments', 'Planning', 'Design']) +
+		' ' +
+		index
+	);
+}
+
 export type DateField = {
 	day: string;
 	month: string;
@@ -490,8 +502,18 @@ export function generateEmail(options: GenerateEmailOptions = {}): string {
  */
 export function generateRandomEmailAddress(
 	firstName = generateRandomFirstName(),
-	lastName = generateRandomLastName()
+	lastName = generateRandomLastName(),
+	location?: ContactEmailLocation
 ): string {
+	if (location) {
+		const { role, number } = location;
+		if (!Number.isSafeInteger(number) || number < 1) throw new Error('Contact numbers start at 1');
+		const suffix = role + number;
+		// Keep the local part within 64 characters, including both dots.
+		const limit = Math.floor((64 - suffix.length - 2) / 2);
+		const part = (value: string) => normaliseEmailPart(value).slice(0, limit).replace(/\.+$/, '');
+		return [part(firstName), part(lastName), suffix].join('.') + '@example.com';
+	}
 	return generateEmail({
 		firstName,
 		lastName,

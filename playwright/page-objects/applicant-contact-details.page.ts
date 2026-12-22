@@ -2,7 +2,7 @@ import { expect, type Page } from '@playwright/test';
 import { CheckDetailsComponent, type CheckDetailsPageState } from '../page-components/check-details.component.ts';
 import { CHECK_APPLICANT_CONTACT_DETAILS as labels } from '../page-strings/create-case.strings.ts';
 import { PAGE_TIMEOUTS } from '../page-timeouts/test-timeouts.ts';
-import type { ContactDetails } from '../types/component-types/contact-details.type.ts';
+import type { ApplicantContact } from '../types/create-case-answers.type.ts';
 import type { PageDisplayOptions } from '../types/page-options.type.ts';
 
 export class CheckApplicantContactDetailsPage {
@@ -40,7 +40,8 @@ export class CheckApplicantContactDetailsPage {
 			await expect(this.page.locator('main h1')).toHaveText(title, { timeout });
 			if (state === 'withoutDetails') await this.checkDetails.assertions.hasRowCount(0);
 			else await expect(this.page.locator('main tbody tr').first()).toBeVisible();
-			await expect(this.addButton()).toBeVisible();
+			if (state === 'withoutDetails' || (await this.page.locator('main tbody tr').count()) < 10)
+				await expect(this.addButton()).toBeVisible();
 			const next = this.page.getByRole('button', { name: 'Continue', exact: true });
 			if (optional || state === 'withDetails') await expect(next).toBeVisible();
 			else await expect(next).toHaveCount(0);
@@ -51,10 +52,19 @@ export class CheckApplicantContactDetailsPage {
 				await expect(this.page.getByRole('link', { name: 'Back', exact: true })).toBeVisible();
 			}
 		},
-		hasContacts: async (contacts: readonly ContactDetails[], optional: boolean) => {
+		hasContacts: async (contacts: readonly ApplicantContact[], optional: boolean) => {
 			await this.checkDetails.assertions.hasRowCount(contacts.length);
 			if (!contacts.length) return;
+			const table = this.page.locator('main table');
+			const linked = Boolean(contacts[0].organisationName);
+			await expect(table.getByRole('columnheader', { name: 'Applicant organisation', exact: true })).toHaveCount(
+				linked ? 1 : 0
+			);
 			for (const [index, contact] of contacts.entries()) {
+				if (contact.organisationName)
+					await expect(table.locator('tbody tr').nth(index).locator('th,td').nth(3)).toHaveText(
+						contact.organisationName
+					);
 				await this.checkDetails.assertions.hasRowValues(
 					[contact.firstName, contact.lastName, contact.email, contact.telephoneNumber].filter(Boolean),
 					'exists',

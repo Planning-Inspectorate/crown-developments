@@ -11,7 +11,28 @@ import type {
 
 export type TestTag = 'smoke' | 'regression';
 
-type CreateCaseJourneyBase = {
+export type ApplicantOrganisationInput = {
+	name?: string;
+	/** Omit for generated values, or pass {} for a blank address. */
+	address?: Partial<UkAddress>;
+	/** One generated contact by default. An agent allows an empty list. */
+	contacts?: readonly Partial<ContactDetails>[];
+};
+
+type Applicant =
+	| {
+			applicantType: 'individual';
+			applicantContacts?:
+				readonly [] | readonly [Partial<ContactDetails>] | readonly [Partial<ContactDetails>, Partial<ContactDetails>];
+			applicantOrganisations?: never;
+	  }
+	| {
+			applicantType: 'organisation';
+			applicantOrganisations: readonly [ApplicantOrganisationInput, ...ApplicantOrganisationInput[]];
+			applicantContacts?: never;
+	  };
+
+type CreateCaseJourneyBase = Applicant & {
 	name: string;
 	variant: ApplicationVariant;
 	applicationType: ApplicationTypeOption;
@@ -21,9 +42,6 @@ type CreateCaseJourneyBase = {
 	hasAgent: ApplicantUsingAgentOption;
 	agentOrganisationName?: string;
 	agentOrganisationAddress?: Partial<UkAddress>;
-	applicantType: 'individual';
-	applicantContacts?:
-		readonly [] | readonly [Partial<ContactDetails>] | readonly [Partial<ContactDetails>, Partial<ContactDetails>];
 	agentContacts?: readonly [Partial<ContactDetails>] | readonly [Partial<ContactDetails>, Partial<ContactDetails>];
 	tags: readonly TestTag[];
 };

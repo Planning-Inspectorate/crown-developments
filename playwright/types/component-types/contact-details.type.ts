@@ -1,3 +1,4 @@
+export type ContactEmailLocation = { role: 'agent' | 'applicant' | 'lpa' | 'secondarylpa'; number: number };
 export type ContactDetails = {
 	firstName: string;
 	lastName: string;

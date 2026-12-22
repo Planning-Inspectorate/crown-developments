@@ -1,3 +1,6 @@
+import { applicationCreateCaseJourneys } from '../fixtures/application-journeys.ts';
+import { multipleOrganisations, organisationJourney } from '../fixtures/applicant-organisation-journeys.ts';
+import type { ApplicantContact } from '../types/create-case-answers.type.ts';
 import { expect, test } from '@playwright/test';
 
 import { preApplicationCreateCaseJourneys } from '../fixtures/pre-application-journeys.ts';
@@ -15,13 +18,15 @@ async function setupContacts(page: Page, kind: 'agent' | 'applicant', hasAgent: 
 	const manager = new PageManager(page);
 	const fixture = preApplicationCreateCaseJourneys.find(
 		(j) =>
+			j.applicantType === 'individual' &&
 			j.applicationType === 'planningPermission' &&
 			j.hasSecondaryLocalPlanningAuthority === 'no' &&
 			j.hasAgent === (hasAgent ? 'yes' : 'no') &&
 			!('applicantContacts' in j)
 	);
-	if (!fixture) throw new Error('Missing pre-application planning permission fixture');
-	const pair = [{ email: kind + '.one@example.com' }, { email: kind + '.two@example.com' }] as const;
+	if (!fixture || fixture.applicantType !== 'individual')
+		throw new Error('Missing pre-application planning permission fixture');
+	const pair = [{}, {}] as const;
 	const agent = kind === 'agent';
 	const journey: CreateCaseJourney = agent
 		? { ...fixture, agentContacts: pair }
@@ -33,6 +38,7 @@ async function setupContacts(page: Page, kind: 'agent' | 'applicant', hasAgent: 
 	});
 	const contacts = agent ? answers.agentContacts : answers.applicantContacts;
 	if (contacts?.length !== 2) throw new Error('Expected two ' + kind + ' contacts');
+	contacts.forEach((contact, i) => expect(contact.email.endsWith('.' + kind + (i + 1) + '@example.com')).toBe(true));
 	const list = agent ? manager.checkAgentContactDetails : manager.checkApplicantContactDetails;
 	const form = agent ? manager.addAgentContactDetails : manager.addApplicantContactDetails;
 	const title = agent ? APPLICANT_TYPE.title : SITE_ADDRESS.title;
@@ -155,7 +161,7 @@ test.describe(
 							...original,
 							firstName: 'Updated',
 							lastName: 'Contact',
-							email: `updated.${kind}.${row}@example.com`
+							email: `updated.contact.${kind}${row}@example.com`
 						};
 						const expected = contacts.map((c, i) => (i === row - 1 ? updated : c));
 						await test.step('Check the saved details and edit only the selected contact', async () => {
@@ -186,6 +192,180 @@ test.describe(
 					});
 				}
 			});
+		}
+	}
+);
+
+async function setupOrganisations(page: Page, optional = false) {
+	const manager = new PageManager(page);
+	const answers = await new CreateCaseUtility(page).createCase(multipleOrganisations(optional));
+	const organisations = answers.applicantOrganisations;
+	const contacts = answers.applicantContacts;
+	if (organisations?.length !== 2 || contacts?.length !== 3)
+		throw new Error('Expected two organisations with three contacts');
+	const list = manager.checkApplicantOrganisations;
+	const people = manager.checkApplicantContactDetails;
+	const next = () => manager.common.actions.clickActionButton('continue');
+	const back = () => manager.common.actions.clickActionButton('back');
+	const verifyContacts = async (expected: readonly ApplicantContact[]) => {
+		await people.assertions.isPageDisplayed({ state: expected.length ? 'withDetails' : 'withoutDetails', optional });
+		await people.assertions.hasContacts(expected, optional);
+	};
+	const persist = async (expected: readonly ApplicantContact[]) => {
+		await next();
+		await manager.common.assertions.verifyPageTitle(SITE_ADDRESS.title);
+		await back();
+		await verifyContacts(expected);
+	};
+	await back();
+	await verifyContacts(contacts);
+	return { manager, list, people, organisations, contacts, verifyContacts, back, next, persist };
+}
+
+test.describe(
+	'S62A > Create case > Manage multiple details > Applicant organisations',
+	{ tag: ['@regression', '@pre-application', '@manage-multiple-details', '@applicant-organisations'] },
+	() => {
+		for (const row of [1, 2]) {
+			test(`Change organisation ${row} and preserve its contact links`, async ({ page }) => {
+				const { manager, list, organisations, contacts, back, next, verifyContacts, persist } =
+					await setupOrganisations(page);
+				await back();
+				await list.assertions.isPageDisplayed(organisations);
+				const original = organisations[row - 1];
+				const name = 'Updated Homes ' + row;
+				await list.checkDetails.actions.clickAction('change', row);
+				const namePage = manager.applicantOrganisationName;
+				await namePage.assertions.isPageDisplayed();
+				await namePage.assertions.hasName(original.name);
+				await namePage.actions.enterName(name);
+				await next();
+				const addressPage = manager.applicantOrganisationAddress;
+				await addressPage.assertions.isPageDisplayed();
+				await addressPage.address.assertions.hasAddressValues(original.address);
+				const address = await addressPage.address.actions.enterAddress(
+					{ line1: '22 Park Lane', town: 'York', postcode: 'YO1 7HH' },
+					false
+				);
+				await next();
+				await list.assertions.isPageDisplayed(organisations.map((o) => (o === original ? { name, address } : o)));
+				await next();
+				const expected = contacts.map((c) =>
+					c.organisationName === original.name ? { ...c, organisationName: name } : c
+				);
+				await verifyContacts(expected);
+				await persist(expected);
+			});
+			test(`Cancel then remove organisation ${row} and only its linked contacts`, async ({ page }) => {
+				const { list, organisations, contacts, back, next, verifyContacts, persist } = await setupOrganisations(page);
+				const target = organisations[row - 1];
+				const open = async () => {
+					await back();
+					await list.assertions.isPageDisplayed(organisations);
+					await list.checkDetails.actions.clickAction('remove', row);
+					await list.assertions.isRemovalDisplayed(target.name);
+				};
+				await open();
+				await list.actions.cancelRemoval();
+				await list.assertions.isPageDisplayed(organisations);
+				await next();
+				await verifyContacts(contacts);
+				await open();
+				await list.actions.confirmRemoval();
+				await list.assertions.isPageDisplayed(organisations.filter((o) => o !== target));
+				await next();
+				const expected = contacts.filter((c) => c.organisationName !== target.name);
+				await verifyContacts(expected);
+				await persist(expected);
+			});
+		}
+		for (const optional of [false, true]) {
+			test(
+				'Reassign a contact between organisations ' + (optional ? 'with' : 'without') + ' an agent',
+				async ({ page }) => {
+					const { manager, contacts, organisations, people, verifyContacts, persist } = await setupOrganisations(
+						page,
+						optional
+					);
+					await people.checkDetails.actions.clickAction('change', 2);
+					const form = manager.addApplicantContactDetails;
+					await form.assertions.isPageDisplayed();
+					await form.contactDetails.assertions.hasContactDetailsValues(contacts[1]);
+					await form.assertions.hasOrganisationChoices(organisations.map((o) => o.name));
+					await expect(page.getByRole('radio', { name: organisations[0].name, exact: true })).toBeChecked();
+					await form.actions.selectOrganisation(organisations[1].name);
+					await manager.common.actions.clickActionButton('continue');
+					const expected = contacts.map((c, i) => (i === 1 ? { ...c, organisationName: organisations[1].name } : c));
+					await verifyContacts(expected);
+					await persist(expected);
+				}
+			);
+			test(
+				'Remove the only contact for one organisation ' + (optional ? 'with' : 'without') + ' an agent',
+				async ({ page }) => {
+					const { people, organisations, contacts, verifyContacts, next, persist } = await setupOrganisations(
+						page,
+						optional
+					);
+					await people.checkDetails.actions.clickAction('remove', 3);
+					await verifyRemoveContactPage(page, contacts[2], 'applicant contact');
+					await page.getByRole('button', { name: 'Remove applicant contact', exact: true }).click();
+					const remaining = contacts.slice(0, 2);
+					await verifyContacts(remaining);
+					if (optional) await persist(remaining);
+					else {
+						await next();
+						await expect(page.locator('.govuk-error-summary')).toContainText(
+							'You must add a contact for ' + organisations[1].name
+						);
+						await verifyContacts(remaining);
+					}
+				}
+			);
+		}
+		test('Skip all contacts for two organisations when an agent is present', async ({ page }) => {
+			const journey = organisationJourney(true, [{ contacts: [] }, { contacts: [] }]);
+			const answers = await new CreateCaseUtility(page).createCase(journey);
+			expect(answers.applicantContacts).toEqual([]);
+			expect(answers.applicantOrganisations).toHaveLength(2);
+		});
+	}
+);
+
+test.describe(
+	'S62A > Application > Organisation contact links',
+	{ tag: ['@regression', '@application', '@manage-multiple-details', '@applicant-organisations'] },
+	() => {
+		for (const two of [false, true]) {
+			test(
+				two ? 'Link contacts to two organisations' : 'Automatically link two contacts to one organisation',
+				async ({ page }) => {
+					const base = applicationCreateCaseJourneys.find(
+						(j) =>
+							j.applicantType === 'organisation' &&
+							j.adviceRequested === 'no' &&
+							j.applicationType === 'planningPermission' &&
+							j.hasAgent === 'no' &&
+							j.hasSecondaryLocalPlanningAuthority === 'no'
+					);
+					if (!base || base.applicantType !== 'organisation')
+						throw new Error('Missing application organisation fixture');
+					const first = { contacts: [{}, {}] };
+					const second = { contacts: [{}] };
+					const answers = await new CreateCaseUtility(page).createCase({
+						...base,
+						applicantOrganisations: two ? [first, second] : [first]
+					});
+					const names = answers.applicantOrganisations?.map((o) => o.name) ?? [];
+					expect(names).toHaveLength(two ? 2 : 1);
+					answers.applicantContacts?.forEach((c, i) =>
+						expect(c.email.endsWith('.applicant' + (i + 1) + '@example.com')).toBe(true)
+					);
+					expect(answers.applicantContacts?.map((c) => c.organisationName)).toEqual(
+						two ? [names[0], names[0], names[1]] : [names[0], names[0]]
+					);
+				}
+			);
 		}
 	}
 );

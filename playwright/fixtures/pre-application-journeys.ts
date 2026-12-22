@@ -1,6 +1,6 @@
 import { type PreApplicationCreateCaseJourney } from '../types/create-case-journey.type.ts';
 
-export const preApplicationCreateCaseJourneys = [
+const individualJourneys = [
 	{
 		name: 'Pre-application > Planning permission > No secondary LPA > No agent',
 		variant: 'preApplication',
@@ -191,4 +191,24 @@ export const preApplicationCreateCaseJourneys = [
 		applicantContacts: [],
 		tags: ['regression']
 	}
+] as const satisfies readonly PreApplicationCreateCaseJourney[];
+
+// Mirror each route without maintaining a second copy of the LPA and agent combinations.
+const organisationJourneys = individualJourneys.map((journey) => {
+	const { applicantContacts, ...base }: typeof journey & { applicantContacts?: readonly [] } = journey;
+	const smoke =
+		journey.applicationType === 'planningPermission' &&
+		journey.hasSecondaryLocalPlanningAuthority === 'no' &&
+		!applicantContacts;
+	return {
+		...base,
+		name: `${journey.name} > Organisation`,
+		applicantType: 'organisation',
+		applicantOrganisations: [{ contacts: applicantContacts }],
+		tags: smoke ? (['smoke', 'regression'] as const) : (['regression'] as const)
+	} as const;
+});
+export const preApplicationCreateCaseJourneys = [
+	...individualJourneys,
+	...organisationJourneys
 ] as const satisfies readonly PreApplicationCreateCaseJourney[];

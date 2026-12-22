@@ -213,3 +213,21 @@ export const CHECK_APPLICANT_CONTACT_DETAILS = {
 } as const;
 
 export const SITE_ADDRESS = { title: 'What is the site address?', url: 'questions/site-address' } as const;
+
+export const CHECK_APPLICANT_ORGANISATIONS = {
+	title: 'Check applicant organisation details',
+	url: 'questions/check-applicant-details',
+	emptyText: 'No applicants found',
+	headers: ['Name', 'Address', 'Actions'],
+	remove: 'Remove applicant organisation',
+	warning: 'Removing this organisation will also remove any linked contacts. You will not be able to undo this.'
+} as const;
+export const APPLICANT_ORGANISATION_NAME = {
+	title: 'What is the name of the applicant organisation?',
+	url: '/applicant-organisation-name',
+	required: 'Enter the name of the applicant organisation'
+} as const;
+export const APPLICANT_ORGANISATION_ADDRESS = {
+	title: 'What is the address of the applicant organisation?',
+	url: '/applicant-organisation-address'
+} as const;

@@ -1,3 +1,4 @@
+import { multipleOrganisations } from '../fixtures/applicant-organisation-journeys.ts';
 import { expect, test } from '@playwright/test';
 import { applicationCreateCaseJourneys } from '../fixtures/application-journeys.ts';
 import { preApplicationCreateCaseJourneys } from '../fixtures/pre-application-journeys.ts';
@@ -20,6 +21,7 @@ const routes = [
 function findJourney(route: (typeof routes)[number]): CreateCaseJourney {
 	const match = fixtures.find(
 		(j) =>
+			j.applicantType === 'individual' &&
 			j.variant === route.variant &&
 			j.adviceRequested === route.adviceRequested &&
 			j.applicationType === 'planningPermission' &&
@@ -220,3 +222,50 @@ test.describe('S62A > Create case back navigation', { tag: '@regression' }, () =
 		});
 	}
 });
+
+for (const optional of [false, true]) {
+	test(
+		'S62A > Create case back navigation > Organisation and contact retention ' +
+			(optional ? 'with' : 'without') +
+			' an agent',
+		{ tag: ['@pre-application', '@regression', '@applicant-organisations'] },
+		async ({ page }) => {
+			const manager = new PageManager(page);
+			const back = () => manager.common.actions.clickActionButton('back');
+			const next = () => manager.common.actions.clickActionButton('continue');
+			const answers = await new CreateCaseUtility(page).createCase(multipleOrganisations(optional));
+			const organisations = answers.applicantOrganisations;
+			const contacts = answers.applicantContacts;
+			if (!organisations || !contacts) throw new Error('Missing saved organisations or contacts');
+			const people = manager.checkApplicantContactDetails;
+			await back();
+			await people.assertions.hasContacts(contacts, optional);
+			await people.checkDetails.actions.clickAction('change', 1);
+			const form = manager.addApplicantContactDetails;
+			await form.assertions.isPageDisplayed();
+			await form.actions.selectOrganisation(organisations[1].name);
+			await back();
+			await people.assertions.hasContacts(contacts, optional);
+			await back();
+			const list = manager.checkApplicantOrganisations;
+			await list.assertions.isPageDisplayed(organisations);
+			await list.checkDetails.actions.clickAction('change', 1);
+			await manager.applicantOrganisationName.assertions.hasName(organisations[0].name);
+			await next();
+			const address = manager.applicantOrganisationAddress;
+			await address.assertions.isPageDisplayed();
+			await address.address.assertions.hasAddressValues(organisations[0].address);
+			await address.address.actions.enterAddress({ town: 'Unsaved' }, false);
+			await back();
+			await manager.applicantOrganisationName.assertions.hasName(organisations[0].name);
+			await back();
+			await list.assertions.isPageDisplayed(organisations);
+			await back();
+			await manager.applicantType.assertions.hasSelectedRadioButton('organisation');
+			await next();
+			await list.assertions.isPageDisplayed(organisations);
+			await next();
+			await people.assertions.hasContacts(contacts, optional);
+		}
+	);
+}

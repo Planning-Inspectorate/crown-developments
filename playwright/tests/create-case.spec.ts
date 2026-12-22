@@ -154,13 +154,21 @@ test.describe('S62A > Create case', () => {
 	] as const) {
 		test.describe(title, { tag }, () => {
 			for (const journey of journeysToRun.filter((item) => item.variant === variant)) {
-				test(journey.name, { tag: journey.tags.map((value) => '@' + value) }, async ({ page }) => {
+				const tags = journey.tags.map((value) => '@' + value);
+				if (journey.applicantType === 'organisation') tags.push('@applicant-organisations');
+				test(journey.name, { tag: tags }, async ({ page }) => {
 					const answers = await new CreateCaseUtility(page).createCase(journey, {
 						fullValidation: true,
 						validateCheckAnswers: false
 					});
-					expect(answers.applicantType).toBe('individual');
-					expect(answers.applicantContacts).toHaveLength(journey.applicantContacts?.length ?? 1);
+					expect(answers.applicantType).toBe(journey.applicantType);
+					if (journey.applicantType === 'organisation') {
+						const names = answers.applicantOrganisations?.map((o) => o.name) ?? [];
+						expect(names).toHaveLength(journey.applicantOrganisations.length);
+						expect(answers.applicantContacts?.map((c) => c.organisationName)).toEqual(
+							journey.applicantOrganisations.flatMap((o, i) => (o.contacts ?? [{}]).map(() => o.name ?? names[i]))
+						);
+					} else expect(answers.applicantContacts).toHaveLength(journey.applicantContacts?.length ?? 1);
 					expect(answers.localPlanningAuthority).toBeTruthy();
 					if (journey.hasSecondaryLocalPlanningAuthority === 'yes') {
 						expect(answers.secondaryLocalPlanningAuthority).toBeTruthy();

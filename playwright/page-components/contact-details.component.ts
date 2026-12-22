@@ -9,6 +9,7 @@ import {
 } from '../page-utilities/generate.utility.ts';
 import { runPageValidation } from '../page-utilities/page-validation.utility.ts';
 import type {
+	ContactEmailLocation,
 	ContactDetails,
 	ContactDetailsError,
 	ContactDetailsErrorMessages,
@@ -132,14 +133,17 @@ export class ContactDetailsComponent {
 	 * Generates valid contact details.
 	 * Supplied values override the generated defaults.
 	 */
-	private generateContactDetails(overrides: Partial<ContactDetails> = {}): ContactDetails {
+	private generateContactDetails(
+		overrides: Partial<ContactDetails> = {},
+		location?: ContactEmailLocation
+	): ContactDetails {
 		const firstName = overrides.firstName ?? generateRandomFirstName();
 		const lastName = overrides.lastName ?? generateRandomLastName();
 
 		return {
 			firstName,
 			lastName,
-			email: overrides.email ?? generateRandomEmailAddress(firstName, lastName),
+			email: overrides.email ?? generateRandomEmailAddress(firstName, lastName, location),
 			telephoneNumber: overrides.telephoneNumber ?? generateRandomTelephoneNumber()
 		};
 	}
@@ -173,8 +177,11 @@ export class ContactDetailsComponent {
 		 * Enters generated contact details.
 		 * Supplied values override the generated defaults.
 		 */
-		enterGeneratedContactDetails: async (contactDetails: Partial<ContactDetails> = {}): Promise<ContactDetails> => {
-			const generatedContactDetails = this.generateContactDetails(contactDetails);
+		enterGeneratedContactDetails: async (
+			contactDetails: Partial<ContactDetails> = {},
+			location?: ContactEmailLocation
+		): Promise<ContactDetails> => {
+			const generatedContactDetails = this.generateContactDetails(contactDetails, location);
 
 			await this.actions.enterContactDetails(generatedContactDetails);
 
