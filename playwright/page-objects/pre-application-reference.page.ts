@@ -27,7 +27,7 @@ export class PreApplicationReferencePage {
 	constructor(page: Page) {
 		this.page = page;
 		this.commonComponent = new CommonComponent(page);
-		this.preApplicationReferenceListbox = new ListboxComponent(page, 'preApplicationCaseId');
+		this.preApplicationReferenceListbox = new ListboxComponent(page, PRE_APPLICATION_REFERENCE.pins.inputId);
 	}
 
 	private getPageConfig(variant: PreApplicationReferenceVariant) {
@@ -35,6 +35,18 @@ export class PreApplicationReferencePage {
 			title: PRE_APPLICATION_REFERENCE.title,
 			...PRE_APPLICATION_REFERENCE[variant]
 		};
+	}
+
+	/**
+	 * The server renders eligible references in the select before autocomplete starts.
+	 * Wait for the control and its blank placeholder so a missing widget fails validation.
+	 */
+	public async hasEligiblePinsReferences(): Promise<boolean> {
+		const id = PRE_APPLICATION_REFERENCE.pins.inputId;
+		await expect(this.page.locator(`input#${id}[role="combobox"]`)).toBeVisible({ timeout: DEFAULT_TIMEOUT });
+		const select = this.page.locator(`select#${id}-select`);
+		await expect(select.locator('option[value=""]').first()).toBeAttached({ timeout: DEFAULT_TIMEOUT });
+		return (await select.locator('option:enabled:not([value=""])').count()) > 0;
 	}
 
 	public readonly actions = {
