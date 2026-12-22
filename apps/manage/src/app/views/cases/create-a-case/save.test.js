@@ -1617,6 +1617,45 @@ describe('save', () => {
 			assert.strictEqual(db.crownDevelopment.create.mock.callCount(), 0);
 			assert.strictEqual(res.redirect.mock.callCount(), 0);
 		});
+		it('should redirect while ODW publishing is still pending', async () => {
+			const service = mockService();
+			let finishPublishing;
+			const pendingPublish = new Promise((resolve) => {
+				finishPublishing = resolve;
+			});
+			service.odwPublisher.publish = mock.fn(() => pendingPublish);
+
+			const save = buildSaveController(service);
+			const res = {
+				redirect: mock.fn(),
+				locals: {
+					journeyResponse: {
+						answers: {
+							developmentDescription: 'Project',
+							typeOfApplication: 'type',
+							lpaId: 'lpa'
+						}
+					}
+				}
+			};
+
+			const saving = save({ baseUrl: '/create-a-case' }, res);
+			await new Promise(setImmediate);
+
+			try {
+				assert.strictEqual(service.odwPublisher.publish.mock.callCount(), 1);
+				assert.strictEqual(res.redirect.mock.callCount(), 1);
+				assert.strictEqual(res.redirect.mock.calls[0].arguments[0], '/create-a-case/success');
+				assert.deepStrictEqual(service.odwPublisher.publish.mock.calls[0].arguments, [
+					'crown-development',
+					{ id: 'id-1' },
+					'create'
+				]);
+			} finally {
+				finishPublishing();
+				await saving;
+			}
+		});
 	});
 	describe('newReference', () => {
 		const dbMock = () => {
