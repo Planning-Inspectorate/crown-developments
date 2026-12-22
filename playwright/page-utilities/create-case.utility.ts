@@ -1,5 +1,5 @@
 import { randomInt } from 'node:crypto';
-import { type Page } from '@playwright/test';
+import { test, type Page } from '@playwright/test';
 
 import { applicationCreateCaseJourneys } from '../fixtures/application-journeys.ts';
 import { preApplicationCreateCaseJourneys } from '../fixtures/pre-application-journeys.ts';
@@ -145,6 +145,12 @@ export class CreateCaseUtility {
 					variant: 'pins',
 					pageValidation
 				});
+
+				// Temporary until each PINS test can provision its own pre-application.
+				test.skip(
+					!(await this.pageManager.preApplicationReference.hasEligiblePinsReferences()),
+					'No eligible PINS pre-application is available to link in this environment.'
+				);
 
 				answers.preApplicationReference =
 					await this.pageManager.preApplicationReference.preApplicationReferenceListbox.actions.selectDropListOption(

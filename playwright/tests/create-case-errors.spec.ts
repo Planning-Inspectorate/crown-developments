@@ -105,7 +105,7 @@ for (const route of ['council', 'pins', 'no', 'preApplication'] as const) {
 			if (advice === 'pins') {
 				const ref = pageManager.preApplicationReference;
 				await ref.assertions.isPageDisplayed({ variant: 'pins' });
-				const available = await page.locator('#preApplicationCaseId-select option:not([value=""])').count();
+				const available = await ref.hasEligiblePinsReferences();
 				await submit();
 				if (!available) {
 					await ref.assertions.isErrorDisplayed('pins', PRE_APPLICATION_REFERENCE.noOptions);
