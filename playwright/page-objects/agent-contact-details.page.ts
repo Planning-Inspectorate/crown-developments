@@ -2,7 +2,11 @@ import { expect, type Page } from '@playwright/test';
 
 import { PAGE_TIMEOUTS } from '../page-timeouts/test-timeouts.ts';
 import { CommonComponent } from '../page-components/common.component.ts';
-import { CheckDetailsComponent, type CheckDetailsPageState } from '../page-components/check-details.component.ts';
+import {
+	DETAIL_LIMITS,
+	CheckDetailsComponent,
+	type CheckDetailsPageState
+} from '../page-components/check-details.component.ts';
 import { CHECK_AGENT_CONTACT_DETAILS } from '../page-strings/create-case.strings.ts';
 import { type PageDisplayOptions } from '../types/page-options.type.ts';
 
@@ -79,15 +83,7 @@ export class CheckAgentContactDetailsPage {
 					timeout
 				});
 
-				await expect(
-					this.page.getByRole('button', {
-						name: CHECK_AGENT_CONTACT_DETAILS.buttons.addDetails,
-						exact: true
-					})
-				).toBeVisible({
-					timeout
-				});
-
+				await this.checkDetails.assertions.hasAddDetailsAvailability(DETAIL_LIMITS.agentContacts, timeout);
 				if (state === 'withDetails') {
 					await this.checkDetails.assertions.hasRowActions({
 						expectChange: true,

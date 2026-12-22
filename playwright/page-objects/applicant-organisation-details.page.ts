@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { CheckDetailsComponent } from '../page-components/check-details.component.ts';
+import { DETAIL_LIMITS, CheckDetailsComponent } from '../page-components/check-details.component.ts';
 import { CHECK_APPLICANT_ORGANISATIONS as labels } from '../page-strings/create-case.strings.ts';
 import { PAGE_TIMEOUTS } from '../page-timeouts/test-timeouts.ts';
 import type { ApplicantOrganisation } from '../types/create-case-answers.type.ts';
@@ -47,7 +47,7 @@ export class CheckApplicantOrganisationsPage {
 			await this.checkDetails.assertions.hasRowCount(count);
 			const main = this.main();
 			const next = main.getByRole('button', { name: 'Continue', exact: true });
-			if (count < 10) await expect(main.getByRole('button', { name: 'Add details', exact: true })).toBeVisible();
+			await this.checkDetails.assertions.hasAddDetailsAvailability(DETAIL_LIMITS.applicantOrganisations, timeout);
 			if (!count) {
 				await expect(next).toHaveCount(0);
 				return;

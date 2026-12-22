@@ -5,6 +5,9 @@ import { CommonComponent } from './common.component.ts';
 import { runPageValidation } from '../page-utilities/page-validation.utility.ts';
 import type { PageValidation } from '../types/page-options.type.ts';
 
+// Expected business limits for the three create-case tables.
+export const DETAIL_LIMITS = { agentContacts: 10, applicantContacts: 10, applicantOrganisations: 10 } as const;
+
 const DEFAULT_TIMEOUT = PAGE_TIMEOUTS.components.checkDetails;
 const DETAIL_ROW_SELECTOR =
 	'tbody.govuk-table__body tr.govuk-table__row, dl.govuk-summary-list .govuk-summary-list__row';
@@ -97,6 +100,18 @@ export class CheckDetailsComponent {
 	};
 
 	public readonly assertions = {
+		hasAddDetailsAvailability: async (maximum: number, timeout: number = DEFAULT_TIMEOUT) => {
+			const main = this.page.getByRole('main');
+			const count = await main.locator('tbody tr').count();
+			expect(count, 'Number of saved entries').toBeLessThanOrEqual(maximum);
+			const add = main.getByRole('button', { name: 'Add details', exact: true, includeHidden: true });
+			if (count === maximum) await expect(add).toHaveCount(0, { timeout });
+			else {
+				await expect(add).toBeVisible({ timeout });
+				await expect(add).toBeEnabled({ timeout });
+			}
+			return this.assertions;
+		},
 		/**
 		 * Verifies the Check details page is displayed.
 		 *

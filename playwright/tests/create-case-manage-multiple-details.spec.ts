@@ -1,5 +1,11 @@
+import { DETAIL_LIMITS } from '../page-components/check-details.component.ts';
 import { applicationCreateCaseJourneys } from '../fixtures/application-journeys.ts';
-import { multipleOrganisations, organisationJourney } from '../fixtures/applicant-organisation-journeys.ts';
+import {
+	maximumContactsJourney,
+	maximumDetailsJourney,
+	multipleOrganisations,
+	organisationJourney
+} from '../fixtures/applicant-organisation-journeys.ts';
 import type { ApplicantContact } from '../types/create-case-answers.type.ts';
 import { expect, test } from '@playwright/test';
 
@@ -378,5 +384,167 @@ test.describe(
 				}
 			);
 		}
+	}
+);
+
+// Keep boundary journeys outside the regression-tagged groups above.
+test.describe(
+	'S62A > Create case > Maximum entries',
+	{ tag: ['@full-regression', '@manage-multiple-details', '@maximum-entries', '@pre-application'] },
+	() => {
+		for (const kind of ['agent', 'applicant'] as const) {
+			test('Maximum of 10 ' + kind + ' contacts', { tag: '@' + kind + '-contacts' }, async ({ page }) => {
+				test.setTimeout(240_000);
+				const agent = kind === 'agent';
+				const limit = agent ? DETAIL_LIMITS.agentContacts : DETAIL_LIMITS.applicantContacts;
+				const manager = new PageManager(page);
+				const list = agent ? manager.checkAgentContactDetails : manager.checkApplicantContactDetails;
+				const form = agent ? manager.addAgentContactDetails : manager.addApplicantContactDetails;
+				const next = () => manager.common.actions.clickActionButton('continue');
+				const back = () => manager.common.actions.clickActionButton('back');
+				const answers = await new CreateCaseUtility(page).createCase(maximumContactsJourney(kind), {
+					stopAt: agent ? 'applicantType' : undefined
+				});
+				const contacts = agent ? answers.agentContacts : answers.applicantContacts;
+				if (contacts?.length !== limit) throw new Error('Expected ' + limit + ' saved contacts');
+				const verify = async (expected: ContactDetails[]) => {
+					if (agent) {
+						await manager.checkAgentContactDetails.assertions.isPageDisplayed({ state: 'withDetails' });
+						await manager.checkAgentContactDetails.assertions.hasContacts(expected);
+					} else {
+						await manager.checkApplicantContactDetails.assertions.isPageDisplayed({
+							state: 'withDetails',
+							optional: false
+						});
+						await manager.checkApplicantContactDetails.assertions.hasContacts(expected, false);
+					}
+				};
+				await back();
+				await verify(contacts);
+				const remaining = contacts.slice(0, -1);
+				await test.step('Remove the last row and check Add details returns', async () => {
+					await list.checkDetails.actions.clickAction('remove', limit);
+					const subject = agent ? 'contact' : 'applicant contact';
+					await verifyRemoveContactPage(page, contacts[limit - 1], subject);
+					await page.getByRole('button', { name: 'Remove ' + subject, exact: true }).click();
+					await verify(remaining);
+				});
+				await test.step('Add a replacement and check Add details disappears again', async () => {
+					await list.actions.clickAddDetails();
+					await form.assertions.isPageDisplayed();
+					const replacement = await form.contactDetails.actions.enterGeneratedContactDetails(
+						{ firstName: 'Replacement', lastName: 'Tester' },
+						{ role: kind, number: limit }
+					);
+					await next();
+					const restored = [...remaining, replacement];
+					await verify(restored);
+					await next();
+					await manager.common.assertions.verifyPageTitle(agent ? APPLICANT_TYPE.title : SITE_ADDRESS.title);
+					await back();
+					await verify(restored);
+				});
+			});
+		}
+		test(
+			'10 agent contacts, 10 applicant organisations and 10 linked contacts',
+			{ tag: '@applicant-organisations' },
+			async ({ page }) => {
+				test.setTimeout(300_000);
+				const manager = new PageManager(page);
+				const list = manager.checkApplicantOrganisations;
+				const people = manager.checkApplicantContactDetails;
+				const back = () => manager.common.actions.clickActionButton('back');
+				const next = () => manager.common.actions.clickActionButton('continue');
+				const answers = await new CreateCaseUtility(page).createCase(maximumDetailsJourney());
+				expect(answers.agentContacts).toHaveLength(DETAIL_LIMITS.agentContacts);
+				const organisations = answers.applicantOrganisations;
+				const contacts = answers.applicantContacts;
+				const limit = DETAIL_LIMITS.applicantOrganisations;
+				if (organisations?.length !== limit || contacts?.length !== limit)
+					throw new Error('Expected one contact per organisation');
+				expect(contacts.map((c) => c.organisationName)).toEqual(organisations.map((o) => o.name));
+				await back();
+				await people.assertions.hasContacts(contacts, true);
+				await back();
+				await list.assertions.isPageDisplayed(organisations);
+				await list.checkDetails.actions.clickAction('remove', limit);
+				await list.assertions.isRemovalDisplayed(organisations[limit - 1].name);
+				await list.actions.confirmRemoval();
+				const remaining = organisations.slice(0, -1);
+				await list.assertions.isPageDisplayed(remaining);
+				await list.actions.clickAddDetails();
+				const name = 'Replacement Homes';
+				await manager.applicantOrganisationName.assertions.isPageDisplayed();
+				await manager.applicantOrganisationName.actions.enterName(name);
+				await next();
+				await manager.applicantOrganisationAddress.assertions.isPageDisplayed();
+				const address = await manager.applicantOrganisationAddress.address.actions.enterAddress();
+				await next();
+				const restored = [...remaining, { name, address }];
+				await list.assertions.isPageDisplayed(restored);
+				await next();
+				await people.assertions.isPageDisplayed({ optional: true, state: 'withDetails' });
+				await people.assertions.hasContacts(contacts.slice(0, -1), true);
+				await people.actions.clickAddDetails();
+				const form = manager.addApplicantContactDetails;
+				await form.assertions.isPageDisplayed();
+				await form.assertions.hasOrganisationChoices(restored.map((o) => o.name));
+				const replacement = await form.contactDetails.actions.enterGeneratedContactDetails(
+					{ firstName: 'Replacement', lastName: 'Tester' },
+					{ role: 'applicant', number: limit }
+				);
+				await form.actions.selectOrganisation(name);
+				await next();
+				await people.assertions.isPageDisplayed({ optional: true, state: 'withDetails' });
+				await people.assertions.hasContacts(
+					[...contacts.slice(0, -1), { ...replacement, organisationName: name }],
+					true
+				);
+				await next();
+				await manager.common.assertions.verifyPageTitle(SITE_ADDRESS.title);
+				await back();
+				await people.assertions.isPageDisplayed({ optional: true, state: 'withDetails' });
+				await people.assertions.hasContacts(
+					[...contacts.slice(0, -1), { ...replacement, organisationName: name }],
+					true
+				);
+				await back();
+				await list.assertions.isPageDisplayed(restored);
+			}
+		);
+	}
+);
+
+test(
+	'S62A > Same person represents two organisations using separate contact entries',
+	{
+		tag: [
+			'@regression',
+			'@full-regression',
+			'@pre-application',
+			'@manage-multiple-details',
+			'@applicant-organisations',
+			'@organisation-links'
+		]
+	},
+	async ({ page }) => {
+		const person = {
+			firstName: 'Alex',
+			lastName: 'Tester',
+			email: 'alex.tester.applicant1@example.com',
+			telephoneNumber: '07700900123'
+		};
+		const journey = organisationJourney(false, [{ contacts: [person] }, { contacts: [person] }]);
+		const answers = await new CreateCaseUtility(page).createCase(journey);
+		const names = answers.applicantOrganisations?.map((o) => o.name) ?? [];
+		expect(new Set(names).size).toBe(2);
+		const expected = names.map((organisationName) => ({ ...person, organisationName }));
+		expect(answers.applicantContacts).toEqual(expected);
+		const manager = new PageManager(page);
+		await manager.common.actions.clickActionButton('back');
+		const list = manager.checkApplicantContactDetails;
+		await list.assertions.isPageDisplayed({ state: 'withDetails', optional: false });
+		await list.assertions.hasContacts(expected, false);
 	}
 );

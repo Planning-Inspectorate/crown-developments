@@ -1,5 +1,9 @@
 import { expect, type Page } from '@playwright/test';
-import { CheckDetailsComponent, type CheckDetailsPageState } from '../page-components/check-details.component.ts';
+import {
+	DETAIL_LIMITS,
+	CheckDetailsComponent,
+	type CheckDetailsPageState
+} from '../page-components/check-details.component.ts';
 import { CHECK_APPLICANT_CONTACT_DETAILS as labels } from '../page-strings/create-case.strings.ts';
 import { PAGE_TIMEOUTS } from '../page-timeouts/test-timeouts.ts';
 import type { ApplicantContact } from '../types/create-case-answers.type.ts';
@@ -40,8 +44,7 @@ export class CheckApplicantContactDetailsPage {
 			await expect(this.page.locator('main h1')).toHaveText(title, { timeout });
 			if (state === 'withoutDetails') await this.checkDetails.assertions.hasRowCount(0);
 			else await expect(this.page.locator('main tbody tr').first()).toBeVisible();
-			if (state === 'withoutDetails' || (await this.page.locator('main tbody tr').count()) < 10)
-				await expect(this.addButton()).toBeVisible();
+			await this.checkDetails.assertions.hasAddDetailsAvailability(DETAIL_LIMITS.applicantContacts, timeout);
 			const next = this.page.getByRole('button', { name: 'Continue', exact: true });
 			if (optional || state === 'withDetails') await expect(next).toBeVisible();
 			else await expect(next).toHaveCount(0);

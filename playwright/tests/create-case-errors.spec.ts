@@ -1,4 +1,7 @@
-import { multipleOrganisations } from '../fixtures/applicant-organisation-journeys.ts';
+import { DETAIL_LIMITS } from '../page-components/check-details.component.ts';
+import { applicationCreateCaseJourneys } from '../fixtures/application-journeys.ts';
+import { SITE_ADDRESS } from '../page-strings/create-case.strings.ts';
+import { multipleOrganisations, organisationJourney } from '../fixtures/applicant-organisation-journeys.ts';
 import { CreateCaseUtility } from '../page-utilities/create-case.utility.ts';
 import type { ApplicantOrganisation, ApplicantContact } from '../types/create-case-answers.type.ts';
 import { expect, test } from '@playwright/test';
@@ -332,7 +335,17 @@ for (const route of ['council', 'pins', 'no', 'preApplication'] as const) {
 
 test(
 	'S62A > Create case validation > Applicant organisation name, address and contact assignment',
-	{ tag: ['@pre-application', '@validation', '@smoke', '@full-regression', '@regression', '@applicant-organisations'] },
+	{
+		tag: [
+			'@organisation-links',
+			'@pre-application',
+			'@validation',
+			'@smoke',
+			'@full-regression',
+			'@regression',
+			'@applicant-organisations'
+		]
+	},
 	async ({ page }) => {
 		const manager = new PageManager(page);
 		const next = () => manager.common.actions.clickActionButton('continue');
@@ -391,5 +404,107 @@ test(
 				await expect(page.locator('.govuk-error-summary')).toContainText('You must add a contact for ' + saved[1].name);
 		}
 		await manager.common.assertions.verifyPageTitle('What is the site address?');
+	}
+);
+
+test.describe(
+	'S62A > Required organisation contact links',
+	{ tag: ['@full-regression', '@validation', '@applicant-organisations', '@organisation-links'] },
+	() => {
+		for (const scenario of [
+			{
+				name: 'Application requires a contact for the second organisation',
+				mode: 'application',
+				tag: ['@application', '@regression']
+			},
+			{
+				name: 'Two contacts for the first organisation do not cover the second',
+				mode: 'duplicate',
+				tag: ['@pre-application', '@regression']
+			},
+			{
+				name: 'Reassigning the only contact leaves its original organisation uncovered',
+				mode: 'reassign',
+				tag: ['@pre-application']
+			},
+			{
+				name: 'Ten organisations require more than nine contacts',
+				mode: 'maximum',
+				tag: ['@pre-application', '@maximum-entries']
+			}
+		] as const) {
+			test(scenario.name, { tag: [...scenario.tag] }, async ({ page }) => {
+				test.setTimeout(240_000);
+				const manager = new PageManager(page);
+				const list = manager.checkApplicantContactDetails;
+				const form = manager.addApplicantContactDetails;
+				const next = () => manager.common.actions.clickActionButton('continue');
+				const count = scenario.mode === 'maximum' ? DETAIL_LIMITS.applicantOrganisations : 2;
+				const organisations = [{}, ...Array.from({ length: count - 1 }, () => ({}))] as const;
+				const application = applicationCreateCaseJourneys.find(
+					(j) =>
+						j.applicantType === 'organisation' &&
+						j.adviceRequested === 'no' &&
+						j.applicationType === 'planningPermission' &&
+						j.hasAgent === 'no' &&
+						j.hasSecondaryLocalPlanningAuthority === 'no'
+				);
+				const journey = scenario.mode === 'application' ? application : organisationJourney(false, organisations);
+				if (!journey || journey.applicantType !== 'organisation')
+					throw new Error('Missing organisation fixture without an agent');
+				const answers = await new CreateCaseUtility(page).createCase(
+					{ ...journey, applicantOrganisations: organisations },
+					{ stopAt: 'applicantContacts' }
+				);
+				const names = answers.applicantOrganisations?.map((o) => o.name) ?? [];
+				expect(names).toHaveLength(count);
+				const saved: ApplicantContact[] = [];
+				const checkRows = async () => {
+					await list.assertions.isPageDisplayed({ state: 'withDetails', optional: false });
+					await list.assertions.hasContacts(saved, false);
+				};
+				const add = async (organisationName: string) => {
+					await list.actions.clickAddDetails();
+					await form.assertions.isPageDisplayed();
+					await form.assertions.hasOrganisationChoices(names);
+					const contact = await form.contactDetails.actions.enterGeneratedContactDetails(
+						{},
+						{ role: 'applicant', number: saved.length + 1 }
+					);
+					await form.actions.selectOrganisation(organisationName);
+					await next();
+					saved.push({ ...contact, organisationName });
+					await checkRows();
+				};
+				const reassign = async (organisationName: string) => {
+					await list.checkDetails.actions.clickAction('change', 2);
+					await form.assertions.isPageDisplayed();
+					await form.contactDetails.assertions.hasContactDetailsValues(saved[1]);
+					await expect(page.getByRole('radio', { name: saved[1].organisationName, exact: true })).toBeChecked();
+					await form.actions.selectOrganisation(organisationName);
+					await next();
+					saved[1] = { ...saved[1], organisationName };
+					await checkRows();
+				};
+				const missing = names[count - 1];
+				for (const name of names.slice(0, -1)) await add(name);
+				if (scenario.mode === 'duplicate') await add(names[0]);
+				if (scenario.mode === 'reassign') {
+					await add(missing);
+					await reassign(names[0]);
+				}
+				await test.step('Block Continue and identify the organisation without a contact', async () => {
+					await next();
+					await expect(page.locator('.govuk-error-summary')).toContainText('You must add a contact for ' + missing);
+					await checkRows();
+				});
+				await test.step('Correct the association and continue to site address', async () => {
+					if (saved.length === count) await reassign(missing);
+					else await add(missing);
+					await next();
+					await manager.common.assertions.verifyPageTitle(SITE_ADDRESS.title);
+				});
+			});
+		}
 	}
 );

@@ -1,3 +1,4 @@
+import { DETAIL_LIMITS } from '../page-components/check-details.component.ts';
 import { generateOrganisationName } from './generate.utility.ts';
 import { randomInt } from 'node:crypto';
 import { test, type Page } from '@playwright/test';
@@ -104,10 +105,14 @@ export class CreateCaseUtility {
 		journey: CreateCaseJourney,
 		options: CreateCaseUtilityOptions = {}
 	): Promise<CreateCaseCapturedAnswers> {
-		const {
-			fullValidation = true
-			// validateCheckAnswers = true
-		} = options;
+		const { fullValidation = true } = options;
+
+		// TODO: Restore Check your answers validation when the journey reaches that page.
+		if (options.validateCheckAnswers === true) {
+			throw new Error(
+				'Check your answers validation is not yet supported. The create case journey currently stops at the site address page.'
+			);
+		}
 
 		const organisations = (journey.applicantOrganisations ?? []).map((org, i) => ({
 			...org,
@@ -117,10 +122,14 @@ export class CreateCaseUtility {
 			journey.applicantType === 'organisation'
 				? organisations.map((org) => ({ organisationName: org.name, contacts: org.contacts ?? [{}] }))
 				: [{ organisationName: undefined, contacts: journey.applicantContacts ?? [{}] }];
+		if ((journey.agentContacts?.length ?? 0) > DETAIL_LIMITS.agentContacts) throw new Error('Too many agent contacts');
 		if (options.stopAt !== 'applicantType') {
 			if (journey.hasAgent === 'no' && contactGroups.some((group) => !group.contacts.length))
 				throw new Error('Without an agent each applicant requires a contact');
-			if (organisations.length > 10 || contactGroups.reduce((sum, g) => sum + g.contacts.length, 0) > 10)
+			if (
+				organisations.length > DETAIL_LIMITS.applicantOrganisations ||
+				contactGroups.reduce((sum, g) => sum + g.contacts.length, 0) > DETAIL_LIMITS.applicantContacts
+			)
 				throw new Error('Maximum of 10 organisations and 10 applicant contacts per case');
 			if (new Set(organisations.map((o) => o.name)).size !== organisations.length)
 				throw new Error('Use distinct organisation names to select contacts by label');
@@ -407,6 +416,7 @@ export class CreateCaseUtility {
 		const form = this.pageManager.addApplicantContactDetails;
 		await list.assertions.isPageDisplayed({ optional, state: 'withoutDetails', pageValidation });
 		answers.applicantContacts = [];
+		if (options.stopAt === 'applicantContacts') return this.toCapturedAnswers(answers);
 		for (const { organisationName, contacts } of contactGroups) {
 			for (const details of contacts) {
 				await list.actions.clickAddDetails();
@@ -436,7 +446,7 @@ export class CreateCaseUtility {
 		// 	pageValidation
 		// });
 
-		// if (validateCheckAnswers) {
+		// if (options.validateCheckAnswers) {
 		// 	await this.validateCheckAnswers(capturedAnswers);
 		// }
 

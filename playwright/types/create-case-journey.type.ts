@@ -22,8 +22,7 @@ export type ApplicantOrganisationInput = {
 type Applicant =
 	| {
 			applicantType: 'individual';
-			applicantContacts?:
-				readonly [] | readonly [Partial<ContactDetails>] | readonly [Partial<ContactDetails>, Partial<ContactDetails>];
+			applicantContacts?: readonly Partial<ContactDetails>[];
 			applicantOrganisations?: never;
 	  }
 	| {
@@ -42,7 +41,7 @@ type CreateCaseJourneyBase = Applicant & {
 	hasAgent: ApplicantUsingAgentOption;
 	agentOrganisationName?: string;
 	agentOrganisationAddress?: Partial<UkAddress>;
-	agentContacts?: readonly [Partial<ContactDetails>] | readonly [Partial<ContactDetails>, Partial<ContactDetails>];
+	agentContacts?: readonly [Partial<ContactDetails>, ...Partial<ContactDetails>[]];
 	tags: readonly TestTag[];
 };
 
@@ -63,7 +62,7 @@ export type ApplicationCreateCaseJourney = CreateCaseJourneyBase & {
 export type CreateCaseJourney = PreApplicationCreateCaseJourney | ApplicationCreateCaseJourney;
 
 export type CreateCaseUtilityOptions = {
-	stopAt?: 'applicantType';
+	stopAt?: 'applicantType' | 'applicantContacts';
 	fullValidation?: boolean;
 	validateCheckAnswers?: boolean;
 };
