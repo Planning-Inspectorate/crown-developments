@@ -6,141 +6,45 @@ import { CreateCaseUtility, type CreateCaseJourneyName } from '../page-utilities
 import { msLogin } from '../page-utilities/microsoft-login.utility.ts';
 import { type CreateCaseJourney } from '../types/create-case-journey.type.ts';
 
-type JourneyTag = CreateCaseJourney['tags'][number];
-
 const allJourneys: readonly CreateCaseJourney[] = [
 	...preApplicationCreateCaseJourneys,
 	...applicationCreateCaseJourneys
 ];
 
-const VALID_JOURNEY_TAGS: readonly JourneyTag[] = ['smoke', 'regression'];
+// Start each journey with a fresh session.
+test.use({ storageState: undefined });
 
-/**
- * Do not use the globally saved authenticated storage state for this spec.
- *
- * The create-case journey appears to keep form/session state between tests
- * when the same saved auth session is reused.
- *
- * This makes each journey start from a clean browser context and log in fresh.
- */
-test.use({
-	storageState: undefined
-});
-
-/**
- * Local development filters for quickly rerunning specific journeys/tags.
- *
- * Leave both arrays empty to run the full suite.
- *
- * Examples:
- *
- * Run one journey:
- * - Add a single journey name to LOCAL_RUN_JOURNEYS.
- *
- * Run multiple journeys:
- * - Add multiple journey names to LOCAL_RUN_JOURNEYS.
- *
- * Run smoke journeys:
- * - Leave LOCAL_RUN_JOURNEYS empty.
- * - Add 'smoke' to LOCAL_RUN_TAGS.
- *
- * Run regression journeys:
- * - Leave LOCAL_RUN_JOURNEYS empty.
- * - Add 'regression' to LOCAL_RUN_TAGS.
- *
- * Environment variable examples:
- * - JOURNEY_NAMES="Pre-application > Planning permission > No secondary LPA > No agent" npx playwright test
- * - JOURNEY_TAGS="smoke" npx playwright test
- */
+// Leave empty to run all journeys. JOURNEY_NAMES takes precedence.
 const LOCAL_RUN_JOURNEYS: CreateCaseJourneyName[] = [
-	// 'Pre-application > Planning permission > No secondary LPA > No agent',
-	// 'Application > Major > Planning permission > No secondary LPA > No agent'
+	// 'Pre-application > Planning permission > No secondary LPA > No agent'
 ];
 
-const LOCAL_RUN_TAGS: JourneyTag[] = [
-	// 'smoke',
-	// 'regression'
-];
-
-function parseEnvironmentList(value: string | undefined): string[] {
-	if (!value) {
-		return [];
-	}
-
-	return value
-		.split(',')
-		.map((item) => item.trim())
-		.filter(Boolean);
+if (process.env.CI && LOCAL_RUN_JOURNEYS.length > 0) {
+	throw new Error('Clear LOCAL_RUN_JOURNEYS before running in CI.');
 }
 
-function isJourneyName(value: string): value is CreateCaseJourneyName {
-	return allJourneys.some((journey) => journey.name === value);
+const environmentNames = (process.env.JOURNEY_NAMES ?? '')
+	.split(',')
+	.map((name) => name.trim())
+	.filter(Boolean);
+
+const selectedNames = new Set<string>(environmentNames.length ? environmentNames : LOCAL_RUN_JOURNEYS);
+
+const unknownNames = [...selectedNames].filter((name) => !allJourneys.some((journey) => journey.name === name));
+
+if (unknownNames.length) {
+	throw new Error(`Unknown journey name(s): ${unknownNames.join(', ')}`);
 }
 
-function isJourneyTag(value: string): value is JourneyTag {
-	return VALID_JOURNEY_TAGS.includes(value as JourneyTag);
-}
+const journeysToRun = allJourneys.filter((journey) => !selectedNames.size || selectedNames.has(journey.name));
 
-function getEnvironmentJourneyNames(): CreateCaseJourneyName[] {
-	const journeyNames = parseEnvironmentList(process.env.JOURNEY_NAMES);
-
-	const invalidJourneyNames = journeyNames.filter((journeyName) => !isJourneyName(journeyName));
-
-	if (invalidJourneyNames.length > 0) {
-		throw new Error(`Unknown journey name(s): ${invalidJourneyNames.join(', ')}`);
-	}
-
-	return journeyNames.filter(isJourneyName);
-}
-
-function getEnvironmentJourneyTags(): JourneyTag[] {
-	const journeyTags = parseEnvironmentList(process.env.JOURNEY_TAGS);
-
-	const invalidJourneyTags = journeyTags.filter((journeyTag) => !isJourneyTag(journeyTag));
-
-	if (invalidJourneyTags.length > 0) {
-		throw new Error(`Unknown journey tag(s): ${invalidJourneyTags.join(', ')}`);
-	}
-
-	return journeyTags.filter(isJourneyTag);
-}
-
-const ENVIRONMENT_RUN_JOURNEYS = getEnvironmentJourneyNames();
-const ENVIRONMENT_RUN_TAGS = getEnvironmentJourneyTags();
-
-const RUN_JOURNEYS = ENVIRONMENT_RUN_JOURNEYS.length > 0 ? ENVIRONMENT_RUN_JOURNEYS : LOCAL_RUN_JOURNEYS;
-const RUN_TAGS = ENVIRONMENT_RUN_TAGS.length > 0 ? ENVIRONMENT_RUN_TAGS : LOCAL_RUN_TAGS;
-
-/**
- * Prevent accidental commits of local filters.
- * Environment variable filters are allowed in CI.
- */
-if (process.env.CI && (LOCAL_RUN_JOURNEYS.length > 0 || LOCAL_RUN_TAGS.length > 0)) {
-	throw new Error('LOCAL_RUN_JOURNEYS or LOCAL_RUN_TAGS contains values. Clear local filters before running in CI.');
-}
-
-/**
- * Determines whether a journey should run based on
- * journey name filters and tag filters.
- */
-function shouldRunJourney(journey: CreateCaseJourney): boolean {
-	const matchesJourneyName = RUN_JOURNEYS.length === 0 || RUN_JOURNEYS.includes(journey.name as CreateCaseJourneyName);
-	const matchesTag = RUN_TAGS.length === 0 || journey.tags.some((tag) => RUN_TAGS.includes(tag));
-
-	return matchesJourneyName && matchesTag;
-}
-
-/**
- * Final filtered list of journeys to execute.
- */
-const journeysToRun = allJourneys.filter(shouldRunJourney);
-
-if (journeysToRun.length === 0) {
+if (!journeysToRun.length) {
 	throw new Error('No create case journeys matched the current filters.');
 }
 
 test.beforeEach(async ({ page }) => {
 	test.setTimeout(120_000);
+
 	const pageManager = new PageManager(page);
 
 	await pageManager.common.actions.clearBrowserState();
@@ -155,23 +59,42 @@ test.describe('S62A > Create case', () => {
 		test.describe(title, { tag }, () => {
 			for (const journey of journeysToRun.filter((item) => item.variant === variant)) {
 				const tags = journey.tags.map((value) => '@' + value);
-				if (journey.applicantType === 'organisation') tags.push('@applicant-organisations');
+
+				tags.push('@' + journey.applicantType);
+
+				if (journey.adviceRequested === 'pins') {
+					tags.push('@pins-advice');
+				}
+
+				if (journey.applicantType === 'organisation') {
+					tags.push('@applicant-organisations');
+				}
+
 				test(journey.name, { tag: tags }, async ({ page }) => {
 					const answers = await new CreateCaseUtility(page).createCase(journey, {
 						fullValidation: true,
 						validateCheckAnswers: false
 					});
+
 					expect(answers.applicantType).toBe(journey.applicantType);
+
 					if (journey.applicantType === 'organisation') {
 						const names = answers.applicantOrganisations?.map((o) => o.name) ?? [];
+
 						expect(names).toHaveLength(journey.applicantOrganisations.length);
+
 						expect(answers.applicantContacts?.map((c) => c.organisationName)).toEqual(
 							journey.applicantOrganisations.flatMap((o, i) => (o.contacts ?? [{}]).map(() => o.name ?? names[i]))
 						);
-					} else expect(answers.applicantContacts).toHaveLength(journey.applicantContacts?.length ?? 1);
+					} else {
+						expect(answers.applicantContacts).toHaveLength(journey.applicantContacts?.length ?? 1);
+					}
+
 					expect(answers.localPlanningAuthority).toBeTruthy();
+
 					if (journey.hasSecondaryLocalPlanningAuthority === 'yes') {
 						expect(answers.secondaryLocalPlanningAuthority).toBeTruthy();
+
 						expect(answers.secondaryLocalPlanningAuthority).not.toBe(answers.localPlanningAuthority);
 					}
 				});

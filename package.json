@@ -30,14 +30,16 @@
     "prepare": "node .husky/install.mjs",
     "test": "node --test",
     "test-coverage": "node --test --experimental-test-coverage",
-    "test:playwright": "playwright test",
+   "test:playwright": "playwright test",
     "test:playwright:headed": "playwright test --headed",
     "test:playwright:ui": "playwright test --ui",
     "test:playwright:debug": "playwright test --debug",
-    "test:playwright:smoke": "cross-env JOURNEY_TAGS=smoke playwright test",
-    "test:playwright:smoke:headed": "cross-env JOURNEY_TAGS=smoke playwright test --headed",
-    "test:playwright:regression": "cross-env JOURNEY_TAGS=regression playwright test",
-    "test:playwright:regression:headed": "cross-env JOURNEY_TAGS=regression playwright test --headed"
+    "test:playwright:smoke": "playwright test --grep @smoke",
+    "test:playwright:smoke:headed": "playwright test --grep @smoke --headed",
+    "test:playwright:regression": "playwright test --grep @regression",
+    "test:playwright:full-regression": "playwright test --grep @full-regression",
+    "test:playwright:full-regression:headed": "playwright test --grep @full-regression --headed",
+    "test:playwright:regression:headed": "playwright test --grep @regression --headed"
   },
   "dependencies": {
     "@azure/ai-text-analytics": "^5.1.0",
