@@ -1,3 +1,6 @@
+import { multipleOrganisations } from '../fixtures/applicant-organisation-journeys.ts';
+import { CreateCaseUtility } from '../page-utilities/create-case.utility.ts';
+import type { ApplicantOrganisation, ApplicantContact } from '../types/create-case-answers.type.ts';
 import { expect, test } from '@playwright/test';
 import { type ContactDetailsComponent } from '../page-components/contact-details.component.ts';
 import { PageManager } from '../page-objects/page-manager.index.ts';
@@ -57,7 +60,7 @@ async function checkContacts(
 			? await contact.actions.enterContactDetails({
 					firstName: 'Alex',
 					lastName: 'Taylor',
-					email: 'alex.taylor@example.com',
+					email: 'alex.taylor.' + kind + '1@example.com',
 					telephoneNumber: kind === 'agent' ? '07700900123' : ''
 				})
 			: await contact.actions.enterContactDetails({});
@@ -320,3 +323,67 @@ for (const route of ['council', 'pins', 'no', 'preApplication'] as const) {
 		});
 	});
 }
+
+test(
+	'S62A > Create case validation > Applicant organisation name, address and contact assignment',
+	{ tag: ['@pre-application', '@regression', '@applicant-organisations'] },
+	async ({ page }) => {
+		const manager = new PageManager(page);
+		const next = () => manager.common.actions.clickActionButton('continue');
+		await new CreateCaseUtility(page).createCase(multipleOrganisations(), { stopAt: 'applicantType' });
+		await manager.applicantType.actions.selectApplicantType('organisation');
+		await next();
+		const list = manager.checkApplicantOrganisations;
+		const saved: ApplicantOrganisation[] = [];
+		await list.assertions.isPageDisplayed(saved);
+		for (const name of ['Oak Grove Homes', 'Elm Park Developments']) {
+			await list.actions.clickAddDetails();
+			const namePage = manager.applicantOrganisationName;
+			await namePage.assertions.isPageDisplayed();
+			if (!saved.length) {
+				await next();
+				await namePage.assertions.isErrorDisplayed();
+			}
+			await namePage.actions.enterName(name);
+			await next();
+			const addressPage = manager.applicantOrganisationAddress;
+			await addressPage.assertions.isPageDisplayed();
+			if (!saved.length) {
+				await addressPage.address.actions.enterAddress({ postcode: 'LI0 1FM' }, false);
+				await next();
+				await addressPage.address.assertions.isErrorDisplayed('invalidPostcodeFormat');
+			}
+			const address = await addressPage.address.actions.enterAddress({}, false);
+			await next();
+			saved.push({ name, address });
+			await list.assertions.isPageDisplayed(saved);
+		}
+		await next();
+		const people = manager.checkApplicantContactDetails;
+		await people.assertions.isPageDisplayed({ state: 'withoutDetails', optional: false });
+		const contacts: ApplicantContact[] = [];
+		for (const org of saved) {
+			await people.actions.clickAddDetails();
+			const form = manager.addApplicantContactDetails;
+			await form.assertions.isPageDisplayed();
+			await form.assertions.hasOrganisationChoices(saved.map((o) => o.name));
+			const values = await form.contactDetails.actions.enterGeneratedContactDetails(
+				{},
+				{ role: 'applicant', number: contacts.length + 1 }
+			);
+			if (!contacts.length) {
+				await next();
+				await expect(page.locator('.govuk-error-summary')).toContainText('Select an organisation for this contact');
+				await form.contactDetails.assertions.hasContactDetailsValues(values);
+			}
+			await form.actions.selectOrganisation(org.name);
+			await next();
+			contacts.push({ ...values, organisationName: org.name });
+			await people.assertions.hasContacts(contacts, false);
+			await next();
+			if (contacts.length === 1)
+				await expect(page.locator('.govuk-error-summary')).toContainText('You must add a contact for ' + saved[1].name);
+		}
+		await manager.common.assertions.verifyPageTitle('What is the site address?');
+	}
+);

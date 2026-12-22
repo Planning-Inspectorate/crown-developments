@@ -1,6 +1,11 @@
 import type { UkAddress } from './component-types/address.type.ts';
 import type { ContactDetails } from './component-types/contact-details.type.ts';
 
+import type { ApplicantTypeOption } from './create-case-options.types.ts';
+
+export type ApplicantOrganisation = { name: string; address: UkAddress };
+export type ApplicantContact = ContactDetails & { organisationName?: string };
+
 export type CreateCaseCapturedAnswers = {
 	journeyName: string;
 	applicationStage: string;
@@ -16,7 +21,8 @@ export type CreateCaseCapturedAnswers = {
 	hasAgent: string;
 	agentOrganisationName?: string;
 	agentOrganisationAddress?: UkAddress;
-	applicantType?: 'individual';
-	applicantContacts?: ContactDetails[];
+	applicantType?: ApplicantTypeOption;
+	applicantOrganisations?: ApplicantOrganisation[];
+	applicantContacts?: ApplicantContact[];
 	agentContacts?: ContactDetails[];
 };

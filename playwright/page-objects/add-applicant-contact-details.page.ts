@@ -1,4 +1,4 @@
-import { type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 import { ContactDetailsComponent } from '../page-components/contact-details.component.ts';
 import { ADD_APPLICANT_CONTACT_DETAILS } from '../page-strings/create-case.strings.ts';
@@ -8,7 +8,9 @@ import { type PageDisplayOptions } from '../types/page-options.type.ts';
 export class AddApplicantContactDetailsPage {
 	public readonly contactDetails: ContactDetailsComponent;
 
+	private readonly page: Page;
 	constructor(page: Page) {
+		this.page = page;
 		this.contactDetails = new ContactDetailsComponent(
 			page,
 			{
@@ -26,7 +28,22 @@ export class AddApplicantContactDetailsPage {
 		);
 	}
 
+	public readonly actions = {
+		selectOrganisation: async (name: string) => {
+			const radio = this.page.getByRole('radio', { name, exact: true });
+			await radio.check();
+			await expect(radio).toBeChecked();
+		}
+	};
 	public readonly assertions = {
+		hasOrganisationChoices: async (names: readonly string[]) => {
+			const main = this.page.getByRole('main');
+			await expect(main.getByRole('radio')).toHaveCount(names.length > 1 ? names.length : 0);
+			if (names.length > 1) {
+				await expect(main.getByText('Which organisation is this contact for?', { exact: true })).toBeVisible();
+				for (const name of names) await expect(main.getByRole('radio', { name, exact: true })).toBeVisible();
+			}
+		},
 		isPageDisplayed: async (options: PageDisplayOptions = {}) => {
 			await this.contactDetails.assertions.isPageDisplayed({
 				expectedTitle: ADD_APPLICANT_CONTACT_DETAILS.title,

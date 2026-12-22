@@ -1,3 +1,4 @@
+import { generateOrganisationName } from './generate.utility.ts';
 import { randomInt } from 'node:crypto';
 import { test, type Page } from '@playwright/test';
 
@@ -14,8 +15,12 @@ import {
 	APPLICATION_TYPE,
 	SECONDARY_LOCAL_PLANNING_AUTHORITY
 } from '../page-strings/create-case.strings.ts';
-import { type CreateCaseJourney, type CreateCaseUtilityOptions } from '../types/create-case-journey.type.ts';
-import type { CreateCaseCapturedAnswers } from '../types/create-case-answers.type.ts';
+import {
+	type ApplicantOrganisationInput,
+	type CreateCaseJourney,
+	type CreateCaseUtilityOptions
+} from '../types/create-case-journey.type.ts';
+import type { ApplicantOrganisation, CreateCaseCapturedAnswers } from '../types/create-case-answers.type.ts';
 import type { PageValidation } from '../types/page-options.type.ts';
 
 export type CreateCaseJourneyName =
@@ -104,8 +109,22 @@ export class CreateCaseUtility {
 			// validateCheckAnswers = true
 		} = options;
 
-		if (options.stopAt !== 'applicantType' && journey.hasAgent === 'no' && journey.applicantContacts?.length === 0)
-			throw new Error('An individual applicant without an agent requires a contact');
+		const organisations = (journey.applicantOrganisations ?? []).map((org, i) => ({
+			...org,
+			name: org.name ?? generateOrganisationName(i + 1)
+		}));
+		const contactGroups =
+			journey.applicantType === 'organisation'
+				? organisations.map((org) => ({ organisationName: org.name, contacts: org.contacts ?? [{}] }))
+				: [{ organisationName: undefined, contacts: journey.applicantContacts ?? [{}] }];
+		if (options.stopAt !== 'applicantType') {
+			if (journey.hasAgent === 'no' && contactGroups.some((group) => !group.contacts.length))
+				throw new Error('Without an agent each applicant requires a contact');
+			if (organisations.length > 10 || contactGroups.reduce((sum, g) => sum + g.contacts.length, 0) > 10)
+				throw new Error('Maximum of 10 organisations and 10 applicant contacts per case');
+			if (new Set(organisations.map((o) => o.name)).size !== organisations.length)
+				throw new Error('Use distinct organisation names to select contacts by label');
+		}
 		const pageValidation: PageValidation = fullValidation ? 'fullValidation' : 'basicValidation';
 
 		const answers: Partial<CreateCaseCapturedAnswers> = {
@@ -237,7 +256,8 @@ export class CreateCaseUtility {
 
 		answers.lpaContactDetails =
 			await this.pageManager.lpaContactDetail.contactDetails.actions.enterGeneratedContactDetails(
-				journey.lpaContactDetails
+				journey.lpaContactDetails,
+				{ role: 'lpa', number: 1 }
 			);
 
 		await this.pageManager.lpaContactDetail.contactDetails.assertions.hasContactDetailsValues(
@@ -296,7 +316,8 @@ export class CreateCaseUtility {
 
 			answers.secondaryLpaContactDetails =
 				await this.pageManager.lpaContactDetail.secondaryContactDetails.actions.enterGeneratedContactDetails(
-					journey.secondaryLpaContactDetails
+					journey.secondaryLpaContactDetails,
+					{ role: 'secondarylpa', number: 1 }
 				);
 
 			await this.pageManager.lpaContactDetail.secondaryContactDetails.assertions.hasContactDetailsValues(
@@ -322,7 +343,7 @@ export class CreateCaseUtility {
 			});
 
 			answers.agentOrganisationName = await this.pageManager.agentOrganisationName.actions.enterAgentOrganisationName(
-				journey.agentOrganisationName
+				journey.agentOrganisationName ?? generateOrganisationName(1)
 			);
 
 			await this.pageManager.agentOrganisationName.assertions.hasAgentOrganisationNameValue(
@@ -358,7 +379,10 @@ export class CreateCaseUtility {
 			for (const details of journey.agentContacts ?? [{}]) {
 				await list.actions.clickAddDetails();
 				await form.assertions.isPageDisplayed({ pageValidation });
-				const contact = await form.contactDetails.actions.enterGeneratedContactDetails(details);
+				const contact = await form.contactDetails.actions.enterGeneratedContactDetails(details, {
+					role: 'agent',
+					number: answers.agentContacts.length + 1
+				});
 				await form.contactDetails.assertions.hasContactDetailsValues(contact);
 				await this.clickContinue();
 				answers.agentContacts.push(contact);
@@ -376,20 +400,29 @@ export class CreateCaseUtility {
 		answers.applicantType = journey.applicantType;
 		await this.clickContinue();
 
+		if (journey.applicantType === 'organisation')
+			answers.applicantOrganisations = await this.addApplicantOrganisations(organisations, pageValidation);
 		const optional = journey.hasAgent === 'yes';
 		const list = this.pageManager.checkApplicantContactDetails;
 		const form = this.pageManager.addApplicantContactDetails;
 		await list.assertions.isPageDisplayed({ optional, state: 'withoutDetails', pageValidation });
 		answers.applicantContacts = [];
-		for (const details of journey.applicantContacts ?? [{}]) {
-			await list.actions.clickAddDetails();
-			await form.assertions.isPageDisplayed({ pageValidation });
-			const contact = await form.contactDetails.actions.enterGeneratedContactDetails(details);
-			await form.contactDetails.assertions.hasContactDetailsValues(contact);
-			await this.clickContinue();
-			answers.applicantContacts.push(contact);
-			await list.assertions.isPageDisplayed({ optional, state: 'withDetails', pageValidation });
-			await list.assertions.hasContacts(answers.applicantContacts, optional);
+		for (const { organisationName, contacts } of contactGroups) {
+			for (const details of contacts) {
+				await list.actions.clickAddDetails();
+				await form.assertions.isPageDisplayed({ pageValidation });
+				await form.assertions.hasOrganisationChoices(organisations.map((o) => o.name));
+				const contact = await form.contactDetails.actions.enterGeneratedContactDetails(details, {
+					role: 'applicant',
+					number: answers.applicantContacts.length + 1
+				});
+				await form.contactDetails.assertions.hasContactDetailsValues(contact);
+				if (organisationName && organisations.length > 1) await form.actions.selectOrganisation(organisationName);
+				await this.clickContinue();
+				answers.applicantContacts.push({ ...contact, organisationName });
+				await list.assertions.isPageDisplayed({ optional, state: 'withDetails', pageValidation });
+				await list.assertions.hasContacts(answers.applicantContacts, optional);
+			}
 		}
 		await this.clickContinue();
 		await this.pageManager.common.assertions.verifyPageTitle(SITE_ADDRESS.title);
@@ -408,6 +441,31 @@ export class CreateCaseUtility {
 		// }
 
 		return capturedAnswers;
+	}
+
+	private async addApplicantOrganisations(
+		inputs: readonly (ApplicantOrganisationInput & { name: string })[],
+		pageValidation: PageValidation
+	): Promise<ApplicantOrganisation[]> {
+		const saved: ApplicantOrganisation[] = [];
+		const list = this.pageManager.checkApplicantOrganisations;
+		const namePage = this.pageManager.applicantOrganisationName;
+		const addressPage = this.pageManager.applicantOrganisationAddress;
+		await list.assertions.isPageDisplayed(saved, { pageValidation });
+		for (const input of inputs) {
+			await list.actions.clickAddDetails();
+			await namePage.assertions.isPageDisplayed({ pageValidation });
+			await namePage.actions.enterName(input.name);
+			await this.clickContinue();
+			await addressPage.assertions.isPageDisplayed({ pageValidation });
+			const address = await addressPage.address.actions.enterAddress(input.address, input.address === undefined);
+			await addressPage.address.assertions.hasAddressValues(address);
+			await this.clickContinue();
+			saved.push({ name: input.name, address });
+			await list.assertions.isPageDisplayed(saved, { pageValidation });
+		}
+		await this.clickContinue();
+		return saved;
 	}
 
 	private toCapturedAnswers(answers: Partial<CreateCaseCapturedAnswers>): CreateCaseCapturedAnswers {
@@ -455,6 +513,7 @@ export class CreateCaseUtility {
 			agentOrganisationName: answers.agentOrganisationName,
 			agentOrganisationAddress: answers.agentOrganisationAddress,
 			applicantType: answers.applicantType,
+			applicantOrganisations: answers.applicantOrganisations,
 			applicantContacts: answers.applicantContacts,
 			agentContacts: answers.agentContacts
 		};
