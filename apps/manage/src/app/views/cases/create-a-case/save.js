@@ -17,7 +17,7 @@ import { AUDIT_ACTIONS } from '@pins/crowndev-lib/audit/index.ts';
 import { retryGrantPermissions } from '#util/sharepoint.js';
 import { CASE_DATA_MODEL } from '@pins/crowndev-lib/util/types.ts';
 import { getAnswers } from '@pins/crowndev-lib/util/answers.ts';
-import { collectNewCrownAddressEvents, publishAddressCreates } from '../../../../service/messaging/address-events.ts';
+import { collectNewCrownAddressEvents } from '../../../../service/messaging/address-events.ts';
 import { crownDevelopmentOdwInclude } from '../../../../service/messaging/mappers/crown-development.mapper.ts';
 
 /**
@@ -107,12 +107,7 @@ export function buildSaveController(service) {
 		if (!id) {
 			throw new Error('Failed to create case');
 		}
-
-		await publishAddressCreates(odwPublisher, collectNewCrownAddressEvents([], createdCases));
-
-		for (const createdCase of createdCases) {
-			await odwPublisher.publish('crown-development', createdCase, 'create');
-		}
+		const odwPublished = publishCreatedCases(odwPublisher, createdCases);
 
 		// Record case creation after the transaction has committed.
 		// record() is fire-and-forget, so an audit failure won't affect the created case.
@@ -165,6 +160,8 @@ export function buildSaveController(service) {
 		});
 
 		res.redirect(`${req.baseUrl}/success`);
+
+		await odwPublished;
 	};
 }
 
@@ -697,4 +694,13 @@ async function getNotificationData(service, reference, answers) {
 	}
 
 	return await createCaseSharePointActions(service, caseReferenceToFolderName(reference), answers);
+}
+
+async function publishCreatedCases(odwPublisher, createdCases) {
+	await Promise.all(
+		collectNewCrownAddressEvents([], createdCases).map((event) => odwPublisher.publish('address', event, 'create'))
+	);
+	await Promise.all(
+		createdCases.map((createdCase) => odwPublisher.publish('crown-development', createdCase, 'create'))
+	);
 }
