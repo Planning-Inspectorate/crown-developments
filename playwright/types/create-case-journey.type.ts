@@ -21,7 +21,7 @@ type CreateCaseJourneyBase = {
 	hasAgent: ApplicantUsingAgentOption;
 	agentOrganisationName?: string;
 	agentOrganisationAddress?: Partial<UkAddress>;
-	agentContactDetails?: Partial<ContactDetails>;
+	agentContacts?: readonly [Partial<ContactDetails>] | readonly [Partial<ContactDetails>, Partial<ContactDetails>];
 	tags: readonly TestTag[];
 };
 

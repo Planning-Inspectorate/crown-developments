@@ -6,6 +6,8 @@ import { CheckDetailsComponent, type CheckDetailsPageState } from '../page-compo
 import { CHECK_AGENT_CONTACT_DETAILS } from '../page-strings/create-case.strings.ts';
 import { type PageDisplayOptions } from '../types/page-options.type.ts';
 
+import type { ContactDetails } from '../types/component-types/contact-details.type.ts';
+
 const DEFAULT_TIMEOUT = PAGE_TIMEOUTS.pages.checkAgentContactDetails;
 
 type CheckAgentContactDetailsPageOptions = PageDisplayOptions & {
@@ -41,6 +43,20 @@ export class CheckAgentContactDetailsPage {
 	};
 
 	public readonly assertions = {
+		hasContacts: async (contacts: readonly ContactDetails[]) => {
+			await this.checkDetails.assertions.hasRowCount(contacts.length);
+			for (const [index, contact] of contacts.entries()) {
+				await this.checkDetails.assertions.hasRowValues(
+					[contact.firstName, contact.lastName, contact.email, contact.telephoneNumber],
+					'exists',
+					index + 1
+				);
+			}
+			await this.checkDetails.assertions.hasRowActions({ expectRemove: contacts.length > 1 });
+			if (contacts.length === 1)
+				await expect(this.page.locator('main tbody').getByRole('link', { name: /Remove/i })).toHaveCount(0);
+			return this.assertions;
+		},
 		/**
 		 * Verifies the Check agent contact details page is displayed.
 		 * Supports both empty and populated contact details states.
