@@ -13,6 +13,9 @@ import { RadioGroupComponent } from '../page-components/radio-group.component.ts
 import { HeaderUtility } from '../page-utilities/header.utility.ts';
 
 import { AdviceRequestedPage } from './advice-requested.page.ts';
+import { ApplicantTypePage } from './applicant-organisation-or-individual.page.ts';
+import { AddApplicantContactDetailsPage } from './add-applicant-contact-details.page.ts';
+import { CheckApplicantContactDetailsPage } from './applicant-contact-details.page.ts';
 import { AddAgentContactDetailsPage } from './add-agent-contact-details.page.ts';
 import { AgentOrganisationAddressPage } from './agent-organisation-address.page.ts';
 import { AgentOrganisationNamePage } from './agent-organisation-name.page.ts';
@@ -41,6 +44,9 @@ export class PageManager {
 	public readonly header: HeaderUtility;
 
 	public readonly adviceRequested: AdviceRequestedPage;
+	public readonly applicantType: ApplicantTypePage;
+	public readonly addApplicantContactDetails: AddApplicantContactDetailsPage;
+	public readonly checkApplicantContactDetails: CheckApplicantContactDetailsPage;
 	public readonly addAgentContactDetails: AddAgentContactDetailsPage;
 	public readonly agentOrganisationAddress: AgentOrganisationAddressPage;
 	public readonly agentOrganisationName: AgentOrganisationNamePage;
@@ -69,6 +75,9 @@ export class PageManager {
 		this.header = new HeaderUtility(page);
 
 		this.adviceRequested = new AdviceRequestedPage(page);
+		this.applicantType = new ApplicantTypePage(page);
+		this.addApplicantContactDetails = new AddApplicantContactDetailsPage(page);
+		this.checkApplicantContactDetails = new CheckApplicantContactDetailsPage(page);
 		this.addAgentContactDetails = new AddAgentContactDetailsPage(page);
 		this.agentOrganisationAddress = new AgentOrganisationAddressPage(page);
 		this.agentOrganisationName = new AgentOrganisationNamePage(page);

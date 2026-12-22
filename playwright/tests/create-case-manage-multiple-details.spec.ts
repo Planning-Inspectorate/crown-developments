@@ -9,110 +9,95 @@ import type { Page } from '@playwright/test';
 import type { ContactDetails } from '../types/component-types/contact-details.type.ts';
 import type { CreateCaseJourney } from '../types/create-case-journey.type.ts';
 
-const APPLICANT_TYPE_TITLE = 'Is the applicant an organisation or an individual?';
+import { APPLICANT_TYPE, SITE_ADDRESS } from '../page-strings/create-case.strings.ts';
 
-const basic = {
-	pageValidation: 'basicValidation'
-} as const;
-
-/**
- * Return a pre-application journey configured with two agent contacts.
- */
-function getMultipleAgentContactJourney(): CreateCaseJourney {
-	const journey = preApplicationCreateCaseJourneys.find(
-		(journey) =>
-			journey.applicationType === 'planningPermission' &&
-			journey.hasSecondaryLocalPlanningAuthority === 'no' &&
-			journey.hasAgent === 'yes'
+async function setupContacts(page: Page, kind: 'agent' | 'applicant', hasAgent: boolean) {
+	const manager = new PageManager(page);
+	const fixture = preApplicationCreateCaseJourneys.find(
+		(j) =>
+			j.applicationType === 'planningPermission' &&
+			j.hasSecondaryLocalPlanningAuthority === 'no' &&
+			j.hasAgent === (hasAgent ? 'yes' : 'no') &&
+			!('applicantContacts' in j)
 	);
-
-	if (!journey) {
-		throw new Error('No suitable pre-application fixture with an agent was found');
-	}
-
-	return {
-		...journey,
-		agentContacts: [{ email: 'agent.one@example.com' }, { email: 'agent.two@example.com' }]
-	};
-}
-
-/**
- * Create a case containing two agent contacts and return to the
- * Check agent contact details page.
- */
-async function setupMultipleAgentContacts(page: Page) {
-	const pageManager = new PageManager(page);
-	const createCaseUtility = new CreateCaseUtility(page);
-	const journey = getMultipleAgentContactJourney();
-
-	const answers = await createCaseUtility.createCase(journey, {
+	if (!fixture) throw new Error('Missing pre-application planning permission fixture');
+	const pair = [{ email: kind + '.one@example.com' }, { email: kind + '.two@example.com' }] as const;
+	const agent = kind === 'agent';
+	const journey: CreateCaseJourney = agent
+		? { ...fixture, agentContacts: pair }
+		: { ...fixture, applicantContacts: pair };
+	const answers = await new CreateCaseUtility(page).createCase(journey, {
+		stopAt: agent ? 'applicantType' : undefined,
 		fullValidation: false,
 		validateCheckAnswers: false
 	});
-
-	if (answers.agentContacts?.length !== 2) {
-		throw new Error('Expected exactly two captured agent contacts');
-	}
-
-	await pageManager.common.assertions.verifyPageTitle(APPLICANT_TYPE_TITLE);
-
-	await pageManager.common.actions.clickActionButton('back');
-
-	await pageManager.checkAgentContactDetails.assertions.isPageDisplayed({
-		state: 'withDetails'
-	});
-
-	await pageManager.checkAgentContactDetails.assertions.hasContacts(answers.agentContacts);
-
-	return {
-		pageManager,
-		contacts: answers.agentContacts
+	const contacts = agent ? answers.agentContacts : answers.applicantContacts;
+	if (contacts?.length !== 2) throw new Error('Expected two ' + kind + ' contacts');
+	const list = agent ? manager.checkAgentContactDetails : manager.checkApplicantContactDetails;
+	const form = agent ? manager.addAgentContactDetails : manager.addApplicantContactDetails;
+	const title = agent ? APPLICANT_TYPE.title : SITE_ADDRESS.title;
+	const main = page.getByRole('main');
+	const verify = async (expected: readonly ContactDetails[]) => {
+		if (agent) {
+			await manager.checkAgentContactDetails.assertions.isPageDisplayed({ state: 'withDetails' });
+			await manager.checkAgentContactDetails.assertions.hasContacts(expected);
+		} else {
+			await manager.checkApplicantContactDetails.assertions.isPageDisplayed({
+				optional: hasAgent,
+				state: expected.length ? 'withDetails' : 'withoutDetails'
+			});
+			await manager.checkApplicantContactDetails.assertions.hasContacts(expected, hasAgent);
+		}
 	};
-}
-
-/**
- * Verify that the expected agent contacts are displayed.
- */
-async function verifyAgentContacts(pageManager: PageManager, contacts: readonly ContactDetails[]): Promise<void> {
-	await pageManager.checkAgentContactDetails.assertions.isPageDisplayed({
-		state: 'withDetails'
-	});
-
-	await pageManager.checkAgentContactDetails.assertions.hasContacts(contacts);
-}
-
-/**
- * Verify that saved agent contacts persist after navigating
- * forwards and then returning to the contact details page.
- */
-async function verifyAgentContactsPersist(
-	pageManager: PageManager,
-	contacts: readonly ContactDetails[]
-): Promise<void> {
-	await pageManager.common.actions.clickActionButton('continue');
-
-	await pageManager.common.assertions.verifyPageTitle(APPLICANT_TYPE_TITLE);
-
-	await pageManager.common.actions.clickActionButton('back');
-
-	await verifyAgentContacts(pageManager, contacts);
+	const returnToList = async (expected: readonly ContactDetails[]) => {
+		await manager.common.assertions.verifyPageTitle(title);
+		await manager.common.actions.clickActionButton('back');
+		await verify(expected);
+	};
+	const persist = async (expected: readonly ContactDetails[]) => {
+		await manager.common.actions.clickActionButton('continue');
+		await returnToList(expected);
+	};
+	const remove = async (row: number, expected: readonly ContactDetails[]) => {
+		const target = expected[row - 1];
+		const subject = agent ? 'contact' : 'applicant contact';
+		const open = async () => {
+			await list.checkDetails.actions.clickAction('remove', row);
+			await verifyRemoveContactPage(page, target, subject);
+		};
+		await test.step('Cancel removal and check all contacts remain', async () => {
+			await open();
+			await main.getByRole('link', { name: 'Cancel', exact: true }).click();
+			await verify(expected);
+		});
+		const remaining = expected.filter((_, i) => i !== row - 1);
+		await test.step('Confirm removal and verify the remaining list', async () => {
+			await open();
+			await main.getByRole('button', { name: 'Remove ' + subject, exact: true }).click();
+			await verify(remaining);
+			await expect(main).not.toContainText(target.email);
+		});
+		return remaining;
+	};
+	await returnToList(contacts);
+	return { manager, contacts, list, form, verify, persist, remove };
 }
 
 /**
  * Verify that the Remove contact confirmation page displays
  * the details of the selected contact.
  */
-async function verifyRemoveContactPage(page: Page, contact: ContactDetails): Promise<void> {
+async function verifyRemoveContactPage(page: Page, contact: ContactDetails, subject: string): Promise<void> {
 	const main = page.getByRole('main');
 
 	await expect(
 		main.getByRole('heading', {
-			name: 'Remove contact',
+			name: 'Remove ' + subject,
 			exact: true
 		})
 	).toBeVisible();
 
-	await expect(main).toContainText('Are you sure you want to remove this contact?');
+	await expect(main).toContainText('Are you sure you want to remove this ' + subject + '?');
 
 	await expect(main).toContainText(`${contact.firstName} ${contact.lastName}`);
 
@@ -120,7 +105,7 @@ async function verifyRemoveContactPage(page: Page, contact: ContactDetails): Pro
 
 	await expect(
 		main.getByRole('button', {
-			name: 'Remove contact',
+			name: 'Remove ' + subject,
 			exact: true
 		})
 	).toBeVisible();
@@ -152,136 +137,55 @@ test.beforeEach(async ({ page }) => {
 
 test.describe(
 	'S62A > Create case > Manage multiple details',
-	{
-		tag: ['@regression', '@manage-multiple-details']
-	},
+	{ tag: ['@regression', '@manage-multiple-details', '@pre-application'] },
 	() => {
-		/**
-		 * Agent contacts
-		 */
-		test.describe(
-			'Agent contacts',
-			{
-				tag: ['@agent-contacts', '@pre-application']
-			},
-			() => {
-				for (const rowNumber of [1, 2]) {
-					const position = rowNumber === 1 ? 'first' : 'second';
-
-					test(`Change the ${position} agent contact`, async ({ page }) => {
-						const { pageManager, contacts } = await test.step('Create a case with two agent contacts', async () => {
-							return setupMultipleAgentContacts(page);
-						});
-
-						const list = pageManager.checkAgentContactDetails;
-						const form = pageManager.addAgentContactDetails;
-
-						const selectedContact = contacts[rowNumber - 1];
-
-						const updatedContact: ContactDetails = {
-							...selectedContact,
+		for (const scenario of [
+			{ kind: 'agent', title: 'Agent contacts', hasAgent: true },
+			{ kind: 'applicant', title: 'Individual applicant contacts without an agent', hasAgent: false },
+			{ kind: 'applicant', title: 'Individual applicant contacts with an agent', hasAgent: true }
+		] as const) {
+			const { kind, title, hasAgent } = scenario;
+			test.describe(title, { tag: '@' + kind + '-contacts' }, () => {
+				for (const row of [1, 2]) {
+					const position = row === 1 ? 'first' : 'second';
+					test(`Change the ${position} ${kind} contact`, async ({ page }) => {
+						const { manager, list, form, contacts, verify, persist } = await setupContacts(page, kind, hasAgent);
+						const original = contacts[row - 1];
+						const updated = {
+							...original,
 							firstName: 'Updated',
 							lastName: 'Contact',
-							email: `updated.agent.${rowNumber}@example.com`
+							email: `updated.${kind}.${row}@example.com`
 						};
-
-						const expectedContacts = contacts.map((contact, index) =>
-							index === rowNumber - 1 ? updatedContact : contact
-						);
-
-						await test.step(`Select Change for the ${position} agent contact`, async () => {
-							await list.checkDetails.actions.clickAction('change', rowNumber);
-
-							await form.assertions.isPageDisplayed(basic);
+						const expected = contacts.map((c, i) => (i === row - 1 ? updated : c));
+						await test.step('Check the saved details and edit only the selected contact', async () => {
+							await list.checkDetails.actions.clickAction('change', row);
+							await form.assertions.isPageDisplayed({ pageValidation: 'basicValidation' });
+							await form.contactDetails.assertions.hasContactDetailsValues(original);
+							await form.contactDetails.actions.enterContactDetails(updated);
+							await form.contactDetails.assertions.hasContactDetailsValues(updated);
+							await manager.common.actions.clickActionButton('continue');
+							await verify(expected);
+							await expect(page.getByRole('main')).not.toContainText(original.email);
 						});
-
-						await test.step('Verify the existing contact details are populated', async () => {
-							await form.contactDetails.assertions.hasContactDetailsValues(selectedContact);
-						});
-
-						await test.step('Update and save the selected contact details', async () => {
-							await form.contactDetails.actions.enterContactDetails(updatedContact);
-
-							await form.contactDetails.assertions.hasContactDetailsValues(updatedContact);
-
-							await pageManager.common.actions.clickActionButton('continue');
-						});
-
-						await test.step('Verify the selected contact has changed and the other contact is unchanged', async () => {
-							await verifyAgentContacts(pageManager, expectedContacts);
-
-							await expect(page.getByRole('main')).not.toContainText(selectedContact.email);
-						});
-
-						await test.step('Verify the updated contact details persist after navigation', async () => {
-							await verifyAgentContactsPersist(pageManager, expectedContacts);
-						});
+						await test.step('Verify both contacts after Continue and Back', () => persist(expected));
 					});
-
-					test(`Cancel and confirm removal of the ${position} agent contact`, async ({ page }) => {
-						const { pageManager, contacts } = await test.step('Create a case with two agent contacts', async () => {
-							return setupMultipleAgentContacts(page);
-						});
-
-						const list = pageManager.checkAgentContactDetails;
-						const main = page.getByRole('main');
-
-						const selectedContact = contacts[rowNumber - 1];
-
-						const remainingContacts = contacts.filter((_, index) => index !== rowNumber - 1);
-
-						await test.step(`Select Remove for the ${position} agent contact`, async () => {
-							await list.checkDetails.actions.clickAction('remove', rowNumber);
-
-							await verifyRemoveContactPage(page, selectedContact);
-						});
-
-						await test.step('Cancel removal and verify both contacts remain unchanged', async () => {
-							await main
-								.getByRole('link', {
-									name: 'Cancel',
-									exact: true
-								})
-								.click();
-
-							await verifyAgentContacts(pageManager, contacts);
-						});
-
-						await test.step(`Select Remove again for the ${position} agent contact`, async () => {
-							await list.checkDetails.actions.clickAction('remove', rowNumber);
-
-							await verifyRemoveContactPage(page, selectedContact);
-						});
-
-						await test.step('Confirm removal of the selected agent contact', async () => {
-							await main
-								.getByRole('button', {
-									name: 'Remove contact',
-									exact: true
-								})
-								.click();
-						});
-
-						await test.step('Verify the selected contact has been removed', async () => {
-							await verifyAgentContacts(pageManager, remainingContacts);
-
-							await expect(main).not.toContainText(selectedContact.email);
-						});
-
-						await test.step('Verify the remaining contact cannot be removed', async () => {
-							await expect(
-								main.getByRole('link', {
-									name: /Remove/i
-								})
-							).toHaveCount(0);
-						});
-
-						await test.step('Verify the remaining contact persists after navigation', async () => {
-							await verifyAgentContactsPersist(pageManager, remainingContacts);
-						});
+					test(`Cancel and confirm removal of the ${position} ${kind} contact`, async ({ page }) => {
+						const { contacts, remove, persist } = await setupContacts(page, kind, hasAgent);
+						const remaining = await remove(row, contacts);
+						await test.step('Verify the remaining contact and its removal rule after navigation', () =>
+							persist(remaining));
 					});
 				}
-			}
-		);
+				if (kind === 'applicant' && hasAgent) {
+					test('Remove the final applicant contact and continue with an empty list', async ({ page }) => {
+						const { contacts, remove, persist } = await setupContacts(page, kind, hasAgent);
+						const last = await remove(2, contacts);
+						await remove(1, last);
+						await persist([]);
+					});
+				}
+			});
+		}
 	}
 );

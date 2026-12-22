@@ -6,6 +6,7 @@ import { preApplicationCreateCaseJourneys } from '../fixtures/pre-application-jo
 
 import { PageManager } from '../page-objects/page-manager.index.ts';
 import {
+	SITE_ADDRESS,
 	ADVICE_REQUESTED,
 	APPLICANT_USING_AGENT,
 	APPLICATION_CLASSIFICATION,
@@ -103,6 +104,8 @@ export class CreateCaseUtility {
 			// validateCheckAnswers = true
 		} = options;
 
+		if (options.stopAt !== 'applicantType' && journey.hasAgent === 'no' && journey.applicantContacts?.length === 0)
+			throw new Error('An individual applicant without an agent requires a contact');
 		const pageValidation: PageValidation = fullValidation ? 'fullValidation' : 'basicValidation';
 
 		const answers: Partial<CreateCaseCapturedAnswers> = {
@@ -365,12 +368,32 @@ export class CreateCaseUtility {
 			await this.clickContinue();
 		}
 
-		// Is the applicant an organisation or an individual?
-		// Check applicant contact details
-		// Check applicant organisation details
+		const type = this.pageManager.applicantType;
+		await type.assertions.isPageDisplayed({ pageValidation });
+		if (options.stopAt === 'applicantType') return this.toCapturedAnswers(answers);
+		await type.actions.selectApplicantType(journey.applicantType);
+		await type.assertions.hasSelectedRadioButton(journey.applicantType);
+		answers.applicantType = journey.applicantType;
+		await this.clickContinue();
 
-		// What is the name of the applicant organisation?
-		// What is the address of the applicant organisation?
+		const optional = journey.hasAgent === 'yes';
+		const list = this.pageManager.checkApplicantContactDetails;
+		const form = this.pageManager.addApplicantContactDetails;
+		await list.assertions.isPageDisplayed({ optional, state: 'withoutDetails', pageValidation });
+		answers.applicantContacts = [];
+		for (const details of journey.applicantContacts ?? [{}]) {
+			await list.actions.clickAddDetails();
+			await form.assertions.isPageDisplayed({ pageValidation });
+			const contact = await form.contactDetails.actions.enterGeneratedContactDetails(details);
+			await form.contactDetails.assertions.hasContactDetailsValues(contact);
+			await this.clickContinue();
+			answers.applicantContacts.push(contact);
+			await list.assertions.isPageDisplayed({ optional, state: 'withDetails', pageValidation });
+			await list.assertions.hasContacts(answers.applicantContacts, optional);
+		}
+		await this.clickContinue();
+		await this.pageManager.common.assertions.verifyPageTitle(SITE_ADDRESS.title);
+		await this.pageManager.common.assertions.verifyPageURL(SITE_ADDRESS.url);
 
 		const capturedAnswers = this.toCapturedAnswers(answers);
 
@@ -431,6 +454,8 @@ export class CreateCaseUtility {
 			hasAgent: answers.hasAgent,
 			agentOrganisationName: answers.agentOrganisationName,
 			agentOrganisationAddress: answers.agentOrganisationAddress,
+			applicantType: answers.applicantType,
+			applicantContacts: answers.applicantContacts,
 			agentContacts: answers.agentContacts
 		};
 	}

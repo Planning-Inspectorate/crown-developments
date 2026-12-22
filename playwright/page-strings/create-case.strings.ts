@@ -189,3 +189,27 @@ export const CHECK_AGENT_CONTACT_DETAILS = {
 		continue: 'Continue'
 	}
 } as const;
+
+export const APPLICANT_TYPE = {
+	title: 'Is the applicant an organisation or an individual?',
+	url: 'questions/applicant-type',
+	error: 'Select whether the applicant is an organisation or an individual',
+	errorHref: '#applicantType',
+	inlineErrorId: 'applicantType-error',
+	options: { organisation: 'Organisation', individual: 'Individual' }
+} as const;
+
+export const ADD_APPLICANT_CONTACT_DETAILS = {
+	title: "What are the applicant's contact details?",
+	url: '/applicant-contact'
+} as const;
+
+export const CHECK_APPLICANT_CONTACT_DETAILS = {
+	title: 'Check applicant contact details',
+	url: 'questions/check-applicant-contact-details',
+	hint: 'You can skip adding applicant contact details if you have an agent.',
+	emptyText: 'No applicant contacts found',
+	headers: ['Name', 'Email', 'Phone number', 'Actions']
+} as const;
+
+export const SITE_ADDRESS = { title: 'What is the site address?', url: 'questions/site-address' } as const;

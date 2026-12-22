@@ -13,10 +13,10 @@ test.beforeEach(async ({ page }) => {
 async function checkContacts(
 	manager: PageManager,
 	contact: ContactDetailsComponent,
-	kind: 'primary' | 'secondary' | 'agent'
+	kind: 'primary' | 'secondary' | 'agent' | 'applicant'
 ) {
 	const submit = () => manager.common.actions.clickActionButton('continue');
-	if (kind === 'agent') {
+	if (kind === 'agent' || kind === 'applicant') {
 		await submit();
 		await contact.assertions.isErrorDisplayed(['firstNameRequired', 'lastNameRequired', 'emailRequired']);
 	}
@@ -53,12 +53,12 @@ async function checkContacts(
 		]);
 	});
 	const values =
-		kind === 'agent'
+		kind === 'agent' || kind === 'applicant'
 			? await contact.actions.enterContactDetails({
 					firstName: 'Alex',
 					lastName: 'Taylor',
 					email: 'alex.taylor@example.com',
-					telephoneNumber: '07700900123'
+					telephoneNumber: kind === 'agent' ? '07700900123' : ''
 				})
 			: await contact.actions.enterContactDetails({});
 	await contact.assertions.hasContactDetailsValues(values);
@@ -70,10 +70,10 @@ for (const route of ['council', 'pins', 'no', 'preApplication'] as const) {
 	const variant = route === 'preApplication' ? 'preApplication' : 'application';
 	const tag = variant === 'application' ? '@application' : '@pre-application';
 	const titles = {
-		council: 'Application > Council advice > validate through applicant type',
+		council: 'Application > Council advice > validate through individual applicant contact details',
 		pins: 'Application > PINS advice > validate reference selection',
 		no: 'Application > No advice > skip the reference and validate classification',
-		preApplication: 'Pre-application > validate through applicant type'
+		preApplication: 'Pre-application > validate through individual applicant contact details'
 	};
 	test('S62A > Create case validation > ' + titles[route], { tag: ['@regression', tag] }, async ({ page }) => {
 		const pageManager = new PageManager(page);
@@ -298,12 +298,25 @@ for (const route of ['council', 'pins', 'no', 'preApplication'] as const) {
 			await submit();
 		});
 		await test.step('Applicant type is required', async () => {
-			await pageManager.common.assertions.verifyPageTitle('Is the applicant an organisation or an individual?');
+			const type = pageManager.applicantType;
+			await type.assertions.isPageDisplayed();
 			await submit();
-			await pageManager.common.assertions.verifyErrorSummary(
-				'Select whether the applicant is an organisation or an individual',
-				{ href: '#applicantType', inlineId: 'applicantType-error' }
-			);
+			await type.assertions.isErrorDisplayed();
+			await type.actions.selectApplicantType('individual');
+			await type.assertions.hasSelectedRadioButton('individual');
+			await submit();
+		});
+		await test.step('Validate individual contact fields and accept a blank phone number', async () => {
+			const list = pageManager.checkApplicantContactDetails;
+			await list.assertions.isPageDisplayed({ optional: true, state: 'withoutDetails' });
+			await list.actions.clickAddDetails();
+			const form = pageManager.addApplicantContactDetails;
+			await form.assertions.isPageDisplayed();
+			const contact = await checkContacts(pageManager, form.contactDetails, 'applicant');
+			await list.assertions.isPageDisplayed({ optional: true, state: 'withDetails' });
+			await list.assertions.hasContacts([contact], true);
+			await submit();
+			await pageManager.common.assertions.verifyPageTitle('What is the site address?');
 		});
 	});
 }

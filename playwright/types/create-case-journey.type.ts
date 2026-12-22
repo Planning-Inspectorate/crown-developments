@@ -21,6 +21,9 @@ type CreateCaseJourneyBase = {
 	hasAgent: ApplicantUsingAgentOption;
 	agentOrganisationName?: string;
 	agentOrganisationAddress?: Partial<UkAddress>;
+	applicantType: 'individual';
+	applicantContacts?:
+		readonly [] | readonly [Partial<ContactDetails>] | readonly [Partial<ContactDetails>, Partial<ContactDetails>];
 	agentContacts?: readonly [Partial<ContactDetails>] | readonly [Partial<ContactDetails>, Partial<ContactDetails>];
 	tags: readonly TestTag[];
 };
@@ -42,6 +45,7 @@ export type ApplicationCreateCaseJourney = CreateCaseJourneyBase & {
 export type CreateCaseJourney = PreApplicationCreateCaseJourney | ApplicationCreateCaseJourney;
 
 export type CreateCaseUtilityOptions = {
+	stopAt?: 'applicantType';
 	fullValidation?: boolean;
 	validateCheckAnswers?: boolean;
 };
