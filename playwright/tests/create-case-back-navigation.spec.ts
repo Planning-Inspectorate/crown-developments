@@ -50,11 +50,28 @@ test.describe('S62A > Create case back navigation', { tag: '@regression' }, () =
 				fullValidation: false,
 				validateCheckAnswers: false
 			});
-			await manager.common.assertions.verifyPageTitle('Is the applicant an organisation or an individual?');
-			// Retain the browser-history check on the original Council journey.
-			if (journey.adviceRequested === 'council') await manager.common.actions.goBack();
-			else await back();
-
+			await test.step('Return from the site address and reopen the individual contact', async () => {
+				const contact = answers.applicantContacts?.[0];
+				if (!contact) throw new Error('Missing individual applicant contact');
+				const optional = journey.hasAgent === 'yes';
+				const list = manager.checkApplicantContactDetails;
+				if (journey.adviceRequested === 'council') await manager.common.actions.goBack();
+				else await back();
+				await list.assertions.isPageDisplayed({ state: 'withDetails', optional });
+				await list.assertions.hasContacts([contact], optional);
+				await list.checkDetails.actions.clickAction('change', 1);
+				const form = manager.addApplicantContactDetails;
+				await form.assertions.isPageDisplayed(basic);
+				await form.contactDetails.assertions.hasContactDetailsValues(contact);
+				await form.contactDetails.actions.enterFirstName('Unsaved');
+				await back();
+				await list.assertions.isPageDisplayed({ state: 'withDetails', optional });
+				await list.assertions.hasContacts([contact], optional);
+				await back();
+				await manager.applicantType.assertions.isPageDisplayed(basic);
+				await manager.applicantType.assertions.hasSelectedRadioButton('individual');
+				await back();
+			});
 			if (journey.hasAgent === 'yes') {
 				const list = manager.checkAgentContactDetails;
 				const contacts = answers.agentContacts;

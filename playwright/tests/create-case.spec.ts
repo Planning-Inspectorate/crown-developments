@@ -8,8 +8,6 @@ import { type CreateCaseJourney } from '../types/create-case-journey.type.ts';
 
 type JourneyTag = CreateCaseJourney['tags'][number];
 
-const APPLICANT_TYPE_TITLE = 'Is the applicant an organisation or an individual?';
-
 const allJourneys: readonly CreateCaseJourney[] = [
 	...preApplicationCreateCaseJourneys,
 	...applicationCreateCaseJourneys
@@ -142,6 +140,7 @@ if (journeysToRun.length === 0) {
 }
 
 test.beforeEach(async ({ page }) => {
+	test.setTimeout(120_000);
 	const pageManager = new PageManager(page);
 
 	await pageManager.common.actions.clearBrowserState();
@@ -160,22 +159,12 @@ test.describe('S62A > Create case', () => {
 						fullValidation: true,
 						validateCheckAnswers: false
 					});
-					await expect(page.locator('h1')).toContainText(APPLICANT_TYPE_TITLE);
+					expect(answers.applicantType).toBe('individual');
+					expect(answers.applicantContacts).toHaveLength(journey.applicantContacts?.length ?? 1);
 					expect(answers.localPlanningAuthority).toBeTruthy();
 					if (journey.hasSecondaryLocalPlanningAuthority === 'yes') {
 						expect(answers.secondaryLocalPlanningAuthority).toBeTruthy();
 						expect(answers.secondaryLocalPlanningAuthority).not.toBe(answers.localPlanningAuthority);
-					}
-					// Older fixtures end at the applicant type question.
-					if ('applicantType' in journey) {
-						const organisation = journey.applicantType === 'organisation';
-						const choice = page.getByRole('radio', { name: organisation ? 'Organisation' : 'Individual', exact: true });
-						await choice.check();
-						await expect(choice).toBeChecked();
-						await new PageManager(page).common.actions.clickActionButton('continue');
-						await expect(page.locator('h1')).toContainText(
-							organisation ? 'Check applicant organisation details' : 'Check applicant contact details'
-						);
 					}
 				});
 			}

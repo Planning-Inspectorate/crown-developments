@@ -9,6 +9,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'planningPermission',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['smoke', 'regression']
 	},
 	{
@@ -19,6 +20,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'planningPermission',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -29,6 +31,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'planningPermission',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -39,6 +42,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'planningPermission',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -49,6 +53,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'outlinePlanningPermissionSomeReserved',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -59,6 +64,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'outlinePlanningPermissionSomeReserved',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -69,6 +75,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'outlinePlanningPermissionSomeReserved',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -79,6 +86,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'outlinePlanningPermissionSomeReserved',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -89,6 +97,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'outlinePlanningPermissionAllReserved',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -99,6 +108,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'outlinePlanningPermissionAllReserved',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -109,6 +119,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'outlinePlanningPermissionAllReserved',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -119,6 +130,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'outlinePlanningPermissionAllReserved',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -129,6 +141,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'approvalOfReservedMatters',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -139,6 +152,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'approvalOfReservedMatters',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -149,6 +163,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'approvalOfReservedMatters',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -159,6 +174,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'approvalOfReservedMatters',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -169,6 +185,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'planningPermissionAndListedBuildingConsent',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -179,6 +196,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'planningPermissionAndListedBuildingConsent',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -189,6 +207,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'planningPermissionAndListedBuildingConsent',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -199,6 +218,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'planningPermissionAndListedBuildingConsent',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -209,6 +229,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'planningPermission',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -219,6 +240,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'planningPermission',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -229,6 +251,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'planningPermission',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -239,6 +262,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'planningPermission',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -249,6 +273,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'outlinePlanningPermissionSomeReserved',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -259,6 +284,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'outlinePlanningPermissionSomeReserved',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['smoke', 'regression']
 	},
 	{
@@ -269,6 +295,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'outlinePlanningPermissionSomeReserved',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -279,6 +306,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'outlinePlanningPermissionSomeReserved',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -289,6 +317,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'outlinePlanningPermissionAllReserved',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -299,6 +328,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'outlinePlanningPermissionAllReserved',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -309,6 +339,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'outlinePlanningPermissionAllReserved',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -319,6 +350,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'outlinePlanningPermissionAllReserved',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -329,6 +361,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'approvalOfReservedMatters',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -339,6 +372,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'approvalOfReservedMatters',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -349,6 +383,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'approvalOfReservedMatters',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -359,6 +394,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'approvalOfReservedMatters',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -369,6 +405,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'planningPermissionAndListedBuildingConsent',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -379,6 +416,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'planningPermissionAndListedBuildingConsent',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -389,6 +427,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'planningPermissionAndListedBuildingConsent',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -399,6 +438,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'planningPermissionAndListedBuildingConsent',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -409,6 +449,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'planningPermission',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -419,6 +460,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'planningPermission',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -429,6 +471,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'planningPermission',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -439,6 +482,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'planningPermission',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -449,6 +493,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'outlinePlanningPermissionSomeReserved',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -459,6 +504,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'outlinePlanningPermissionSomeReserved',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -469,6 +515,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'outlinePlanningPermissionSomeReserved',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -479,6 +526,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'outlinePlanningPermissionSomeReserved',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -489,6 +537,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'outlinePlanningPermissionAllReserved',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -499,6 +548,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'outlinePlanningPermissionAllReserved',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -509,6 +559,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'outlinePlanningPermissionAllReserved',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['smoke', 'regression']
 	},
 	{
@@ -519,6 +570,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'outlinePlanningPermissionAllReserved',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -529,6 +581,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'approvalOfReservedMatters',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -539,6 +592,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'approvalOfReservedMatters',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -549,6 +603,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'approvalOfReservedMatters',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -559,6 +614,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'approvalOfReservedMatters',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -569,6 +625,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'planningPermissionAndListedBuildingConsent',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -579,6 +636,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'planningPermissionAndListedBuildingConsent',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -589,6 +647,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'planningPermissionAndListedBuildingConsent',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -599,6 +658,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'planningPermissionAndListedBuildingConsent',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -609,6 +669,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'planningPermission',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -619,6 +680,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'planningPermission',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -629,6 +691,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'planningPermission',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -639,6 +702,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'planningPermission',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['smoke', 'regression']
 	},
 	{
@@ -649,6 +713,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'outlinePlanningPermissionSomeReserved',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -659,6 +724,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'outlinePlanningPermissionSomeReserved',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -669,6 +735,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'outlinePlanningPermissionSomeReserved',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -679,6 +746,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'outlinePlanningPermissionSomeReserved',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -689,6 +757,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'outlinePlanningPermissionAllReserved',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -699,6 +768,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'outlinePlanningPermissionAllReserved',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -709,6 +779,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'outlinePlanningPermissionAllReserved',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -719,6 +790,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'outlinePlanningPermissionAllReserved',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -729,6 +801,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'approvalOfReservedMatters',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -739,6 +812,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'approvalOfReservedMatters',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -749,6 +823,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'approvalOfReservedMatters',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -759,6 +834,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'approvalOfReservedMatters',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -769,6 +845,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'planningPermissionAndListedBuildingConsent',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -779,6 +856,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'planningPermissionAndListedBuildingConsent',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -789,6 +867,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'planningPermissionAndListedBuildingConsent',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -799,6 +878,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'planningPermissionAndListedBuildingConsent',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -809,6 +889,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'planningPermission',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['smoke', 'regression']
 	},
 	{
@@ -819,6 +900,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'planningPermission',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -829,6 +911,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'planningPermission',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -839,6 +922,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'planningPermission',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -849,6 +933,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'outlinePlanningPermissionSomeReserved',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -859,6 +944,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'outlinePlanningPermissionSomeReserved',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -869,6 +955,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'outlinePlanningPermissionSomeReserved',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -879,6 +966,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'outlinePlanningPermissionSomeReserved',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -889,6 +977,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'outlinePlanningPermissionAllReserved',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -899,6 +988,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'outlinePlanningPermissionAllReserved',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -909,6 +999,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'outlinePlanningPermissionAllReserved',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -919,6 +1010,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'outlinePlanningPermissionAllReserved',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -929,6 +1021,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'approvalOfReservedMatters',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -939,6 +1032,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'approvalOfReservedMatters',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -949,6 +1043,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'approvalOfReservedMatters',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -959,6 +1054,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'approvalOfReservedMatters',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -969,6 +1065,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'planningPermissionAndListedBuildingConsent',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -979,6 +1076,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'planningPermissionAndListedBuildingConsent',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -989,6 +1087,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'planningPermissionAndListedBuildingConsent',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -999,6 +1098,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'planningPermissionAndListedBuildingConsent',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['smoke', 'regression']
 	},
 	{
@@ -1009,6 +1109,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'planningPermission',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -1019,6 +1120,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'planningPermission',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -1029,6 +1131,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'planningPermission',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -1039,6 +1142,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'planningPermission',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -1049,6 +1153,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'outlinePlanningPermissionSomeReserved',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -1059,6 +1164,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'outlinePlanningPermissionSomeReserved',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -1069,6 +1175,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'outlinePlanningPermissionSomeReserved',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -1079,6 +1186,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'outlinePlanningPermissionSomeReserved',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -1089,6 +1197,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'outlinePlanningPermissionAllReserved',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -1099,6 +1208,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'outlinePlanningPermissionAllReserved',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -1109,6 +1219,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'outlinePlanningPermissionAllReserved',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -1119,6 +1230,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'outlinePlanningPermissionAllReserved',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -1129,6 +1241,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'approvalOfReservedMatters',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -1139,6 +1252,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'approvalOfReservedMatters',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['smoke', 'regression']
 	},
 	{
@@ -1149,6 +1263,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'approvalOfReservedMatters',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -1159,6 +1274,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'approvalOfReservedMatters',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -1169,6 +1285,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'planningPermissionAndListedBuildingConsent',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -1179,6 +1296,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'planningPermissionAndListedBuildingConsent',
 		hasSecondaryLocalPlanningAuthority: 'no',
 		hasAgent: 'yes',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -1189,6 +1307,7 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'planningPermissionAndListedBuildingConsent',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'no',
+		applicantType: 'individual',
 		tags: ['regression']
 	},
 	{
@@ -1199,6 +1318,19 @@ export const applicationCreateCaseJourneys = [
 		applicationType: 'planningPermissionAndListedBuildingConsent',
 		hasSecondaryLocalPlanningAuthority: 'yes',
 		hasAgent: 'yes',
+		applicantType: 'individual',
+		tags: ['regression']
+	},
+	{
+		name: 'Application > Council advice > Major > Planning permission > No secondary LPA > Agent > Skip applicant contact',
+		variant: 'application',
+		adviceRequested: 'council',
+		applicationClassification: 'major',
+		applicationType: 'planningPermission',
+		hasSecondaryLocalPlanningAuthority: 'no',
+		hasAgent: 'yes',
+		applicantType: 'individual',
+		applicantContacts: [],
 		tags: ['regression']
 	}
 ] as const satisfies readonly ApplicationCreateCaseJourney[];

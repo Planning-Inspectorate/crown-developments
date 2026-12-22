@@ -16,6 +16,9 @@ export const PAGE_TIMEOUTS = {
 
 	pages: {
 		adviceRequested: DEFAULT_PAGE_TIMEOUT,
+		applicantType: DEFAULT_PAGE_TIMEOUT,
+		addApplicantContactDetails: DEFAULT_PAGE_TIMEOUT,
+		checkApplicantContactDetails: DEFAULT_PAGE_TIMEOUT,
 		addAgentContactDetails: DEFAULT_PAGE_TIMEOUT,
 		agentOrganisationAddress: DEFAULT_PAGE_TIMEOUT,
 		agentOrganisationName: DEFAULT_PAGE_TIMEOUT,

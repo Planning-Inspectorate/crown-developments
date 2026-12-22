@@ -22,3 +22,5 @@ export type SecondaryLocalPlanningAuthorityOption = YesNoOption;
 export type LPAContactDetailsType = PlanningAuthorityType;
 
 export type WhichPlanningAuthorityType = PlanningAuthorityType;
+
+export type ApplicantTypeOption = 'organisation' | 'individual';
