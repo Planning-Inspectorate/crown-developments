@@ -28,11 +28,13 @@ test.beforeEach(async ({ page }) => {
 });
 
 async function checkAddress(address: AddressUtility, manager: PageManager) {
-	for (const postcode of ['1234', '123456789', 'LI0 1FM']) {
+	for (const postcode of ['1234', '123456789', 'LI0 1FM', 'SW1A 1@A', 'SW1A 1CI']) {
 		await test.step('Reject postcode ' + postcode, async () => {
 			const values = await address.actions.enterAddress({ postcode }, false);
 			await manager.common.actions.clickActionButton('continue');
-			await address.assertions.isErrorDisplayed(postcode === 'LI0 1FM' ? 'invalidPostcodeFormat' : 'postcodeLength');
+			await address.assertions.isErrorDisplayed(
+				postcode.length < 5 || postcode.length > 8 ? 'postcodeLength' : 'invalidPostcodeFormat'
+			);
 			await address.assertions.hasAddressValues(values);
 		});
 	}
@@ -54,6 +56,34 @@ async function checkContacts(
 		await submit();
 		await contact.assertions.isErrorDisplayed(['firstNameRequired', 'lastNameRequired', 'emailRequired']);
 	}
+	if (kind === 'agent' || kind === 'applicant') {
+		for (const [field, error] of [
+			['firstName', 'firstNameRequired'],
+			['lastName', 'lastNameRequired'],
+			['email', 'emailRequired']
+		] as const) {
+			await test.step('Reject whitespace-only ' + field, async () => {
+				await contact.actions.enterContactDetails({
+					firstName: 'Alex',
+					lastName: 'Taylor',
+					email: 'alex@example.com',
+					[field]: '   '
+				});
+				await submit();
+				await contact.assertions.isErrorDisplayed(error);
+			});
+		}
+	}
+	await test.step('Reject numbers in contact names', async () => {
+		const input = await contact.actions.enterContactDetails({
+			firstName: 'Alex1',
+			lastName: 'Taylor2',
+			email: 'alex@example.com'
+		});
+		await submit();
+		await contact.assertions.isErrorDisplayed(['firstNameInvalidCharacters', 'lastNameInvalidCharacters']);
+		await contact.assertions.hasContactDetailsValues(input);
+	});
 	await test.step('Reject invalid names, email and phone', async () => {
 		await contact.actions.enterContactDetails({
 			firstName: 'Test@',
@@ -86,7 +116,7 @@ async function checkContacts(
 			'telephoneNumberTooLong'
 		]);
 	});
-	for (const email of malformedEmails) {
+	for (const email of [...malformedEmails, 'alex..taylor@example.com', 'alex@-example.com']) {
 		await test.step('Reject email ' + email, async () => {
 			const inputs = await contact.actions.enterContactDetails({ ...maximumContact, email });
 			await submit();
@@ -94,7 +124,7 @@ async function checkContacts(
 			await contact.assertions.hasContactDetailsValues(inputs);
 		});
 	}
-	for (const telephoneNumber of malformedPhones) {
+	for (const telephoneNumber of [...malformedPhones, '+', '07123 456789']) {
 		await test.step('Reject telephone ' + telephoneNumber, async () => {
 			const inputs = await contact.actions.enterContactDetails({ ...maximumContact, telephoneNumber });
 			await submit();
@@ -108,8 +138,8 @@ async function checkContacts(
 			: kind === 'secondary'
 				? {}
 				: {
-						firstName: "O'Connor",
-						lastName: 'Smith-Jones',
+						firstName: 'Joël',
+						lastName: 'O’Connor-Jones',
 						email: 'alex.taylor.' + kind + '1@example.com',
 						telephoneNumber: kind === 'agent' ? '+447700900123' : ''
 					}
@@ -177,6 +207,9 @@ for (const route of ['council', 'pins', 'no', 'preApplication'] as const) {
 				if (advice === 'council') {
 					const ref = pageManager.preApplicationReference;
 					await ref.assertions.isPageDisplayed({ variant: 'council' });
+					await submit();
+					await ref.assertions.isErrorDisplayed('council');
+					await ref.actions.enterReference('   ');
 					await submit();
 					await ref.assertions.isErrorDisplayed('council');
 					await ref.actions.enterReference('X'.repeat(31));
@@ -281,6 +314,39 @@ for (const route of ['council', 'pins', 'no', 'preApplication'] as const) {
 				});
 				expect(secondaryPlanningAuthority).not.toBe(primaryPlanningAuthority);
 				await submit();
+				await test.step('Reject changing the primary LPA to the saved secondary LPA', async () => {
+					const back = () => pageManager.common.actions.clickActionButton('back');
+					const authority = pageManager.whichPlanningAuthority;
+					await back(); // Secondary LPA
+					await back(); // Has secondary LPA
+					await back(); // Primary contact
+					await back(); // Primary LPA
+					await authority.assertions.isPageDisplayed({
+						variant,
+						whichPlanningAuthorityType: 'primary',
+						pageValidation: 'basicValidation'
+					});
+					const primary = authority.WhichPlanningAuthorityListbox;
+					await primary.actions.selectDropListOption('specific', secondaryPlanningAuthority);
+					await submit();
+					await pageManager.common.assertions.verifyErrorSummary(
+						'Local planning authority cannot be the same as the secondary local planning authority',
+						{ href: '#lpaId', inlineId: 'lpaId-error' }
+					);
+					await primary.actions.selectDropListOption('specific', primaryPlanningAuthority);
+					await submit();
+					await pageManager.lpaContactDetail.assertions.isPageDisplayed({
+						localPlanningAuthorityContactDetailsType: 'primary',
+						pageValidation: 'basicValidation'
+					});
+					await submit();
+					await pageManager.secondaryPlanningAuthority.assertions.hasSelectedRadioButton('yes');
+					await submit();
+					await authority.assertions.hasPlanningAuthorityValue(secondaryPlanningAuthority, {
+						whichPlanningAuthorityType: 'secondary'
+					});
+					await submit();
+				});
 			});
 
 			await test.step('Secondary LPA contact details validation', async () => {
@@ -310,6 +376,9 @@ for (const route of ['council', 'pins', 'no', 'preApplication'] as const) {
 				});
 				await submit();
 				await pageManager.agentOrganisationName.assertions.isErrorDisplayed('required');
+				await pageManager.agentOrganisationName.actions.enterAgentOrganisationName('   ');
+				await submit();
+				await pageManager.agentOrganisationName.assertions.isErrorDisplayed('required');
 				await pageManager.agentOrganisationName.actions.enterAgentOrganisationName(organisationNameTooLong);
 				await submit();
 				await pageManager.agentOrganisationName.assertions.isErrorDisplayed('tooLong');
@@ -325,11 +394,14 @@ for (const route of ['council', 'pins', 'no', 'preApplication'] as const) {
 				await submit();
 			});
 
-			await test.step('Agent address errors and optional blank submission', async () => {
+			await test.step('Agent address errors, optional blanks and exact field limits', async () => {
 				const address = pageManager.agentOrganisationAddress.address;
 				await pageManager.agentOrganisationAddress.assertions.isPageDisplayed();
 				await checkAddress(address, pageManager);
-				await address.actions.enterAddress({}, false);
+				await address.actions.enterAddress(
+					variant === 'application' ? { ...generateAddressFields(250), postcode: 'M11AA' } : {},
+					false
+				);
 				await submit();
 			});
 			await test.step('Add the first agent contact and check the saved row', async () => {
@@ -401,6 +473,9 @@ test(
 			if (!saved.length) {
 				await next();
 				await namePage.assertions.isErrorDisplayed();
+				await namePage.actions.enterName('   ');
+				await next();
+				await namePage.assertions.isErrorDisplayed();
 			}
 			await namePage.actions.enterName(name);
 			await next();
@@ -410,7 +485,7 @@ test(
 				await checkAddress(addressPage.address, manager);
 			}
 			const address = await addressPage.address.actions.enterAddress(
-				saved.length ? generateAddressFields(250) : {},
+				saved.length ? { ...generateAddressFields(250), postcode: 'SW1A 1AA' } : {},
 				false
 			);
 			await next();
@@ -527,7 +602,18 @@ test.describe(
 					await checkRows();
 				};
 				const missing = names[count - 1];
-				for (const name of names.slice(0, -1)) await add(name);
+				for (const name of names.slice(0, -1)) {
+					await add(name);
+					if (count - saved.length === 2) {
+						await test.step('Identify both organisations still missing a contact', async () => {
+							await next();
+							await expect(page.locator('.govuk-error-summary')).toContainText(
+								'You must add a contact for ' + names.slice(-2).join(', ')
+							);
+							await checkRows();
+						});
+					}
+				}
 				if (scenario.mode === 'duplicate') await add(names[0]);
 				if (scenario.mode === 'reassign') {
 					await add(missing);
