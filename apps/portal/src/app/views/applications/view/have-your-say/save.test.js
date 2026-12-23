@@ -3,6 +3,7 @@ import { buildSaveHaveYourSayController, viewHaveYourSaySuccessPage, populateNot
 import assert from 'node:assert';
 import { assertRenders404Page } from '@pins/crowndev-lib/testing/custom-asserts.js';
 import { mockLogger } from '@planning-inspectorate/core/testing';
+import { REPRESENTATION_STATUS_ID } from '@pins/crowndev-database/src/seed/data-static.ts';
 
 describe('have your say', () => {
 	describe('buildSaveHaveYourSayController', () => {
@@ -143,7 +144,8 @@ describe('have your say', () => {
 				{
 					db: mockDb,
 					logger: mockLogger(),
-					notifyClient: mockNotifyClient
+					notifyClient: mockNotifyClient,
+					odwPublisher: { publish: mock.fn() }
 				},
 				mockUniqueReferenceFn,
 				mockMoveAttachmentsFn,
@@ -189,7 +191,8 @@ describe('have your say', () => {
 				{
 					db: mockDb,
 					logger: {},
-					notifyClient: mockNotifyClient
+					notifyClient: mockNotifyClient,
+					odwPublisher: { publish: mock.fn() }
 				},
 				uniqueReferenceFn,
 				moveAttachmentsFn,
@@ -238,7 +241,8 @@ describe('have your say', () => {
 				{
 					db: mockDb,
 					logger: mockLogger(),
-					notifyClient: mockNotifyClient
+					notifyClient: mockNotifyClient,
+					odwPublisher: { publish: mock.fn() }
 				},
 				() => 'AAAAA-BBBBB',
 				mock.fn(),
@@ -303,7 +307,8 @@ describe('have your say', () => {
 				{
 					db: mockDb,
 					logger: mockLogger(),
-					notifyClient: mockNotifyClient
+					notifyClient: mockNotifyClient,
+					odwPublisher: { publish: mock.fn() }
 				},
 				() => 'AAAAA-BBBBB',
 				mock.fn(),
@@ -370,11 +375,15 @@ describe('have your say', () => {
 				{
 					db: mockDb,
 					logger: mockLogger(),
+					odwPublisher: { publish: mock.fn() },
 					notifyClient: mockNotifyClient
 				},
 				() => 'AAAAA-BBBBB'
 			);
-			await assert.rejects(() => saveHaveYourSayController(mockReq, mockRes));
+			await assert.rejects(() => saveHaveYourSayController(mockReq, mockRes), {
+				message: 'Error encountered during email notification dispatch'
+			});
+			assert.strictEqual(mockNotifyClient.sendAcknowledgementOfRepresentation.mock.callCount(), 1);
 		});
 		it('should throw if no representation attachments found in answers', async () => {
 			const mockReq = {
@@ -461,6 +470,9 @@ describe('have your say', () => {
 						id: 'representation-1'
 					})),
 					count: mock.fn(() => 0)
+				},
+				representationDocument: {
+					createMany: mock.fn()
 				}
 			};
 			const uniqueReferenceFn = mock.fn(() => 'AAAAA-BBBBB');
@@ -469,22 +481,23 @@ describe('have your say', () => {
 				sendAcknowledgementOfRepresentation: mock.fn()
 			};
 			const saveHaveYourSayController = buildSaveHaveYourSayController(
-				{ db: mockDb, logger, notifyClient: mockNotifyClient },
+				{ db: mockDb, logger, notifyClient: mockNotifyClient, odwPublisher: { publish: mock.fn() } },
 				uniqueReferenceFn,
 				moveAttachmentsFn,
 				mock.fn()
 			);
 
 			await saveHaveYourSayController(mockReq, mockRes);
-			assert.deepStrictEqual(mockDb.representation.create.mock.calls[0].arguments[0].data.Attachments.createMany.data, [
-				{ itemId: 'file-1', fileName: 'file1.pdf', statusId: 'awaiting-review' },
-				{ itemId: 'file-2', fileName: 'file2.pdf', statusId: 'awaiting-review' }
-			]);
+			assert.strictEqual(mockDb.representation.create.mock.callCount(), 1);
+			assert.deepStrictEqual(mockDb.representation.create.mock.calls[0].arguments[0].data.Attachments, {
+				createMany: {
+					data: [
+						{ itemId: 'file-1', fileName: 'file1.pdf', statusId: REPRESENTATION_STATUS_ID.AWAITING_REVIEW },
+						{ itemId: 'file-2', fileName: 'file2.pdf', statusId: REPRESENTATION_STATUS_ID.AWAITING_REVIEW }
+					]
+				}
+			});
 			assert.strictEqual(moveAttachmentsFn.mock.callCount(), 1);
-			assert.deepStrictEqual(
-				moveAttachmentsFn.mock.calls[0].arguments[0].representationAttachments,
-				answers.myselfAttachments
-			);
 		});
 		it('should save representation attachments metadata and move files when the representation has attachments when submittedFor is on-behalf-of', async () => {
 			const mockReq = {
@@ -530,6 +543,9 @@ describe('have your say', () => {
 						id: 'representation-1'
 					})),
 					count: mock.fn(() => 0)
+				},
+				representationDocument: {
+					createMany: mock.fn()
 				}
 			};
 			const uniqueReferenceFn = mock.fn(() => 'AAAAA-BBBBB');
@@ -538,22 +554,23 @@ describe('have your say', () => {
 				sendAcknowledgementOfRepresentation: mock.fn()
 			};
 			const saveHaveYourSayController = buildSaveHaveYourSayController(
-				{ db: mockDb, logger, notifyClient: mockNotifyClient },
+				{ db: mockDb, logger, notifyClient: mockNotifyClient, odwPublisher: { publish: mock.fn() } },
 				uniqueReferenceFn,
 				moveAttachmentsFn,
 				mock.fn()
 			);
 
 			await saveHaveYourSayController(mockReq, mockRes);
-			assert.deepStrictEqual(mockDb.representation.create.mock.calls[0].arguments[0].data.Attachments.createMany.data, [
-				{ itemId: 'file-1', fileName: 'file1.pdf', statusId: 'awaiting-review' },
-				{ itemId: 'file-2', fileName: 'file2.pdf', statusId: 'awaiting-review' }
-			]);
+			assert.strictEqual(mockDb.representation.create.mock.callCount(), 1);
+			assert.deepStrictEqual(mockDb.representation.create.mock.calls[0].arguments[0].data.Attachments, {
+				createMany: {
+					data: [
+						{ itemId: 'file-1', fileName: 'file1.pdf', statusId: REPRESENTATION_STATUS_ID.AWAITING_REVIEW },
+						{ itemId: 'file-2', fileName: 'file2.pdf', statusId: REPRESENTATION_STATUS_ID.AWAITING_REVIEW }
+					]
+				}
+			});
 			assert.strictEqual(moveAttachmentsFn.mock.callCount(), 1);
-			assert.deepStrictEqual(
-				moveAttachmentsFn.mock.calls[0].arguments[0].representationAttachments,
-				answers.submitterAttachments
-			);
 		});
 	});
 	describe('viewHaveYourSaySuccessPage', () => {

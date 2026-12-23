@@ -14,7 +14,7 @@ import {
 import { CASE_TYPE } from '@pins/crowndev-lib/odw/odw-publisher.ts';
 import { mapToCoordinatesString } from '@pins/crowndev-lib/util/site-coordinates.ts';
 import { mapAddressToOdwSchema, type Address } from './address.mapper.ts';
-import { formatIdToDisplayName, formatNullableIdToDisplayName } from './display-name.ts';
+import { formatIdToDisplayName, formatNullableIdToDisplayName } from '@pins/crowndev-lib/odw/mappers/display-name.ts';
 
 const addressSelect = {
 	id: true,

@@ -29,6 +29,7 @@ describe('withdraw rep controller', () => {
 			const mockService = {
 				db: mockDb,
 				logger: mockLogger(),
+				odwPublisher: { publish: mock.fn() },
 				getSharePointDrive: () => mockSharepointDrive,
 				appName: 'manage'
 			};
@@ -274,6 +275,7 @@ describe('withdraw rep controller', () => {
 					$transaction: () => mock.fn()
 				},
 				logger: mockLogger(),
+				odwPublisher: { publish: mock.fn() },
 				getSharePointDrive: () => {},
 				appName: 'manage'
 			};

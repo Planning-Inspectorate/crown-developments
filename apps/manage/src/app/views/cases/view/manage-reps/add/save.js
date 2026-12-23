@@ -80,7 +80,11 @@ export function buildSaveRepresentationController(
 				moveAttachmentsFn,
 				deleteRepresentationFolderFn, // not used in this context
 				afterSaveFn: async (representation) => {
-					await publishRepresentationEvents(odwPublisher, representation, 'create');
+					await publishRepresentationEvents(
+						odwPublisher,
+						{ ...representation, Application: { reference: applicationReference } },
+						'create'
+					);
 				}
 			},
 			req,

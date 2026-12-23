@@ -31,10 +31,12 @@ export function buildUpdateRepresentation(
 		const { id, representationRef } = validateParams(req.params);
 		const toSave = data?.answers || {};
 		const sharePointDrive = getSharePointDrive(req.session);
+
 		if (Object.keys(toSave).length === 0) {
 			logger.info({ id, representationRef }, 'no representation updates to apply');
 			return;
 		}
+
 		/** @type {import('@pins/crowndev-lib/forms/representations/types.js').HaveYourSayManageModel} */
 		const fullViewModel = res.locals?.originalAnswers || {};
 
@@ -48,121 +50,59 @@ export function buildUpdateRepresentation(
 			toSave['sharePointFolderCreated'] = true;
 		}
 
-		const hasAttachments =
-			(toSave.myselfAttachments && toSave.myselfAttachments.length > 0) ||
-			(toSave.submitterAttachments && toSave.submitterAttachments.length > 0);
+		const attachmentsToSave = toSave.myselfAttachments ?? toSave.submitterAttachments ?? [];
+		const withdrawalRequestsToSave = toSave.withdrawalRequests ?? [];
+		const hasAttachments = attachmentsToSave.length > 0;
+		const hasWithdrawalRequests = withdrawalRequestsToSave.length > 0;
 
 		if (hasAttachments) {
-			const attachmentsToSave = toSave.myselfAttachments ?? toSave.submitterAttachments;
 			await moveAttachmentsToCaseFolderFn({
 				service: { db, logger, sharePointDrive },
 				applicationReference: fullViewModel.applicationReference,
 				representationReference: representationRef,
 				representationAttachments: attachmentsToSave
 			});
-
-			try {
-				await db.$transaction(async ($tx) => {
-					const representation = await $tx.representation.findUnique({
-						where: {
-							reference: representationRef
-						}
-					});
-					await $tx.representationDocument.createMany({
-						data: attachmentsToSave.map((attachment) => ({
-							representationId: representation.id,
-							fileName: attachment.fileName,
-							itemId: attachment.itemId,
-							statusId: REPRESENTATION_STATUS_ID.AWAITING_REVIEW
-						}))
-					});
-				});
-			} catch (err) {
-				wrapPrismaError({
-					error: err,
-					logger,
-					message: 'adding representation attachments',
-					logParams: { id, representationRef }
-				});
-			}
-			try {
-				await deleteRepresentationAttachmentsFolderFn(
-					{
-						service: { logger, sharePointDrive },
-						applicationReference: fullViewModel.applicationReference,
-						representationReference: representationRef,
-						appName: 'manage'
-					},
-					req,
-					res
-				);
-			} catch (error) {
-				logger.warn(
-					{ error, applicationReference: fullViewModel.applicationReference, representationRef },
-					'Error deleting representation attachments folder'
-				);
-			}
 		}
 
-		const hasWithdrawalRequests = toSave.withdrawalRequests && toSave.withdrawalRequests.length > 0;
 		if (hasWithdrawalRequests) {
-			const attachmentsToSave = toSave.withdrawalRequests;
 			await moveAttachmentsToCaseFolderFn(
 				{
 					service: { db, logger, sharePointDrive },
 					applicationReference: fullViewModel.applicationReference,
 					representationReference: representationRef,
-					representationAttachments: attachmentsToSave
+					representationAttachments: withdrawalRequestsToSave
 				},
 				representationFolderPath,
 				getRepresentationWithdrawalRequestsFolder
 			);
-
-			try {
-				await db.$transaction(async ($tx) => {
-					const representation = await $tx.representation.findUnique({
-						where: {
-							reference: representationRef
-						}
-					});
-					await $tx.withdrawalRequestDocument.createMany({
-						data: attachmentsToSave.map((attachment) => ({
-							representationId: representation.id,
-							fileName: attachment.fileName,
-							itemId: attachment.itemId
-						}))
-					});
-				});
-			} catch (err) {
-				wrapPrismaError({
-					error: err,
-					logger,
-					message: 'adding withdrawal requests',
-					logParams: { id, representationRef }
-				});
-			}
-
-			try {
-				await deleteRepresentationAttachmentsFolderFn(
-					{
-						service: { logger, sharePointDrive },
-						applicationReference: fullViewModel.applicationReference,
-						representationReference: representationRef,
-						appName: 'manage'
-					},
-					req,
-					res
-				);
-			} catch (error) {
-				logger.warn(
-					{ error, applicationReference: fullViewModel.applicationReference, representationRef },
-					'Error deleting representation attachments folder'
-				);
-			}
 		}
 
 		/** @type {import('@pins/crowndev-database').Prisma.RepresentationUpdateInput} */
 		const updateInput = editsToDatabaseUpdates(toSave, fullViewModel);
+
+		if (hasAttachments) {
+			updateInput.Attachments = {
+				createMany: {
+					data: attachmentsToSave.map((attachment) => ({
+						fileName: attachment.fileName,
+						itemId: attachment.itemId,
+						statusId: REPRESENTATION_STATUS_ID.AWAITING_REVIEW
+					}))
+				}
+			};
+		}
+
+		if (hasWithdrawalRequests) {
+			updateInput.WithdrawalRequests = {
+				createMany: {
+					data: withdrawalRequestsToSave.map((attachment) => ({
+						fileName: attachment.fileName,
+						itemId: attachment.itemId
+					}))
+				}
+			};
+		}
+
 		logger.info({ id, representationRef, fields: Object.keys(toSave) }, 'update representation input');
 
 		let updatedRepresentation;
@@ -180,12 +120,34 @@ export function buildUpdateRepresentation(
 				logParams: { id, representationRef }
 			});
 		}
+
 		await publishRepresentationEvents(
 			odwPublisher,
 			updatedRepresentation,
 			'update',
 			fullViewModel.submittedByAddressId
 		);
+
+		if (hasAttachments || hasWithdrawalRequests) {
+			try {
+				await deleteRepresentationAttachmentsFolderFn(
+					{
+						service: { logger, sharePointDrive },
+						applicationReference: fullViewModel.applicationReference,
+						representationReference: representationRef,
+						appName: 'manage'
+					},
+					req,
+					res
+				);
+			} catch (error) {
+				logger.warn(
+					{ error, applicationReference: fullViewModel.applicationReference, representationRef },
+					'Error deleting representation attachments folder'
+				);
+			}
+		}
+
 		clearSessionData(req, representationRef, req.params.section, 'files');
 		addRepUpdatedSession(req, representationRef);
 	};

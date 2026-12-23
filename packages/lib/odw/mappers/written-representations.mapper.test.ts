@@ -16,8 +16,8 @@ import {
 	WITHDRAWAL_REASON_ID,
 	WITHDRAWAL_REASON
 } from '@pins/crowndev-database/src/seed/data-static.ts';
-import { CASE_TYPE } from '@pins/crowndev-lib/odw/odw-publisher.ts';
-import { getCachedAjv } from '@pins/crowndev-lib/odw/cached-ajv.ts';
+import { CASE_TYPE } from '../odw-publisher.ts';
+import { getCachedAjv } from '../cached-ajv.ts';
 
 const SCHEMA_ID = 'applications-representation.schema.json';
 const BASE_DATE = new Date('2026-11-17T10:00:00.000Z');

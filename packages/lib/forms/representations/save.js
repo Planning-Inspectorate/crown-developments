@@ -108,13 +108,10 @@ export async function saveRepresentation(
 			logParams: { id }
 		});
 	}
-
 	if (afterSaveFn) {
 		await afterSaveFn(savedRepresentation, id, applicationReference);
 	}
-	if (notificationFn) {
-		await notificationFn(service, answers, id, representationReference);
-	}
+
 	if (hasAttachments) {
 		await moveAttachmentsFn({
 			service,
@@ -124,16 +121,27 @@ export async function saveRepresentation(
 		});
 	}
 
-	await deleteRepresentationFolderFn(
-		{
-			service,
-			applicationReference,
-			representationReference,
-			appName
-		},
-		req,
-		res
-	);
+	if (notificationFn) {
+		await notificationFn(service, answers, id, representationReference);
+	}
+
+	try {
+		await deleteRepresentationFolderFn(
+			{
+				service,
+				applicationReference,
+				representationReference,
+				appName
+			},
+			req,
+			res
+		);
+	} catch (error) {
+		logger.warn(
+			{ error, applicationReference, representationReference },
+			'Failed to delete temporary representation attachments folder'
+		);
+	}
 	clearSessionData(req, id, [submittedForId], 'files');
 	clearDataFromSession({ req, journeyId, reqParam: sessionReqParam });
 	addSessionData(req, id, { representationReference, representationSubmitted: true }, 'representations');

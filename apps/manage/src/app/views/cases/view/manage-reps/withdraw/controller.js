@@ -10,9 +10,10 @@ import {
 import { clearSessionData } from '@pins/crowndev-lib/util/session.ts';
 import { notFoundHandler } from '@pins/crowndev-lib/middleware/errors.ts';
 import { buildPath, representationFolderPath } from '@pins/crowndev-lib/util/sharepoint-path.js';
+import { representationOdwInclude } from '@pins/crowndev-lib/odw/representation-include.ts';
 
 export function buildSaveController(service) {
-	const { db, getSharePointDrive, appName, logger } = service;
+	const { db, getSharePointDrive, appName, logger, odwPublisher } = service;
 	return async (req, res) => {
 		const { id, representationRef } = validateParams(req.params);
 
@@ -38,11 +39,13 @@ export function buildSaveController(service) {
 			preWithdrawalStatusId: representation.Status.id
 		};
 
+		let updatedRepresentation;
 		try {
-			await db.$transaction(async ($tx) => {
-				await $tx.representation.update({
+			updatedRepresentation = await db.$transaction(async ($tx) => {
+				const updated = await $tx.representation.update({
 					where: { id: representation.id },
-					data: updateInput
+					data: updateInput,
+					include: representationOdwInclude
 				});
 
 				await $tx.withdrawalRequestDocument.createMany({
@@ -52,6 +55,8 @@ export function buildSaveController(service) {
 						fileName: attachment.fileName
 					}))
 				});
+
+				return updated;
 			});
 		} catch (error) {
 			wrapPrismaError({
@@ -61,6 +66,8 @@ export function buildSaveController(service) {
 				logParams: { id, representationRef }
 			});
 		}
+
+		await odwPublisher.publish('written-representation', updatedRepresentation, 'update');
 
 		const crownDevelopment = await db.crownDevelopment.findUnique({
 			where: { id },

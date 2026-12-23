@@ -5,6 +5,9 @@ import { SharePointDrive } from '@pins/crowndev-sharepoint/src/sharepoint/drives
 import { initCrownGovNotify } from '@pins/crowndev-lib/govnotify/crown/index.ts';
 import { Service } from '@pins/crowndev-lib/app/base-service.ts';
 import { publicAssetOptions } from '@pins/crowndev-lib/util/public-asset-options.ts';
+import { ServiceBus } from '@pins/crowndev-lib/service-bus/service-bus.ts';
+import { OdwPublisher } from '@pins/crowndev-lib/odw/odw-publisher.ts';
+import { sharedMessageRegistry } from '@pins/crowndev-lib/odw/shared-message-registry.ts';
 
 /**
  * This class encapsulates all the services and clients for the application
@@ -22,6 +25,10 @@ export class PortalService extends Service {
 	 * @type {import('@pins/crowndev-lib/govnotify/gov-notify-client.js').GovNotifyClient|null}
 	 */
 	notifyClient;
+	/**
+	 * @type {OdwPublisher<import('@pins/crowndev-lib/odw/shared-message-registry.ts').SharedMessageRegistry>}
+	 */
+	odwPublisher;
 
 	/**
 	 * @param {import('./config-types.js').Config} config
@@ -38,6 +45,11 @@ export class PortalService extends Service {
 
 		this.sharePointDrive = new SharePointDrive(graphClient, config.sharePoint.driveId);
 		this.notifyClient = initCrownGovNotify(config.govNotify, this.logger);
+		this.odwPublisher = new OdwPublisher(
+			config.serviceBus.odw.isLive ? new ServiceBus(config.serviceBus.odw.namespace) : null,
+			this.logger,
+			sharedMessageRegistry
+		);
 	}
 
 	get appName() {

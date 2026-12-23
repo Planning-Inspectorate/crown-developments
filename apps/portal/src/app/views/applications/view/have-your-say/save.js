@@ -46,7 +46,9 @@ export function buildSaveHaveYourSayController(
 				notificationFn: sendAcknowledgementOfRepresentationNotification,
 				moveAttachmentsFn,
 				deleteRepresentationFolderFn,
-				applicationReference: crownDevelopment.reference
+				applicationReference: crownDevelopment.reference,
+				afterSaveFn: (representation) =>
+					service.odwPublisher.publish('written-representation', representation, 'create')
 			},
 			req,
 			res
