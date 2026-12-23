@@ -250,3 +250,37 @@ export const SITE_QUESTIONS = {
 		url: 'questions/expected-submission-date-application'
 	}
 } as const;
+
+export const CHECK_ANSWERS = {
+	title: 'Check your answers',
+	url: '/s62a/cases/create-a-case/check-your-answers',
+	questions: '/s62a/cases/create-a-case/questions/',
+	submit: 'Accept & Submit',
+	notStarted: 'Not started',
+	connectedWarning: 'This will create a second case as part of the connected application.',
+	rows: {
+		phase: { key: 'Application phase', question: 'pre-application-or-application' },
+		advice: { key: 'Pre-application advice requested?', question: 'advice-requested' },
+		reference: { key: 'Pre-application reference', question: 'pre-application-reference' },
+		classification: { key: 'Application classification', question: 'major-or-non-major' },
+		type: { key: 'Application type', question: 'application-type' },
+		primary: { key: 'Local planning authority name', question: 'local-planning-authority' },
+		primaryContact: { key: 'Local planning authority contact', question: 'lpa-contact-details' },
+		secondary: { key: 'Secondary local planning authority?', question: 'has-secondary-local-planning-authority' },
+		secondaryName: { key: 'Secondary local planning authority name', question: 'secondary-local-planning-authority' },
+		secondaryContact: { key: 'Secondary local planning authority contact', question: 'secondary-lpa-contact-details' },
+		agent: { key: 'Agent?', question: 'has-agent' },
+		agentName: { key: 'Agent organisation name', question: 'add-agent-details' },
+		agentAddress: { key: 'Agent address', question: 'agent-address' },
+		agentContacts: { key: 'Agent contacts', question: 'check-agent-contact-details' },
+		applicantType: { key: 'Applicant type', question: 'applicant-type' },
+		organisations: { key: 'Applicant organisations', question: 'check-applicant-details' },
+		applicantContacts: { key: 'Applicant contacts', question: 'check-applicant-contact-details' },
+		address: { key: 'Site address', question: 'site-address' },
+		coordinates: { key: 'Site coordinates', question: 'site-coordinates' },
+		area: { key: 'Site area', question: 'site-area' },
+		description: { key: 'Development description', question: 'development-description' },
+		notification: { key: 'Date notification submitted', question: 'date-notification-of-intent-submitted' },
+		expected: { key: 'Expected submission date', question: 'expected-submission-date-application' }
+	}
+} as const;

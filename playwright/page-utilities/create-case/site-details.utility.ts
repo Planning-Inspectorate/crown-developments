@@ -6,19 +6,10 @@ import {
 	generateSiteCoordinates,
 	generateSiteArea,
 	generateDevelopmentDescription,
-	generateSiteDate,
-	type DateField
+	generateSiteDate
 } from '../generate.utility.ts';
 import { SITE_QUESTIONS } from '../../page-strings/create-case.strings.ts';
 
-function displayDate(date: DateField) {
-	return new Date(Date.UTC(+date.year, +date.month - 1, +date.day)).toLocaleDateString('en-GB', {
-		day: 'numeric',
-		month: 'long',
-		year: 'numeric',
-		timeZone: 'UTC'
-	});
-}
 export async function completeSiteDetails(
 	manager: PageManager,
 	variant: ApplicationVariant,
@@ -66,27 +57,5 @@ export async function completeSiteDetails(
 	await site.expectedSubmission.actions.enterDate(expectedSubmission);
 	await site.expectedSubmission.assertions.hasDateValue(expectedSubmission);
 	await next();
-	// Stop here. No action is taken on the submission button.
-	const summary = manager.checkAnswers.assertions;
-	await summary.isPageDisplayed({
-		expectedUrlContains: '/check-your-answers',
-		expectedKeys: [
-			'Site address',
-			'Site coordinates',
-			'Site area',
-			'Development description',
-			'Date notification submitted',
-			'Expected submission date'
-		],
-		pageValidation
-	});
-	await summary.hasRowValues('Site address', Object.values(address));
-	await summary.hasRowValues('Site coordinates', Object.values(coordinates));
-	if (area)
-		await summary.hasRowValues('Site area', (area.unit === 'hectares' ? 'Hectares: ' : 'Square metres: ') + area.value);
-	else await summary.hasRowAction('Site area', 'Answer');
-	await summary.hasRowValues('Development description', description);
-	await summary.hasRowValues('Date notification submitted', notification ? displayDate(notification) : 'Not started');
-	await summary.hasRowValues('Expected submission date', displayDate(expectedSubmission));
 	return { address, coordinates, area, description, notification, expectedSubmission };
 }

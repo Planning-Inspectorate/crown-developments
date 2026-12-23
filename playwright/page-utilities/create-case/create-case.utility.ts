@@ -1,3 +1,4 @@
+import { checkAnswers } from './check-answers.utility.ts';
 import type { Page } from '@playwright/test';
 import { completeApplicationDetails } from './application-details.utility.ts';
 import { completeLpaDetails } from './lpa-details.utility.ts';
@@ -45,12 +46,7 @@ export class CreateCaseUtility {
 		journey: CreateCaseJourney,
 		options: CreateCaseUtilityOptions = {}
 	): Promise<CreateCaseCapturedAnswers> {
-		const { fullValidation = true } = options;
-
-		// Site answers are checked separately. Full case validation is still pending.
-		if (options.validateCheckAnswers === true) {
-			throw new Error('Full validation of all Check your answers rows is not yet supported.');
-		}
+		const { fullValidation = true, validateCheckAnswers = fullValidation } = options;
 
 		if ((journey.agentContacts?.length ?? 0) > DETAIL_LIMITS.agentContacts) throw new Error('Too many agent contacts');
 
@@ -88,6 +84,7 @@ export class CreateCaseUtility {
 		await manager.common.assertions.verifyPageURL(SITE_ADDRESS.url);
 		if (stopAt === 'siteAddress') return answers;
 		answers.site = await completeSiteDetails(manager, journey.variant, journey.site, pageValidation);
+		await checkAnswers(manager, journey, answers, validateCheckAnswers);
 		return answers;
 	}
 }

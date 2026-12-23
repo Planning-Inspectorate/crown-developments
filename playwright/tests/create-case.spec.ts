@@ -73,7 +73,7 @@ test.describe('S62A > Create case', () => {
 				test(journey.name, { tag: tags }, async ({ page }) => {
 					const answers = await new CreateCaseUtility(page).createCase(journey, {
 						fullValidation: true,
-						validateCheckAnswers: false
+						validateCheckAnswers: true
 					});
 
 					expect(answers.site?.expectedSubmission).toBeDefined();
