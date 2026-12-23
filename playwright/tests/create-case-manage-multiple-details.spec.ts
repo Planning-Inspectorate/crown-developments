@@ -11,7 +11,7 @@ import { expect, test } from '@playwright/test';
 
 import { preApplicationCreateCaseJourneys } from '../fixtures/pre-application-journeys.ts';
 import { PageManager } from '../page-objects/page-manager.index.ts';
-import { CreateCaseUtility } from '../page-utilities/create-case.utility.ts';
+import { CreateCaseUtility } from '../page-utilities/create-case/create-case.utility.ts';
 import { msLogin } from '../page-utilities/microsoft-login.utility.ts';
 
 import type { Page } from '@playwright/test';

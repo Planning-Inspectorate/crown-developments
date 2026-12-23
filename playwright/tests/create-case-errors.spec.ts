@@ -13,7 +13,7 @@ import { DETAIL_LIMITS } from '../page-components/check-details.component.ts';
 import { applicationCreateCaseJourneys } from '../fixtures/application-journeys.ts';
 import { SITE_ADDRESS } from '../page-strings/create-case.strings.ts';
 import { multipleOrganisations, organisationJourney } from '../fixtures/applicant-organisation-journeys.ts';
-import { CreateCaseUtility } from '../page-utilities/create-case.utility.ts';
+import { CreateCaseUtility } from '../page-utilities/create-case/create-case.utility.ts';
 import type { ApplicantOrganisation, ApplicantContact } from '../types/create-case-answers.type.ts';
 import { expect, test } from '@playwright/test';
 import { type ContactDetailsComponent } from '../page-components/contact-details.component.ts';

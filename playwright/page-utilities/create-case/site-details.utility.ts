@@ -1,15 +1,15 @@
-import type { PageManager } from '../page-objects/page-manager.index.ts';
-import type { ApplicationVariant } from '../types/create-case-options.types.ts';
-import type { SiteInput, SiteDetails } from '../types/site-details.type.ts';
-import type { PageValidation } from '../types/page-options.type.ts';
+import type { PageManager } from '../../page-objects/page-manager.index.ts';
+import type { ApplicationVariant } from '../../types/create-case-options.types.ts';
+import type { SiteInput, SiteDetails } from '../../types/site-details.type.ts';
+import type { PageValidation } from '../../types/page-options.type.ts';
 import {
 	generateSiteCoordinates,
 	generateSiteArea,
 	generateDevelopmentDescription,
 	generateSiteDate,
 	type DateField
-} from './generate.utility.ts';
-import { SITE_QUESTIONS } from '../page-strings/create-case.strings.ts';
+} from '../generate.utility.ts';
+import { SITE_QUESTIONS } from '../../page-strings/create-case.strings.ts';
 
 function displayDate(date: DateField) {
 	return new Date(Date.UTC(+date.year, +date.month - 1, +date.day)).toLocaleDateString('en-GB', {

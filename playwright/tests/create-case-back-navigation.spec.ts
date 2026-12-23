@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test';
 import { applicationCreateCaseJourneys } from '../fixtures/application-journeys.ts';
 import { preApplicationCreateCaseJourneys } from '../fixtures/pre-application-journeys.ts';
 import { PageManager } from '../page-objects/page-manager.index.ts';
-import { CreateCaseUtility } from '../page-utilities/create-case.utility.ts';
+import { CreateCaseUtility } from '../page-utilities/create-case/create-case.utility.ts';
 import { msLogin } from '../page-utilities/microsoft-login.utility.ts';
 import type { CreateCaseJourney } from '../types/create-case-journey.type.ts';
 
