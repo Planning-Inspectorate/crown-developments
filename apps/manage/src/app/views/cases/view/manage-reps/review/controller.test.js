@@ -67,7 +67,8 @@ describe('controller', () => {
 					findUnique: mock.fn(() => ({ reference: 'CROWN/2025/0000001' }))
 				},
 				representation: {
-					update: mock.fn()
+					update: mock.fn(),
+					findUniqueOrThrow: mock.fn(() => ({ id: 'rep-id-1', reference: 'ref-1' }))
 				},
 				representationDocument: {
 					findFirst: mock.fn(() => ({ id: 'doc-id-1' })),
@@ -78,7 +79,8 @@ describe('controller', () => {
 			const { reviewRepresentationSubmission } = buildReviewControllers({
 				db: mockDb,
 				logger,
-				getSharePointDrive: () => mockSharePoint
+				getSharePointDrive: () => mockSharePoint,
+				odwPublisher: { publish: mock.fn() }
 			});
 
 			const mockReq = {
@@ -1016,14 +1018,22 @@ describe('controller', () => {
 			const mockDb = {
 				$transaction: async (fn) =>
 					await fn({
-						representation: { update: mock.fn(), findUnique: mock.fn() },
+						representation: {
+							update: mock.fn(),
+							findUnique: mock.fn(),
+							findUniqueOrThrow: mock.fn(() => ({ id: 'rep-id-1', reference: 'ref-1' }))
+						},
 						representationDocument: { update: mock.fn(), findFirst: mock.fn() }
 					}),
 				representation: { update: mock.fn(), findUnique: mock.fn() },
 				representationDocument: { update: mock.fn(), findFirst: mock.fn() }
 			};
 			const logger = mockLogger();
-			const { redactRepresentationPost } = buildReviewControllers({ db: mockDb, logger });
+			const { redactRepresentationPost } = buildReviewControllers({
+				db: mockDb,
+				logger,
+				odwPublisher: { publish: mock.fn() }
+			});
 
 			const mockReq = {
 				params: { id: 'case-1', representationRef: 'ref-1' },
@@ -1047,15 +1057,22 @@ describe('controller', () => {
 			const mockDb = {
 				$transaction: async (fn) =>
 					await fn({
-						representation: { update: mock.fn(), findUnique: mock.fn() },
+						representation: {
+							update: mock.fn(),
+							findUnique: mock.fn(),
+							findUniqueOrThrow: mock.fn(() => ({ id: 'rep-id-1', reference: 'ref-1' }))
+						},
 						representationDocument: { update: mock.fn(), findFirst: mock.fn() }
 					}),
 				representation: { update: mock.fn(), findUnique: mock.fn() },
 				representationDocument: { update: mock.fn(), findFirst: mock.fn() }
 			};
 			const logger = mockLogger();
-			const { redactRepresentationPost } = buildReviewControllers({ db: mockDb, logger });
-
+			const { redactRepresentationPost } = buildReviewControllers({
+				db: mockDb,
+				logger,
+				odwPublisher: { publish: mock.fn() }
+			});
 			const mockReq = {
 				params: { id: 'case-1', representationRef: 'ref-1' },
 				baseUrl: '/manage',
@@ -2165,13 +2182,17 @@ describe('controller', () => {
 			const mockDb = {
 				$transaction: mock.fn((fn) => fn(mockDb)),
 				crownDevelopment: { findUnique: mock.fn(() => ({ reference: 'CROWN/2025/0000001' })) },
-				representation: { update: mock.fn() },
+				representation: {
+					update: mock.fn(),
+					findUniqueOrThrow: mock.fn(() => ({ id: 'rep-id-1', reference: 'ref-1' }))
+				},
 				representationDocument: { findFirst: mock.fn(), update: mock.fn() }
 			};
 			const logger = mockLogger();
 			const { reviewRepresentationSubmission } = buildReviewControllers({
 				db: mockDb,
 				logger,
+				odwPublisher: { publish: mock.fn() },
 				getSharePointDrive: () => mockSharePoint
 			});
 			const mockReq = {
@@ -2211,13 +2232,17 @@ describe('controller', () => {
 			const mockDb = {
 				$transaction: mock.fn((fn) => fn(mockDb)),
 				crownDevelopment: { findUnique: mock.fn(() => ({ reference: 'CROWN/2025/0000001' })) },
-				representation: { update: mock.fn() },
+				representation: {
+					update: mock.fn(),
+					findUniqueOrThrow: mock.fn(() => ({ id: 'rep-id-1', reference: 'ref-1' }))
+				},
 				representationDocument: { findFirst: mock.fn(), update: mock.fn() }
 			};
 			const logger = mockLogger();
 			const { reviewRepresentationSubmission } = buildReviewControllers({
 				db: mockDb,
 				logger,
+				odwPublisher: { publish: mock.fn() },
 				getSharePointDrive: () => mockSharePoint
 			});
 			const mockReq = {
@@ -2257,13 +2282,17 @@ describe('controller', () => {
 			const mockDb = {
 				$transaction: mock.fn((fn) => fn(mockDb)),
 				crownDevelopment: { findUnique: mock.fn(() => ({ reference: 'CROWN/2025/0000001' })) },
-				representation: { update: mock.fn() },
+				representation: {
+					update: mock.fn(),
+					findUniqueOrThrow: mock.fn(() => ({ id: 'rep-id-1', reference: 'ref-1' }))
+				},
 				representationDocument: { findFirst: mock.fn(), update: mock.fn() }
 			};
 			const logger = mockLogger();
 			const { reviewRepresentationSubmission } = buildReviewControllers({
 				db: mockDb,
 				logger,
+				odwPublisher: { publish: mock.fn() },
 				getSharePointDrive: () => mockSharePoint
 			});
 			const mockReq = {

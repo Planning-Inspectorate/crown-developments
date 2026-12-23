@@ -37,7 +37,8 @@ describe('reinstate rep controller', () => {
 			};
 			const reinstateRepresentationController = buildReinstateRepresentationController({
 				db: mockDb,
-				logger: mockLogger()
+				logger: mockLogger(),
+				odwPublisher: { publish: mock.fn() }
 			});
 
 			await reinstateRepresentationController(mockReq, mockRes);
@@ -64,7 +65,8 @@ describe('reinstate rep controller', () => {
 			};
 			const reinstateRepresentationController = buildReinstateRepresentationController({
 				db: mockDb,
-				logger: mockLogger()
+				logger: mockLogger(),
+				odwPublisher: { publish: mock.fn() }
 			});
 
 			await assert.rejects(() => reinstateRepresentationController(mockReq, mockRes));

@@ -8,7 +8,10 @@ import {
 import { assertRenders404Page } from '@pins/crowndev-lib/testing/custom-asserts.js';
 import { mockLogger } from '@planning-inspectorate/core/testing';
 import { Prisma } from '@pins/crowndev-database/src/client/client.ts';
-import { REPRESENTATION_SUBMITTED_FOR_ID } from '@pins/crowndev-database/src/seed/data-static.ts';
+import {
+	REPRESENTATION_STATUS_ID,
+	REPRESENTATION_SUBMITTED_FOR_ID
+} from '@pins/crowndev-database/src/seed/data-static.ts';
 
 describe('written representations', () => {
 	describe('viewAddRepresentationSuccessPage', () => {
@@ -289,6 +292,62 @@ describe('written representations', () => {
 			);
 		});
 
+		it('should publish the saved representation to ODW with a create event', async () => {
+			const mockReq = {
+				params: { id: 'cfe3dc29-1f63-45e6-81dd-da8183842bf8' },
+				session: {}
+			};
+			const mockRes = {
+				redirect: mock.fn(),
+				locals: {
+					journeyResponse: { answers: {} },
+					journey: { isComplete: mock.fn(() => true) }
+				}
+			};
+			const savedRepresentation = {
+				id: 'representation-1',
+				reference: 'AAAAA-BBBBB',
+				comment: 'Saved comment'
+			};
+			const mockDb = {
+				$transaction: mock.fn((fn) => fn(mockDb)),
+				representation: {
+					create: mock.fn(() => savedRepresentation)
+				},
+				crownDevelopment: {
+					findUnique: mock.fn(() => ({ reference: 'ref-1' }))
+				}
+			};
+			const mockOdwPublisher = { publish: mock.fn() };
+			const saveRepresentationController = buildSaveRepresentationController(
+				{
+					db: mockDb,
+					logger: mockLogger(),
+					getSharePointDrive: mock.fn(() => () => null),
+					odwPublisher: mockOdwPublisher
+				},
+				mock.fn(() => 'AAAAA-BBBBB'),
+				mock.fn(),
+				mock.fn()
+			);
+
+			await saveRepresentationController(mockReq, mockRes);
+
+			assert.strictEqual(mockOdwPublisher.publish.mock.callCount(), 1);
+			assert.deepStrictEqual(mockOdwPublisher.publish.mock.calls[0].arguments, [
+				'written-representation',
+				{
+					Application: {
+						reference: 'ref-1'
+					},
+					comment: 'Saved comment',
+					id: 'representation-1',
+					reference: 'AAAAA-BBBBB'
+				},
+				'create'
+			]);
+		});
+
 		it('should wrap prisma errors if it fails to create a new representation', async () => {
 			const mockReq = {
 				params: { id: 'cfe3dc29-1f63-45e6-81dd-da8183842bf8' },
@@ -344,6 +403,172 @@ describe('written representations', () => {
 			assert.strictEqual(mockDb.representation.create.mock.callCount(), 1);
 			assert.strictEqual(mockOdwPublisher.publish.mock.callCount(), 0);
 			assert.strictEqual(mockRes.redirect.mock.callCount(), 0);
+		});
+		it('should save representation attachments metadata and move files when the representation has attachments when submittedFor is myself', async () => {
+			const mockReq = {
+				params: { id: 'cfe3dc29-1f63-45e6-81dd-da8183842bf8' },
+				session: {}
+			};
+			const answers = {
+				submittedForId: 'myself',
+				myselfFirstName: 'Test',
+				myselfLastName: 'Name',
+				myselfEmail: 'test@email.com',
+				myselfComment: 'some comments',
+				myselfContainsAttachments: 'yes',
+				myselfAttachments: [
+					{ itemId: 'file-1', fileName: 'file1.pdf', size: 12345 },
+					{ itemId: 'file-2', fileName: 'file2.pdf', size: 67890 }
+				]
+			};
+			const mockRes = {
+				locals: {
+					journeyResponse: { answers },
+					journey: {
+						isComplete: mock.fn(() => true)
+					}
+				},
+				status: mock.fn(),
+				render: mock.fn(),
+				redirect: mock.fn()
+			};
+			const moveAttachmentsFn = mock.fn();
+			const mockDb = {
+				$transaction: mock.fn((fn) => fn(mockDb)),
+				crownDevelopment: {
+					findUnique: mock.fn(() => ({
+						id: 'case-1',
+						reference: 'CROWN/2025/0000001',
+						description: 'a big project',
+						SiteAddress: { line1: '4 the street', line2: 'town', postcode: 'wc1w 1bw' }
+					}))
+				},
+				representation: {
+					create: mock.fn(() => ({
+						id: 'representation-1'
+					})),
+					count: mock.fn(() => 0),
+					findUnique: mock.fn(() => ({ reference: 'AAAAA-BBBBB', Application: { reference: 'ref-1' } }))
+				},
+				representationDocument: {
+					createMany: mock.fn()
+				}
+			};
+			const uniqueReferenceFn = mock.fn(() => 'AAAAA-BBBBB');
+			const logger = mockLogger();
+			const mockNotifyClient = {
+				sendAcknowledgementOfRepresentation: mock.fn()
+			};
+			const getSharePointDrive = mock.fn(() => () => null);
+			const deleteRepresentationFolderFn = mock.fn();
+			const service = {
+				db: mockDb,
+				logger,
+				notifyClient: mockNotifyClient,
+				getSharePointDrive,
+				odwPublisher: { publish: mock.fn() }
+			};
+			const saveRepresentationController = buildSaveRepresentationController(
+				service,
+				uniqueReferenceFn,
+				moveAttachmentsFn,
+				deleteRepresentationFolderFn
+			);
+
+			await saveRepresentationController(mockReq, mockRes);
+
+			assert.strictEqual(mockDb.representation.create.mock.callCount(), 1);
+			assert.deepStrictEqual(mockDb.representation.create.mock.calls[0].arguments[0].data.Attachments, {
+				createMany: {
+					data: [
+						{ itemId: 'file-1', fileName: 'file1.pdf', statusId: REPRESENTATION_STATUS_ID.AWAITING_REVIEW },
+						{ itemId: 'file-2', fileName: 'file2.pdf', statusId: REPRESENTATION_STATUS_ID.AWAITING_REVIEW }
+					]
+				}
+			});
+		});
+		it('should save representation attachments metadata and move files when the representation has attachments when submittedFor is on-behalf-of', async () => {
+			const mockReq = {
+				params: { id: 'cfe3dc29-1f63-45e6-81dd-da8183842bf8' },
+				session: {}
+			};
+			const answers = {
+				submittedForId: 'on-behalf-of',
+				submitterFirstName: 'Test',
+				submitterLastName: 'Name',
+				submitterEmail: 'test@email.com',
+				submitterComment: 'some comments',
+				submitterContainsAttachments: 'yes',
+				submitterAttachments: [
+					{ itemId: 'file-1', fileName: 'file1.pdf', size: 12345 },
+					{ itemId: 'file-2', fileName: 'file2.pdf', size: 67890 }
+				]
+			};
+			const mockRes = {
+				locals: {
+					journeyResponse: { answers },
+					journey: {
+						isComplete: mock.fn(() => true)
+					}
+				},
+				status: mock.fn(),
+				render: mock.fn(),
+				redirect: mock.fn()
+			};
+			const moveAttachmentsFn = mock.fn();
+			const deleteRepresentationFolderFn = mock.fn();
+			const mockDb = {
+				$transaction: mock.fn((fn) => fn(mockDb)),
+				crownDevelopment: {
+					findUnique: mock.fn(() => ({
+						id: 'case-1',
+						reference: 'CROWN/2025/0000001',
+						description: 'a big project',
+						SiteAddress: { line1: '4 the street', line2: 'town', postcode: 'wc1w 1bw' }
+					}))
+				},
+				representation: {
+					create: mock.fn(() => ({
+						id: 'representation-1'
+					})),
+					count: mock.fn(() => 0),
+					findUnique: mock.fn(() => ({ reference: 'AAAAA-BBBBB', Application: { reference: 'ref-1' } }))
+				},
+				representationDocument: {
+					createMany: mock.fn()
+				}
+			};
+			const uniqueReferenceFn = mock.fn(() => 'AAAAA-BBBBB');
+			const logger = mockLogger();
+			const mockNotifyClient = {
+				sendAcknowledgementOfRepresentation: mock.fn()
+			};
+			const getSharePointDrive = mock.fn(() => () => null);
+			const service = {
+				db: mockDb,
+				logger,
+				notifyClient: mockNotifyClient,
+				getSharePointDrive,
+				odwPublisher: { publish: mock.fn() }
+			};
+			const saveRepresentationController = buildSaveRepresentationController(
+				service,
+				uniqueReferenceFn,
+				moveAttachmentsFn,
+				deleteRepresentationFolderFn
+			);
+
+			await saveRepresentationController(mockReq, mockRes);
+			assert.strictEqual(mockDb.representation.create.mock.callCount(), 1);
+			assert.deepStrictEqual(mockDb.representation.create.mock.calls[0].arguments[0].data.Attachments, {
+				createMany: {
+					data: [
+						{ itemId: 'file-1', fileName: 'file1.pdf', statusId: REPRESENTATION_STATUS_ID.AWAITING_REVIEW },
+						{ itemId: 'file-2', fileName: 'file2.pdf', statusId: REPRESENTATION_STATUS_ID.AWAITING_REVIEW }
+					]
+				}
+			});
+			assert.strictEqual(moveAttachmentsFn.mock.callCount(), 1);
 		});
 	});
 	describe('getApplicationReference', () => {

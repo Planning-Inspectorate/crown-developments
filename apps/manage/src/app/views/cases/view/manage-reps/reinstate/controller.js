@@ -1,7 +1,7 @@
 import { validateParams } from '../view/controller.js';
 import { wrapPrismaError } from '@planning-inspectorate/core/util';
 import { REPRESENTATION_STATUS_ID } from '@pins/crowndev-database/src/seed/data-static.ts';
-
+import { representationOdwInclude } from '@pins/crowndev-lib/odw/representation-include.ts';
 export function reinstateRepConfirmation(req, res) {
 	const { id, representationRef } = validateParams(req.params);
 
@@ -13,7 +13,7 @@ export function reinstateRepConfirmation(req, res) {
 }
 
 export function buildReinstateRepresentationController(service) {
-	const { db, logger } = service;
+	const { db, logger, odwPublisher } = service;
 	return async (req, res) => {
 		const { id, representationRef } = validateParams(req.params);
 		const representation = await db.representation.findUnique({
@@ -28,12 +28,13 @@ export function buildReinstateRepresentationController(service) {
 			WithdrawalReason: { disconnect: true },
 			preWithdrawalStatusId: null
 		};
-
+		let updatedRepresentation;
 		try {
-			await db.$transaction(async ($tx) => {
-				await $tx.representation.update({
+			updatedRepresentation = await db.$transaction(async ($tx) => {
+				const updated = await $tx.representation.update({
 					where: { id: representation.id },
-					data: updateInput
+					data: updateInput,
+					include: representationOdwInclude
 				});
 
 				await $tx.withdrawalRequestDocument.deleteMany({
@@ -41,6 +42,7 @@ export function buildReinstateRepresentationController(service) {
 						representationId: representation.id
 					}
 				});
+				return updated;
 			});
 		} catch (error) {
 			wrapPrismaError({
@@ -50,6 +52,8 @@ export function buildReinstateRepresentationController(service) {
 				logParams: { id, representationRef }
 			});
 		}
+
+		await odwPublisher.publish('written-representation', updatedRepresentation, 'update');
 
 		return res.redirect(req.baseUrl + '/view/reinstate-representation-success');
 	};

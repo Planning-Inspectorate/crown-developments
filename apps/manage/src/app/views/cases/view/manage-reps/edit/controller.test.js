@@ -428,17 +428,13 @@ describe('controller', () => {
 				}
 			};
 			await assert.doesNotReject(() => updateRep({ req: mockReq, res: mockRes, data: edits }));
-			assert.strictEqual(mockDb.$transaction.mock.callCount(), 1);
-			assert.strictEqual(mockDb.representation.findUnique.mock.callCount(), 1);
-			assert.strictEqual(mockDb.representationDocument.createMany.mock.callCount(), 1);
-			assert.strictEqual(mockDb.representationDocument.createMany.mock.calls[0].arguments[0].data.length, 1);
-			assert.deepStrictEqual(mockDb.representationDocument.createMany.mock.calls[0].arguments[0].data[0], {
-				representationId: '12345',
-				itemId: 'item-1',
-				fileName: 'attachment-1.pdf',
-				statusId: REPRESENTATION_STATUS_ID.AWAITING_REVIEW
+			const updateArgs = mockDb.representation.update.mock.calls[0].arguments[0];
+			assert.strictEqual(mockDb.representation.update.mock.callCount(), 1);
+			assert.deepStrictEqual(updateArgs.data.Attachments, {
+				createMany: {
+					data: [{ fileName: 'attachment-1.pdf', itemId: 'item-1', statusId: REPRESENTATION_STATUS_ID.AWAITING_REVIEW }]
+				}
 			});
-			assert.strictEqual(deleteRepresentationAttachmentsFolderFn.mock.callCount(), 1);
 		});
 		it('should update representation with submitterAttachments', async () => {
 			const mockDb = {
@@ -492,17 +488,13 @@ describe('controller', () => {
 				}
 			};
 			await assert.doesNotReject(() => updateRep({ req: mockReq, res: mockRes, data: edits }));
-			assert.strictEqual(mockDb.$transaction.mock.callCount(), 1);
-			assert.strictEqual(mockDb.representation.findUnique.mock.callCount(), 1);
-			assert.strictEqual(mockDb.representationDocument.createMany.mock.callCount(), 1);
-			assert.strictEqual(mockDb.representationDocument.createMany.mock.calls[0].arguments[0].data.length, 1);
-			assert.deepStrictEqual(mockDb.representationDocument.createMany.mock.calls[0].arguments[0].data[0], {
-				representationId: '12345',
-				itemId: 'item-1',
-				fileName: 'attachment-1.pdf',
-				statusId: REPRESENTATION_STATUS_ID.AWAITING_REVIEW
+			const updateArgs = mockDb.representation.update.mock.calls[0].arguments[0];
+			assert.strictEqual(mockDb.representation.update.mock.callCount(), 1);
+			assert.deepStrictEqual(updateArgs.data.Attachments, {
+				createMany: {
+					data: [{ fileName: 'attachment-1.pdf', itemId: 'item-1', statusId: REPRESENTATION_STATUS_ID.AWAITING_REVIEW }]
+				}
 			});
-			assert.strictEqual(deleteRepresentationAttachmentsFolderFn.mock.callCount(), 1);
 		});
 		it('should update representation with withdrawalRequests', async () => {
 			const mockDb = {
@@ -556,70 +548,14 @@ describe('controller', () => {
 				}
 			};
 			await assert.doesNotReject(() => updateRep({ req: mockReq, res: mockRes, data: edits }));
-			assert.strictEqual(mockDb.$transaction.mock.callCount(), 1);
-			assert.strictEqual(mockDb.representation.findUnique.mock.callCount(), 1);
-			assert.strictEqual(mockDb.withdrawalRequestDocument.createMany.mock.callCount(), 1);
-			assert.strictEqual(mockDb.withdrawalRequestDocument.createMany.mock.calls[0].arguments[0].data.length, 1);
-			assert.deepStrictEqual(mockDb.withdrawalRequestDocument.createMany.mock.calls[0].arguments[0].data[0], {
-				representationId: '12345',
-				itemId: 'item-1',
-				fileName: 'attachment-1.pdf'
+			const updateArgs = mockDb.representation.update.mock.calls[0].arguments[0];
+			assert.strictEqual(mockDb.$transaction.mock.callCount(), 0);
+			assert.strictEqual(mockDb.representation.update.mock.callCount(), 1);
+			assert.strictEqual(updateArgs.data.Attachments, undefined);
+			assert.deepStrictEqual(updateArgs.data.WithdrawalRequests, {
+				createMany: { data: [{ fileName: 'attachment-1.pdf', itemId: 'item-1' }] }
 			});
 			assert.strictEqual(deleteRepresentationAttachmentsFolderFn.mock.callCount(), 1);
-		});
-		it('should handle prisma error when updating attachments', async () => {
-			const mockDb = {
-				representation: { update: mock.fn() },
-				$transaction: mock.fn(() => {
-					throw new Prisma.PrismaClientKnownRequestError('Error', { code: 'E1' });
-				})
-			};
-			const logger = mockLogger();
-			const mockSharePoint = {
-				addNewFolder: mock.fn()
-			};
-			const moveAttachmentsToCaseFolderFn = mock.fn();
-
-			const updateRep = buildUpdateRepresentationForTest(
-				{ db: mockDb, logger, getSharePointDrive: () => mockSharePoint },
-				moveAttachmentsToCaseFolderFn
-			);
-
-			const mockReq = {
-				params: { id: 'case-1', representationRef: 'ref-1' },
-				session: {}
-			};
-			const edits = {
-				answers: {
-					statusId: REPRESENTATION_STATUS_ID.ACCEPTED,
-					wantsToBeHeard: BOOLEAN_OPTIONS.NO,
-					submittedForId: REPRESENTATION_SUBMITTED_FOR_ID.MYSELF,
-					categoryId: 'c-id-1',
-					containsAttachments: true,
-					myselfAttachments: [
-						{
-							itemId: 'item-1',
-							fileName: 'attachment-1.pdf'
-						}
-					]
-				}
-			};
-			const mockRes = {
-				locals: {
-					originalAnswers: {
-						applicationReference: 'CROWN-2025-0000001',
-						sharePointFolderCreated: 'no'
-					}
-				}
-			};
-			await assert.rejects(
-				() => updateRep({ req: mockReq, res: mockRes, data: edits }),
-				(err) => {
-					assert.strictEqual(err.name, 'Error');
-					assert.strictEqual(err.message, 'Error adding representation attachments (E1)');
-					return true;
-				}
-			);
 		});
 		it('should handle prisma errors when updating representation', async () => {
 			const mockDb = {

@@ -40,7 +40,7 @@ import {
 	getStatusDisplayName,
 	viewReviewRedirect
 } from '@pins/crowndev-lib/forms/representations/review-utils.ts';
-
+import { representationOdwInclude } from '@pins/crowndev-lib/odw/representation-include.ts';
 // Immediate export to make sure importers do not break.
 export { viewReviewRedirect };
 
@@ -88,7 +88,8 @@ export async function viewRepresentationAwaitingReview(req, res) {
  * @returns {ReviewControllers}
  */
 export function buildReviewControllers(service, journeyId) {
-	const { db, logger, getSharePointDrive, textAnalyticsClient } = service;
+	const { db, logger, getSharePointDrive, textAnalyticsClient, odwPublisher } = service;
+	const updateReviewStatus = (req, db, logger) => updateRepresentationItemsReviewStatus(req, db, logger, odwPublisher);
 	/** @type {ReviewControllers} */
 	const controllers = {
 		async reviewRepresentationSubmission(req, res) {
@@ -110,7 +111,7 @@ export function buildReviewControllers(service, journeyId) {
 			);
 			const sessionFiles = req.session?.files?.[representationRef];
 
-			await updateRepresentationItemsReviewStatus(req, db, logger);
+			await updateReviewStatus(req, db, logger);
 
 			const sharePointDrive = getSharePointDrive(req.session);
 
@@ -323,7 +324,7 @@ export function buildReviewControllers(service, journeyId) {
 				journeyId: JOURNEY_ID
 			});
 		},
-		redactRepresentationPost: buildSharedRedactRepresentationPost(db, logger, updateRepresentationItemsReviewStatus),
+		redactRepresentationPost: buildSharedRedactRepresentationPost(db, logger, updateReviewStatus),
 		redactConfirmation: redactConfirmationHandler,
 		async acceptRedactedComment(req, res) {
 			const { representationRef } = validateParams(req.params);
@@ -660,7 +661,7 @@ function getRedactedFile(req, representationRef, itemId) {
 	return files?.[representationRef]?.[itemId]?.uploadedFiles || [];
 }
 
-async function updateRepresentationItemsReviewStatus(req, db, logger) {
+async function updateRepresentationItemsReviewStatus(req, db, logger, odwPublisher) {
 	const { id, representationRef } = req.params;
 
 	const decisions = req.session?.reviewDecisions?.[representationRef] || {};
@@ -668,8 +669,11 @@ async function updateRepresentationItemsReviewStatus(req, db, logger) {
 
 	if (!Object.keys(decisions).length) return;
 
+	let updatedRepresentation;
 	try {
-		await db.$transaction(async (tx) => {
+		updatedRepresentation = await db.$transaction(async (tx) => {
+			let hasUpdates = false;
+
 			for (const [key, value] of Object.entries(decisions)) {
 				if (key === 'comment') {
 					/** @type {import('@pins/crowndev-database').Prisma.RepresentationUpdateInput} */
@@ -684,6 +688,7 @@ async function updateRepresentationItemsReviewStatus(req, db, logger) {
 						where: { reference: representationRef },
 						data: repUpdate
 					});
+					hasUpdates = true;
 					continue;
 				}
 
@@ -705,7 +710,7 @@ async function updateRepresentationItemsReviewStatus(req, db, logger) {
 						where: { reference: representationRef },
 						data: { distressingContentInRepresentation: distressingContentValue }
 					});
-
+					hasUpdates = true;
 					continue;
 				}
 
@@ -739,7 +744,15 @@ async function updateRepresentationItemsReviewStatus(req, db, logger) {
 					where: { id: document.id },
 					data: repDocUpdate
 				});
+				hasUpdates = true;
 			}
+
+			if (!hasUpdates) return null;
+
+			return tx.representation.findUniqueOrThrow({
+				where: { reference: representationRef },
+				include: representationOdwInclude
+			});
 		});
 	} catch (error) {
 		wrapPrismaError({
@@ -748,6 +761,10 @@ async function updateRepresentationItemsReviewStatus(req, db, logger) {
 			message: 'updating representation/document within transaction',
 			logParams: { id, representationRef }
 		});
+	}
+
+	if (updatedRepresentation) {
+		await odwPublisher.publish('written-representation', updatedRepresentation, 'update');
 	}
 }
 
