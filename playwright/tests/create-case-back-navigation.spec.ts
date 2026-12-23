@@ -1,3 +1,5 @@
+import { generateSiteDate } from '../page-utilities/generate.utility.ts';
+import { getSimpleJourney } from '../page-utilities/journey-selector.utility.ts';
 import { multipleOrganisations } from '../fixtures/applicant-organisation-journeys.ts';
 import { expect, test } from '@playwright/test';
 import { applicationCreateCaseJourneys } from '../fixtures/application-journeys.ts';
@@ -61,6 +63,7 @@ test.describe(
 					const back = () => manager.common.actions.clickActionButton('back');
 					const next = () => manager.common.actions.clickActionButton('continue');
 					const answers = await new CreateCaseUtility(page).createCase(journey, {
+						stopAt: 'siteAddress',
 						fullValidation: false,
 						validateCheckAnswers: false
 					});
@@ -253,7 +256,9 @@ for (const optional of [false, true]) {
 			const manager = new PageManager(page);
 			const back = () => manager.common.actions.clickActionButton('back');
 			const next = () => manager.common.actions.clickActionButton('continue');
-			const answers = await new CreateCaseUtility(page).createCase(multipleOrganisations(optional));
+			const answers = await new CreateCaseUtility(page).createCase(multipleOrganisations(optional), {
+				stopAt: 'siteAddress'
+			});
 			const organisations = answers.applicantOrganisations;
 			const contacts = answers.applicantContacts;
 			if (!organisations || !contacts) throw new Error('Missing saved organisations or contacts');
@@ -289,3 +294,42 @@ for (const optional of [false, true]) {
 		}
 	);
 }
+
+test(
+	'S62A > Site details > Return from Check your answers through every site page',
+	{ tag: ['@site-details', '@back-navigation', '@application', '@regression', '@full-regression'] },
+	async ({ page }) => {
+		const manager = new PageManager(page);
+		const site = manager.siteDetails;
+		const back = () => manager.common.actions.clickActionButton('back');
+		const answers = await new CreateCaseUtility(page).createCase({
+			...getSimpleJourney('application'),
+			site: {
+				notification: generateSiteDate('before')
+			}
+		});
+		const saved = answers.site;
+		if (!saved?.notification) throw new Error('Site details missing');
+		// Check your answers has no GOV.UK Back link.
+		await manager.common.actions.goBack();
+		await site.assertions.isPageDisplayed('application');
+		await site.expectedSubmission.assertions.hasDateValue(saved.expectedSubmission);
+		await back();
+		await site.assertions.isPageDisplayed('notification');
+		await site.notification.assertions.hasDateValue(saved.notification);
+		await back();
+		await site.assertions.isPageDisplayed('description');
+		await site.assertions.hasDescription(saved.description);
+		await back();
+		await site.assertions.isPageDisplayed('area');
+		await site.assertions.hasArea(saved.area);
+		await back();
+		await site.assertions.isPageDisplayed('coordinates');
+		await manager.coordinates.assertions.hasCoordinateValues(saved.coordinates);
+		await back();
+		await site.assertions.isPageDisplayed('address');
+		await manager.address.assertions.hasAddressValues(saved.address);
+		await back();
+		await manager.checkApplicantContactDetails.assertions.isPageDisplayed({ optional: false, state: 'withDetails' });
+	}
+);

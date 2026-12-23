@@ -1,3 +1,4 @@
+import { SiteDetailsPage } from './site-details.page.ts';
 import type { Page } from '@playwright/test';
 
 import { AddressUtility } from '../page-components/address.component.ts';
@@ -37,6 +38,7 @@ import { CheckAgentContactDetailsPage } from './agent-contact-details.page.ts';
 export class PageManager {
 	private readonly page: Page;
 
+	public readonly siteDetails: SiteDetailsPage;
 	public readonly address: AddressUtility;
 	public readonly checkAnswers: CheckAnswersComponent;
 	public readonly checkDetails: CheckDetailsComponent;
@@ -70,6 +72,7 @@ export class PageManager {
 
 	constructor(page: Page) {
 		this.page = page;
+		this.siteDetails = new SiteDetailsPage(page);
 
 		this.address = new AddressUtility(page);
 		this.checkAnswers = new CheckAnswersComponent(page);

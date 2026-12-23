@@ -1,3 +1,4 @@
+import { completeSiteDetails } from './site-details.utility.ts';
 import { DETAIL_LIMITS } from '../page-components/check-details.component.ts';
 import { generateOrganisationName } from './generate.utility.ts';
 import { randomInt } from 'node:crypto';
@@ -107,11 +108,9 @@ export class CreateCaseUtility {
 	): Promise<CreateCaseCapturedAnswers> {
 		const { fullValidation = true } = options;
 
-		// TODO: Restore Check your answers validation when the journey reaches that page.
+		// Site answers are checked separately. Full case validation is still pending.
 		if (options.validateCheckAnswers === true) {
-			throw new Error(
-				'Check your answers validation is not yet supported. The create case journey currently stops at the site address page.'
-			);
+			throw new Error('Full validation of all Check your answers rows is not yet supported.');
 		}
 
 		const organisations = (journey.applicantOrganisations ?? []).map((org, i) => ({
@@ -439,16 +438,8 @@ export class CreateCaseUtility {
 		await this.pageManager.common.assertions.verifyPageURL(SITE_ADDRESS.url);
 
 		const capturedAnswers = this.toCapturedAnswers(answers);
-
-		// Check your answers
-		// await this.pageManager.checkAnswers.assertions.isPageDisplayed({
-		// 	expectedTitle: CHECK_YOUR_ANSWERS_TITLE,
-		// 	pageValidation
-		// });
-
-		// if (options.validateCheckAnswers) {
-		// 	await this.validateCheckAnswers(capturedAnswers);
-		// }
+		if (options.stopAt === 'siteAddress') return capturedAnswers;
+		capturedAnswers.site = await completeSiteDetails(this.pageManager, journey.variant, journey.site, pageValidation);
 
 		return capturedAnswers;
 	}

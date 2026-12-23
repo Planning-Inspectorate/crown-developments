@@ -1,3 +1,4 @@
+import type { SiteDetails } from './site-details.type.ts';
 import type { UkAddress } from './component-types/address.type.ts';
 import type { ContactDetails } from './component-types/contact-details.type.ts';
 
@@ -7,6 +8,7 @@ export type ApplicantOrganisation = { name: string; address: UkAddress };
 export type ApplicantContact = ContactDetails & { organisationName?: string };
 
 export type CreateCaseCapturedAnswers = {
+	site?: SiteDetails;
 	journeyName: string;
 	applicationStage: string;
 	adviceRequested?: string;

@@ -76,6 +76,7 @@ test.describe('S62A > Create case', () => {
 						validateCheckAnswers: false
 					});
 
+					expect(answers.site?.expectedSubmission).toBeDefined();
 					expect(answers.applicantType).toBe(journey.applicantType);
 
 					if (journey.applicantType === 'organisation') {

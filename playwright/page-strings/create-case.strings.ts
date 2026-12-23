@@ -231,3 +231,22 @@ export const APPLICANT_ORGANISATION_ADDRESS = {
 	title: 'What is the address of the applicant organisation?',
 	url: '/applicant-organisation-address'
 } as const;
+
+export const SITE_QUESTIONS = {
+	address: SITE_ADDRESS,
+	coordinates: { title: 'What are the coordinates of the site?', url: 'questions/site-coordinates' },
+	area: { title: 'What is the area of the site?', url: 'questions/site-area' },
+	description: { title: 'What is the description of the development?', url: 'questions/development-description' },
+	notification: {
+		title: 'When was the notification of intent submitted? (optional)',
+		url: 'questions/date-notification-of-intent-submitted'
+	},
+	application: {
+		title: 'When is the application expected to be submitted?',
+		url: 'questions/expected-submission-date-application'
+	},
+	preApplication: {
+		title: 'When is the pre-application advice expected to be submitted?',
+		url: 'questions/expected-submission-date-application'
+	}
+} as const;
