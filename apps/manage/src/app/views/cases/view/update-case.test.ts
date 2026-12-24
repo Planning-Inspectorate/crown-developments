@@ -90,7 +90,7 @@ describe('case details', () => {
 			await assert.rejects(() => updateCase(makeSaveParams(mockReq, mockRes, data)));
 		});
 		it('should do nothing if no updates', async () => {
-			const logger = mockLogger();
+			const logger = mockLogger() as any;
 			const mockDb = {
 				$transaction: mock.fn(() => Promise.resolve()),
 				crownDevelopment: {
@@ -109,7 +109,7 @@ describe('case details', () => {
 			assert.strictEqual(args, 'no case updates to apply');
 		});
 		it('should call db update and add to session', async () => {
-			const logger = mockLogger();
+			const logger = mockLogger() as any;
 			const mockDb = {
 				$transaction: mock.fn(() => Promise.resolve()),
 				crownDevelopment: {
@@ -3050,6 +3050,165 @@ describe('audit recording', () => {
 				assert.strictEqual(entries[0].metadata.fieldName, 'Development description');
 				assert.strictEqual(entries[0].metadata.oldValue, 'Old description text');
 				assert.strictEqual(entries[0].metadata.newValue, '-');
+			});
+		});
+		describe('coordinates', () => {
+			it('should record a single audit entry for site coordinates when both values change', async () => {
+				const logger = mockLogger();
+				const mockAudit = createMockAudit();
+				const mockDb = buildDbForAudit({
+					siteEasting: 407128,
+					siteNorthing: 740060
+				});
+
+				const updateCase = buildUpdateCase({ db: mockDb, logger, audit: mockAudit, isAuditLive: true });
+				const mockReq = {
+					params: { id: 'case-1' },
+					session: { account: { localAccountId: 'user-123' } }
+				};
+				const mockRes = buildMockRes();
+				const data = {
+					answers: {
+						siteEasting: '123456',
+						siteNorthing: '654321'
+					}
+				};
+
+				await updateCase({ req: asReq(mockReq), res: asRes(mockRes), data } as any);
+
+				assert.strictEqual(mockAudit.recordMany.mock.callCount(), 1);
+				const entries = (mockAudit.recordMany.mock.calls[0] as any).arguments[0];
+
+				assert.strictEqual(entries.length, 1);
+				assert.strictEqual(entries[0].caseId, 'case-1');
+				assert.strictEqual(entries[0].action, AUDIT_ACTIONS.FIELD_UPDATED);
+				assert.strictEqual(entries[0].userId, 'user-123');
+				assert.strictEqual(entries[0].metadata.fieldName, 'Site coordinates');
+				assert.strictEqual(entries[0].metadata.oldValue, 'Easting: 407128, Northing: 740060');
+				assert.strictEqual(entries[0].metadata.newValue, 'Easting: 123456, Northing: 654321');
+			});
+			it('should not record an audit entry for site coordinates when values do not change', async () => {
+				const logger = mockLogger();
+				const mockAudit = createMockAudit();
+				const mockDb = buildDbForAudit({
+					siteEasting: 123456,
+					siteNorthing: 654321
+				});
+
+				const updateCase = buildUpdateCase({ db: mockDb, logger, audit: mockAudit, isAuditLive: true });
+				const mockReq = {
+					params: { id: 'case-1' },
+					session: { account: { localAccountId: 'user-123' } }
+				};
+				const mockRes = buildMockRes();
+				const data = {
+					answers: {
+						siteEasting: 123456,
+						siteNorthing: 654321
+					}
+				};
+
+				await updateCase({ req: asReq(mockReq), res: asRes(mockRes), data } as any);
+
+				assert.strictEqual(mockAudit.recordMany.mock.callCount(), 1);
+				const entries = (mockAudit.recordMany.mock.calls[0] as any).arguments[0];
+
+				assert.strictEqual(entries.length, 0);
+			});
+			it('should record a single audit entry when only one coordinate value changes', async () => {
+				const logger = mockLogger();
+				const mockAudit = createMockAudit();
+				const mockDb = buildDbForAudit({
+					siteEasting: 407128,
+					siteNorthing: 740060
+				});
+
+				const updateCase = buildUpdateCase({ db: mockDb, logger, audit: mockAudit, isAuditLive: true });
+				const mockReq = {
+					params: { id: 'case-1' },
+					session: { account: { localAccountId: 'user-123' } }
+				};
+				const mockRes = buildMockRes();
+				const data = {
+					answers: {
+						siteEasting: 123456,
+						siteNorthing: 740060
+					}
+				};
+
+				await updateCase({ req: asReq(mockReq), res: asRes(mockRes), data } as any);
+
+				assert.strictEqual(mockAudit.recordMany.mock.callCount(), 1);
+				const entries = (mockAudit.recordMany.mock.calls[0] as any).arguments[0];
+
+				assert.strictEqual(entries.length, 1);
+				assert.strictEqual(entries[0].metadata.fieldName, 'Site coordinates');
+				assert.strictEqual(entries[0].metadata.oldValue, 'Easting: 407128, Northing: 740060');
+				assert.strictEqual(entries[0].metadata.newValue, 'Easting: 123456, Northing: 740060');
+			});
+			it('should record a single FIELD_CLEARED entry when both coordinates are cleared', async () => {
+				const logger = mockLogger();
+				const mockAudit = createMockAudit();
+				const mockDb = buildDbForAudit({
+					siteEasting: 407128,
+					siteNorthing: 740060
+				});
+
+				const updateCase = buildUpdateCase({ db: mockDb, logger, audit: mockAudit, isAuditLive: true }, true);
+				const mockReq = {
+					params: { id: 'case-1' },
+					session: { account: { localAccountId: 'user-123' } }
+				};
+				const mockRes = buildMockRes();
+				const data = {
+					answers: {
+						siteEasting: '407128',
+						siteNorthing: '740060'
+					}
+				};
+
+				await updateCase({ req: asReq(mockReq), res: asRes(mockRes), data } as any);
+
+				assert.strictEqual(mockAudit.recordMany.mock.callCount(), 1);
+				const entries = (mockAudit.recordMany.mock.calls[0] as any).arguments[0];
+
+				assert.strictEqual(entries.length, 1);
+				assert.strictEqual(entries[0].action, AUDIT_ACTIONS.FIELD_CLEARED);
+				assert.strictEqual(entries[0].metadata.fieldName, 'Site coordinates');
+				assert.strictEqual(entries[0].metadata.oldValue, 'Easting: 407128, Northing: 740060');
+				assert.strictEqual(entries[0].metadata.newValue, '-');
+			});
+			it('should record a single FIELD_SET entry when coordinates are set from empty', async () => {
+				const logger = mockLogger();
+				const mockAudit = createMockAudit();
+				const mockDb = buildDbForAudit({
+					siteEasting: null,
+					siteNorthing: null
+				});
+
+				const updateCase = buildUpdateCase({ db: mockDb, logger, audit: mockAudit, isAuditLive: true });
+				const mockReq = {
+					params: { id: 'case-1' },
+					session: { account: { localAccountId: 'user-123' } }
+				};
+				const mockRes = buildMockRes();
+				const data = {
+					answers: {
+						siteEasting: '123456',
+						siteNorthing: '654321'
+					}
+				};
+
+				await updateCase({ req: asReq(mockReq), res: asRes(mockRes), data } as any);
+
+				assert.strictEqual(mockAudit.recordMany.mock.callCount(), 1);
+				const entries = (mockAudit.recordMany.mock.calls[0] as any).arguments[0];
+
+				assert.strictEqual(entries.length, 1);
+				assert.strictEqual(entries[0].action, AUDIT_ACTIONS.FIELD_SET);
+				assert.strictEqual(entries[0].metadata.fieldName, 'Site coordinates');
+				assert.strictEqual(entries[0].metadata.oldValue, '-');
+				assert.strictEqual(entries[0].metadata.newValue, 'Easting: 123456, Northing: 654321');
 			});
 		});
 
