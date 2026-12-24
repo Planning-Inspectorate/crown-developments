@@ -11,7 +11,7 @@ import { expect, test } from '@playwright/test';
 
 import { preApplicationCreateCaseJourneys } from '../fixtures/pre-application-journeys.ts';
 import { PageManager } from '../page-objects/page-manager.index.ts';
-import { CreateCaseUtility } from '../page-utilities/create-case.utility.ts';
+import { CreateCaseUtility } from '../page-utilities/create-case/create-case.utility.ts';
 import { msLogin } from '../page-utilities/microsoft-login.utility.ts';
 
 import type { Page } from '@playwright/test';
@@ -38,7 +38,7 @@ async function setupContacts(page: Page, kind: 'agent' | 'applicant', hasAgent: 
 		? { ...fixture, agentContacts: pair }
 		: { ...fixture, applicantContacts: pair };
 	const answers = await new CreateCaseUtility(page).createCase(journey, {
-		stopAt: agent ? 'applicantType' : undefined,
+		stopAt: agent ? 'applicantType' : 'siteAddress',
 		fullValidation: false,
 		validateCheckAnswers: false
 	});
@@ -212,7 +212,9 @@ test.describe(
 
 async function setupOrganisations(page: Page, optional = false) {
 	const manager = new PageManager(page);
-	const answers = await new CreateCaseUtility(page).createCase(multipleOrganisations(optional));
+	const answers = await new CreateCaseUtility(page).createCase(multipleOrganisations(optional), {
+		stopAt: 'siteAddress'
+	});
 	const organisations = answers.applicantOrganisations;
 	const contacts = answers.applicantContacts;
 	if (organisations?.length !== 2 || contacts?.length !== 3)
@@ -341,7 +343,7 @@ test.describe(
 		}
 		test('Skip all contacts for two organisations when an agent is present', async ({ page }) => {
 			const journey = organisationJourney(true, [{ contacts: [] }, { contacts: [] }]);
-			const answers = await new CreateCaseUtility(page).createCase(journey);
+			const answers = await new CreateCaseUtility(page).createCase(journey, { stopAt: 'siteAddress' });
 			expect(answers.applicantContacts).toEqual([]);
 			expect(answers.applicantOrganisations).toHaveLength(2);
 		});
@@ -403,7 +405,7 @@ test.describe(
 				const next = () => manager.common.actions.clickActionButton('continue');
 				const back = () => manager.common.actions.clickActionButton('back');
 				const answers = await new CreateCaseUtility(page).createCase(maximumContactsJourney(kind), {
-					stopAt: agent ? 'applicantType' : undefined
+					stopAt: agent ? 'applicantType' : 'siteAddress'
 				});
 				const contacts = agent ? answers.agentContacts : answers.applicantContacts;
 				if (contacts?.length !== limit) throw new Error('Expected ' + limit + ' saved contacts');
@@ -456,7 +458,9 @@ test.describe(
 				const people = manager.checkApplicantContactDetails;
 				const back = () => manager.common.actions.clickActionButton('back');
 				const next = () => manager.common.actions.clickActionButton('continue');
-				const answers = await new CreateCaseUtility(page).createCase(maximumDetailsJourney());
+				const answers = await new CreateCaseUtility(page).createCase(maximumDetailsJourney(), {
+					stopAt: 'siteAddress'
+				});
 				expect(answers.agentContacts).toHaveLength(DETAIL_LIMITS.agentContacts);
 				const organisations = answers.applicantOrganisations;
 				const contacts = answers.applicantContacts;
@@ -536,7 +540,7 @@ test(
 			telephoneNumber: '07700900123'
 		};
 		const journey = organisationJourney(false, [{ contacts: [person] }, { contacts: [person] }]);
-		const answers = await new CreateCaseUtility(page).createCase(journey);
+		const answers = await new CreateCaseUtility(page).createCase(journey, { stopAt: 'siteAddress' });
 		const names = answers.applicantOrganisations?.map((o) => o.name) ?? [];
 		expect(new Set(names).size).toBe(2);
 		const expected = names.map((organisationName) => ({ ...person, organisationName }));

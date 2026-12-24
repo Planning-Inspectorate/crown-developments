@@ -1,3 +1,4 @@
+import type { SiteDetails } from '../types/site-details.type.ts';
 import { fakerEN_GB as faker } from '@faker-js/faker';
 import { randomInt } from 'node:crypto';
 import type { UkAddress } from '../types/component-types/address.type.ts';
@@ -655,6 +656,12 @@ export function generateUkPostcode(): string {
 	return faker.helpers.fromRegExp(/[A-PR-UWY-Z][A-HK-Y][0-9] [0-9][ABDEFGHJLNPQRSTUWXYZ]{2}/);
 }
 
+/** Generate exact-length address fields for boundary tests. */
+export function generateAddressFields(length: number): Omit<UkAddress, 'postcode'> {
+	const value = 'A'.repeat(length);
+	return { line1: value, line2: value, town: value, county: value };
+}
+
 /**
  * Generates a realistic UK-style address with optional fields
  * using Faker and weighted probabilities.
@@ -682,4 +689,26 @@ export function generateUkAddress(): UkAddress {
 				probability: 0.7
 			}) ?? ''
 	};
+}
+
+export function generateSiteCoordinates(): SiteDetails['coordinates'] {
+	const sixDigits = () => String(randomInteger(100000, 999999));
+	return { easting: sixDigits(), northing: sixDigits() };
+}
+
+export function generateSiteArea(unit: 'hectares' | 'squareMetres'): NonNullable<SiteDetails['area']> {
+	const value = unit === 'hectares' ? String(randomInteger(1, 999) / 10) : String(randomInteger(1, 9999));
+	return { unit, value };
+}
+
+export function generateSiteDate(direction: DateDirection): DateField {
+	const date = generateRandomDateByDayOffset(formatDateField(new Date()), 1, direction, 90);
+	// The date inputs display single-digit days and months without leading zeroes.
+	return { ...date, day: String(Number(date.day)), month: String(Number(date.month)) };
+}
+
+// Start in sentence case so the summary displays the same text as the form.
+export function generateDevelopmentDescription(length = 250): string {
+	const text = generateRandomString(length);
+	return text.charAt(0).toUpperCase() + text.slice(1);
 }

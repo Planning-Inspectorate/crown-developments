@@ -1,8 +1,19 @@
+import {
+	malformedEmails,
+	malformedPhones,
+	maximumContact,
+	invalidCoordinates,
+	invalidAreas,
+	invalidDates
+} from '../fixtures/create-case-validation-data.ts';
+import { AddressUtility } from '../page-components/address.component.ts';
+import { generateAddressFields, generateDevelopmentDescription } from '../page-utilities/generate.utility.ts';
+import { getSimpleJourney } from '../page-utilities/journey-selector.utility.ts';
 import { DETAIL_LIMITS } from '../page-components/check-details.component.ts';
 import { applicationCreateCaseJourneys } from '../fixtures/application-journeys.ts';
 import { SITE_ADDRESS } from '../page-strings/create-case.strings.ts';
 import { multipleOrganisations, organisationJourney } from '../fixtures/applicant-organisation-journeys.ts';
-import { CreateCaseUtility } from '../page-utilities/create-case.utility.ts';
+import { CreateCaseUtility } from '../page-utilities/create-case/create-case.utility.ts';
 import type { ApplicantOrganisation, ApplicantContact } from '../types/create-case-answers.type.ts';
 import { expect, test } from '@playwright/test';
 import { type ContactDetailsComponent } from '../page-components/contact-details.component.ts';
@@ -16,6 +27,25 @@ test.beforeEach(async ({ page }) => {
 	await msLogin(page);
 });
 
+async function checkAddress(address: AddressUtility, manager: PageManager) {
+	for (const postcode of ['1234', '123456789', 'LI0 1FM', 'SW1A 1@A', 'SW1A 1CI']) {
+		await test.step('Reject postcode ' + postcode, async () => {
+			const values = await address.actions.enterAddress({ postcode }, false);
+			await manager.common.actions.clickActionButton('continue');
+			await address.assertions.isErrorDisplayed(
+				postcode.length < 5 || postcode.length > 8 ? 'postcodeLength' : 'invalidPostcodeFormat'
+			);
+			await address.assertions.hasAddressValues(values);
+		});
+	}
+	await test.step('Reject 251 characters in each address field', async () => {
+		const values = await address.actions.enterAddress(generateAddressFields(251), false);
+		await manager.common.actions.clickActionButton('continue');
+		await address.assertions.isErrorDisplayed(['line1TooLong', 'line2TooLong', 'townTooLong', 'countyTooLong']);
+		await address.assertions.hasAddressValues(values);
+	});
+}
+
 async function checkContacts(
 	manager: PageManager,
 	contact: ContactDetailsComponent,
@@ -26,6 +56,34 @@ async function checkContacts(
 		await submit();
 		await contact.assertions.isErrorDisplayed(['firstNameRequired', 'lastNameRequired', 'emailRequired']);
 	}
+	if (kind === 'agent' || kind === 'applicant') {
+		for (const [field, error] of [
+			['firstName', 'firstNameRequired'],
+			['lastName', 'lastNameRequired'],
+			['email', 'emailRequired']
+		] as const) {
+			await test.step('Reject whitespace-only ' + field, async () => {
+				await contact.actions.enterContactDetails({
+					firstName: 'Alex',
+					lastName: 'Taylor',
+					email: 'alex@example.com',
+					[field]: '   '
+				});
+				await submit();
+				await contact.assertions.isErrorDisplayed(error);
+			});
+		}
+	}
+	await test.step('Reject numbers in contact names', async () => {
+		const input = await contact.actions.enterContactDetails({
+			firstName: 'Alex1',
+			lastName: 'Taylor2',
+			email: 'alex@example.com'
+		});
+		await submit();
+		await contact.assertions.isErrorDisplayed(['firstNameInvalidCharacters', 'lastNameInvalidCharacters']);
+		await contact.assertions.hasContactDetailsValues(input);
+	});
 	await test.step('Reject invalid names, email and phone', async () => {
 		await contact.actions.enterContactDetails({
 			firstName: 'Test@',
@@ -58,15 +116,34 @@ async function checkContacts(
 			'telephoneNumberTooLong'
 		]);
 	});
-	const values =
-		kind === 'agent' || kind === 'applicant'
-			? await contact.actions.enterContactDetails({
-					firstName: 'Alex',
-					lastName: 'Taylor',
-					email: 'alex.taylor.' + kind + '1@example.com',
-					telephoneNumber: kind === 'agent' ? '07700900123' : ''
-				})
-			: await contact.actions.enterContactDetails({});
+	for (const email of [...malformedEmails, 'alex..taylor@example.com', 'alex@-example.com']) {
+		await test.step('Reject email ' + email, async () => {
+			const inputs = await contact.actions.enterContactDetails({ ...maximumContact, email });
+			await submit();
+			await contact.assertions.isErrorDisplayed(['emailInvalid']);
+			await contact.assertions.hasContactDetailsValues(inputs);
+		});
+	}
+	for (const telephoneNumber of [...malformedPhones, '+', '07123 456789']) {
+		await test.step('Reject telephone ' + telephoneNumber, async () => {
+			const inputs = await contact.actions.enterContactDetails({ ...maximumContact, telephoneNumber });
+			await submit();
+			await contact.assertions.isErrorDisplayed(['telephoneNumberInvalid']);
+			await contact.assertions.hasContactDetailsValues(inputs);
+		});
+	}
+	const values = await contact.actions.enterContactDetails(
+		kind === 'primary'
+			? maximumContact
+			: kind === 'secondary'
+				? {}
+				: {
+						firstName: 'Joël',
+						lastName: 'O’Connor-Jones',
+						email: 'alex.taylor.' + kind + '1@example.com',
+						telephoneNumber: kind === 'agent' ? '+447700900123' : ''
+					}
+	);
 	await contact.assertions.hasContactDetailsValues(values);
 	await submit();
 	return values;
@@ -132,10 +209,13 @@ for (const route of ['council', 'pins', 'no', 'preApplication'] as const) {
 					await ref.assertions.isPageDisplayed({ variant: 'council' });
 					await submit();
 					await ref.assertions.isErrorDisplayed('council');
+					await ref.actions.enterReference('   ');
+					await submit();
+					await ref.assertions.isErrorDisplayed('council');
 					await ref.actions.enterReference('X'.repeat(31));
 					await submit();
 					await ref.assertions.isErrorDisplayed('council', PRE_APPLICATION_REFERENCE.tooLong);
-					await ref.actions.enterReference('REF-123456');
+					await ref.actions.enterReference('X'.repeat(30));
 					await submit();
 				}
 				await test.step('Application classification required error', async () => {
@@ -234,6 +314,39 @@ for (const route of ['council', 'pins', 'no', 'preApplication'] as const) {
 				});
 				expect(secondaryPlanningAuthority).not.toBe(primaryPlanningAuthority);
 				await submit();
+				await test.step('Reject changing the primary LPA to the saved secondary LPA', async () => {
+					const back = () => pageManager.common.actions.clickActionButton('back');
+					const authority = pageManager.whichPlanningAuthority;
+					await back(); // Secondary LPA
+					await back(); // Has secondary LPA
+					await back(); // Primary contact
+					await back(); // Primary LPA
+					await authority.assertions.isPageDisplayed({
+						variant,
+						whichPlanningAuthorityType: 'primary',
+						pageValidation: 'basicValidation'
+					});
+					const primary = authority.WhichPlanningAuthorityListbox;
+					await primary.actions.selectDropListOption('specific', secondaryPlanningAuthority);
+					await submit();
+					await pageManager.common.assertions.verifyErrorSummary(
+						'Local planning authority cannot be the same as the secondary local planning authority',
+						{ href: '#lpaId', inlineId: 'lpaId-error' }
+					);
+					await primary.actions.selectDropListOption('specific', primaryPlanningAuthority);
+					await submit();
+					await pageManager.lpaContactDetail.assertions.isPageDisplayed({
+						localPlanningAuthorityContactDetailsType: 'primary',
+						pageValidation: 'basicValidation'
+					});
+					await submit();
+					await pageManager.secondaryPlanningAuthority.assertions.hasSelectedRadioButton('yes');
+					await submit();
+					await authority.assertions.hasPlanningAuthorityValue(secondaryPlanningAuthority, {
+						whichPlanningAuthorityType: 'secondary'
+					});
+					await submit();
+				});
 			});
 
 			await test.step('Secondary LPA contact details validation', async () => {
@@ -263,6 +376,9 @@ for (const route of ['council', 'pins', 'no', 'preApplication'] as const) {
 				});
 				await submit();
 				await pageManager.agentOrganisationName.assertions.isErrorDisplayed('required');
+				await pageManager.agentOrganisationName.actions.enterAgentOrganisationName('   ');
+				await submit();
+				await pageManager.agentOrganisationName.assertions.isErrorDisplayed('required');
 				await pageManager.agentOrganisationName.actions.enterAgentOrganisationName(organisationNameTooLong);
 				await submit();
 				await pageManager.agentOrganisationName.assertions.isErrorDisplayed('tooLong');
@@ -270,27 +386,22 @@ for (const route of ['council', 'pins', 'no', 'preApplication'] as const) {
 				await submit();
 				await pageManager.agentOrganisationName.assertions.isErrorDisplayed('invalidCharacters');
 
-				const validOrganisationName = await pageManager.agentOrganisationName.actions.enterAgentOrganisationName();
+				const validOrganisationName = await pageManager.agentOrganisationName.actions.enterAgentOrganisationName(
+					"O'Connor & Smith-Jones (UK)".padEnd(250, 'a')
+				);
 
 				await pageManager.agentOrganisationName.assertions.hasAgentOrganisationNameValue(validOrganisationName);
 				await submit();
 			});
 
-			await test.step('Agent address errors and optional blank submission', async () => {
+			await test.step('Agent address errors, optional blanks and exact field limits', async () => {
 				const address = pageManager.agentOrganisationAddress.address;
 				await pageManager.agentOrganisationAddress.assertions.isPageDisplayed();
-				for (const postcode of ['1234', '123456789', 'LI0 1FM']) {
-					await address.actions.enterAddress({ postcode }, false);
-					await submit();
-					await address.assertions.isErrorDisplayed(
-						postcode === 'LI0 1FM' ? 'invalidPostcodeFormat' : 'postcodeLength'
-					);
-				}
-				const long = 'A'.repeat(251);
-				await address.actions.enterAddress({ line1: long, line2: long, town: long, county: long }, false);
-				await submit();
-				await address.assertions.isErrorDisplayed(['line1TooLong', 'line2TooLong', 'townTooLong', 'countyTooLong']);
-				await address.actions.enterAddress({}, false);
+				await checkAddress(address, pageManager);
+				await address.actions.enterAddress(
+					variant === 'application' ? { ...generateAddressFields(250), postcode: 'M11AA' } : {},
+					false
+				);
 				await submit();
 			});
 			await test.step('Add the first agent contact and check the saved row', async () => {
@@ -362,17 +473,21 @@ test(
 			if (!saved.length) {
 				await next();
 				await namePage.assertions.isErrorDisplayed();
+				await namePage.actions.enterName('   ');
+				await next();
+				await namePage.assertions.isErrorDisplayed();
 			}
 			await namePage.actions.enterName(name);
 			await next();
 			const addressPage = manager.applicantOrganisationAddress;
 			await addressPage.assertions.isPageDisplayed();
 			if (!saved.length) {
-				await addressPage.address.actions.enterAddress({ postcode: 'LI0 1FM' }, false);
-				await next();
-				await addressPage.address.assertions.isErrorDisplayed('invalidPostcodeFormat');
+				await checkAddress(addressPage.address, manager);
 			}
-			const address = await addressPage.address.actions.enterAddress({}, false);
+			const address = await addressPage.address.actions.enterAddress(
+				saved.length ? { ...generateAddressFields(250), postcode: 'SW1A 1AA' } : {},
+				false
+			);
 			await next();
 			saved.push({ name, address });
 			await list.assertions.isPageDisplayed(saved);
@@ -434,7 +549,7 @@ test.describe(
 			}
 		] as const) {
 			test(scenario.name, { tag: [...scenario.tag] }, async ({ page }) => {
-				test.setTimeout(240_000);
+				test.setTimeout(120_000);
 				const manager = new PageManager(page);
 				const list = manager.checkApplicantContactDetails;
 				const form = manager.addApplicantContactDetails;
@@ -487,7 +602,18 @@ test.describe(
 					await checkRows();
 				};
 				const missing = names[count - 1];
-				for (const name of names.slice(0, -1)) await add(name);
+				for (const name of names.slice(0, -1)) {
+					await add(name);
+					if (count - saved.length === 2) {
+						await test.step('Identify both organisations still missing a contact', async () => {
+							await next();
+							await expect(page.locator('.govuk-error-summary')).toContainText(
+								'You must add a contact for ' + names.slice(-2).join(', ')
+							);
+							await checkRows();
+						});
+					}
+				}
 				if (scenario.mode === 'duplicate') await add(names[0]);
 				if (scenario.mode === 'reassign') {
 					await add(missing);
@@ -506,5 +632,108 @@ test.describe(
 				});
 			});
 		}
+	}
+);
+
+test(
+	'S62A > Site details > Correct invalid entries and leave optional questions blank',
+	{ tag: ['@site-details', '@validation', '@pre-application', '@regression', '@full-regression'] },
+	async ({ page }) => {
+		const manager = new PageManager(page);
+		const site = manager.siteDetails;
+		const next = () => manager.common.actions.clickActionButton('continue');
+		const reject = async (...messages: string[]) => {
+			const url = page.url();
+			await next();
+			await expect(page).toHaveURL(url);
+			for (const message of messages) {
+				await expect(page.locator('.govuk-error-summary__list a').filter({ hasText: message }).first()).toHaveText(
+					message
+				);
+				await expect(page.locator('main .govuk-error-message').filter({ hasText: message }).first()).toBeVisible();
+			}
+		};
+		await new CreateCaseUtility(page).createCase(getSimpleJourney('preApplication'), { stopAt: 'siteAddress' });
+		const siteAddress = new AddressUtility(page, {
+			errorHrefIds: {
+				line1: 'siteAddress_addressLine1',
+				line2: 'siteAddress_addressLine2',
+				town: 'siteAddress_townCity',
+				county: 'siteAddress_county',
+				postcode: 'siteAddress_postcode'
+			}
+		});
+		await checkAddress(siteAddress, manager);
+		await siteAddress.actions.enterAddress({}, false);
+		await next();
+		await site.assertions.isPageDisplayed('coordinates');
+		for (const [easting, northing] of invalidCoordinates) {
+			await test.step('Reject coordinates ' + [easting, northing].join(' / '), async () => {
+				const coordinates = { easting, northing };
+				await manager.coordinates.actions.enterCoordinates(coordinates);
+				const messages = [];
+				for (const [label, value] of [
+					['Easting', easting],
+					['Northing', northing]
+				]) {
+					if (value.length !== 6) messages.push('The ' + label + ' grid reference must contain 6 digits');
+					else if (/\D/.test(value)) messages.push('The ' + label + ' grid reference must be a number');
+				}
+				expect(messages.length).toBeGreaterThan(0);
+				await reject(...messages);
+				await manager.coordinates.assertions.hasCoordinateValues(coordinates);
+			});
+		}
+		await manager.coordinates.actions.enterCoordinates({ easting: '', northing: '' });
+		await next();
+		await site.assertions.isPageDisplayed('area');
+		await site.actions.enterArea('1', '2');
+		await reject('Enter the site area in either hectares or square metres, not both');
+		for (const unit of ['hectares', 'square metres']) {
+			for (const [value, message] of invalidAreas) {
+				await test.step('Reject ' + value + ' in ' + unit, async () => {
+					await site.actions.enterArea(unit === 'hectares' ? value : '', unit === 'square metres' ? value : '');
+					await reject('Site area in ' + unit + ' must ' + message);
+					await site.assertions.hasArea({ unit: unit === 'hectares' ? 'hectares' : 'squareMetres', value });
+				});
+			}
+		}
+		await site.actions.enterArea();
+		await next();
+		await site.assertions.isPageDisplayed('description');
+		await reject('Enter a description of the development');
+		await site.actions.enterDescription('   ');
+		await reject('Enter a description of the development');
+		await site.actions.enterDescription(generateDevelopmentDescription(1001));
+		await reject('Description of the development must be 1000 characters or less');
+		const description = generateDevelopmentDescription(1000);
+		await site.actions.enterDescription(description);
+		await next();
+		await site.assertions.isPageDisplayed('notification');
+		for (const field of ['notification', 'expectedSubmission'] as const) {
+			const control = site[field];
+			const label = field === 'notification' ? 'Notification of intent date' : 'Expected submission date';
+			if (field === 'expectedSubmission') {
+				await site.assertions.isPageDisplayed('preApplication');
+				await reject('Enter expected submission date');
+			}
+			for (const [day, month, year, error] of invalidDates) {
+				await test.step(label + ' rejects ' + [day, month, year].join('/'), async () => {
+					const date = { day, month, year };
+					await control.actions.enterDate(date);
+					await control.assertions.hasDateValue(date);
+					await reject(label + ' ' + error);
+					await control.assertions.hasDateValue(date);
+				});
+			}
+			const corrected =
+				field === 'notification' ? { day: '', month: '', year: '' } : { day: '29', month: '02', year: '2028' };
+			await control.actions.enterDate(corrected);
+			await next();
+		}
+		await manager.checkAnswers.assertions.isPageDisplayed({ expectedUrlContains: '/check-your-answers' });
+		await manager.checkAnswers.assertions.hasRowValues('Development description', description);
+		for (const key of ['Site address', 'Site coordinates', 'Site area', 'Date notification submitted'])
+			await manager.checkAnswers.assertions.hasRowAction(key, 'Answer');
 	}
 );
