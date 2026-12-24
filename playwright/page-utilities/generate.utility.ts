@@ -712,3 +712,8 @@ export function generateDevelopmentDescription(length = 250): string {
 	const text = generateRandomString(length);
 	return text.charAt(0).toUpperCase() + text.slice(1);
 }
+
+export function generateAutomationDescription(testName: string, journeyName: string, date = new Date()): string {
+	const timestamp = date.toISOString().slice(0, 19).replace('T', ' ');
+	return `Automation - ${testName} - ${timestamp} UTC\nJourney: ${journeyName}`;
+}

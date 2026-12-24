@@ -6,6 +6,7 @@ import {
 	getRandomSubmissionJourney,
 	getSubmissionReplay
 } from '../page-utilities/journey-selector.utility.ts';
+import { generateAutomationDescription } from '../page-utilities/generate.utility.ts';
 import { msLogin } from '../page-utilities/microsoft-login.utility.ts';
 import type { CreateCaseJourney } from '../types/create-case-journey.type.ts';
 
@@ -123,7 +124,7 @@ async function submitAndVerify(page: Page, selected: CreateCaseJourney) {
 	const testInfo = test.info();
 	const journey: CreateCaseJourney = {
 		...selected,
-		site: { ...selected.site, description: 'Automated test case for ' + testInfo.title + ' submission.' }
+		site: { ...selected.site, description: generateAutomationDescription(testInfo.title, selected.name) }
 	};
 	testInfo.annotations.push({ type: 'journey', description: journey.name });
 	console.log('Selected submission journey: ' + journey.name);
