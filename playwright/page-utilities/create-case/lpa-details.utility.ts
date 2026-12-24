@@ -29,7 +29,10 @@ export async function completeLpaDetails(
 		const primary = kind === 'primary';
 		await authority.assertions.isPageDisplayed({ variant, whichPlanningAuthorityType: kind, pageValidation });
 		const list = primary ? authority.WhichPlanningAuthorityListbox : authority.secondaryLocalPlanningAuthorityListbox;
-		const name = await list.actions.selectDropListOption('autoRandom', { excludedOptions: excluded ? [excluded] : [] });
+		const name =
+			primary && journey.localPlanningAuthority
+				? await list.actions.selectDropListOption('specific', journey.localPlanningAuthority)
+				: await list.actions.selectDropListOption('autoRandom', { excludedOptions: excluded ? [excluded] : [] });
 		await authority.assertions.hasPlanningAuthorityValue(name, { whichPlanningAuthorityType: kind });
 		await next();
 		await contact.assertions.isPageDisplayed({ localPlanningAuthorityContactDetailsType: kind, pageValidation });

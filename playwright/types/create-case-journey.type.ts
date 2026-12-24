@@ -37,6 +37,7 @@ type CreateCaseJourneyBase = Applicant & {
 	name: string;
 	variant: ApplicationVariant;
 	applicationType: ApplicationTypeOption;
+	localPlanningAuthority?: string;
 	lpaContactDetails?: Partial<ContactDetails>;
 	hasSecondaryLocalPlanningAuthority: SecondaryLocalPlanningAuthorityOption;
 	secondaryLpaContactDetails?: Partial<ContactDetails>;

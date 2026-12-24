@@ -54,17 +54,19 @@ export async function completeApplicationDetails(
 				pageValidation
 			});
 
-			// Temporary until each PINS test can provision its own pre-application.
-			test.skip(
-				!(await manager.preApplicationReference.hasEligiblePinsReferences()),
-				'No eligible PINS pre-application is available to link in this environment.'
-			);
-
-			preApplicationReference =
-				await manager.preApplicationReference.preApplicationReferenceListbox.actions.selectDropListOption(
-					'autoRandom',
-					{ searchText: 's' }
+			const referencePage = manager.preApplicationReference;
+			const list = referencePage.preApplicationReferenceListbox;
+			if (journey.preApplicationReference !== undefined) {
+				// An explicit reference must be available. Never substitute another case.
+				preApplicationReference = await list.actions.selectDropListOption('specific', journey.preApplicationReference);
+			} else {
+				// Read-only journeys can still exercise the dropdown using existing data.
+				test.skip(
+					!(await referencePage.hasEligiblePinsReferences()),
+					'No eligible PINS pre-application is available to link in this environment.'
 				);
+				preApplicationReference = await list.actions.selectDropListOption('autoRandom', { searchText: 's' });
+			}
 
 			await manager.preApplicationReference.assertions.hasReferenceValue(preApplicationReference, {
 				variant: 'pins'

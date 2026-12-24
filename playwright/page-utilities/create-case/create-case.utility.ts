@@ -44,6 +44,9 @@ export class CreateCaseUtility {
 
 	// Explicit write path. Ordinary journeys and edit tests stop at Check your answers.
 	public async createAndSubmitCase(journey: CreateCaseJourney) {
+		if (journey.adviceRequested === 'pins' && !journey.preApplicationReference?.trim()) {
+			throw new Error('PINS submission requires an explicit pre-application reference.');
+		}
 		const answers = await this.createCase(journey, { fullValidation: true, validateCheckAnswers: true });
 		const manager = this.pageManager;
 		await manager.checkAnswers.actions.submit(CHECK_ANSWERS.submit);
