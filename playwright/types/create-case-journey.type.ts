@@ -1,3 +1,4 @@
+import type { SiteInput } from './site-details.type.ts';
 import type { UkAddress } from './component-types/address.type.ts';
 import type { ContactDetails } from './component-types/contact-details.type.ts';
 import type {
@@ -32,9 +33,11 @@ type Applicant =
 	  };
 
 type CreateCaseJourneyBase = Applicant & {
+	site?: SiteInput;
 	name: string;
 	variant: ApplicationVariant;
 	applicationType: ApplicationTypeOption;
+	localPlanningAuthority?: string;
 	lpaContactDetails?: Partial<ContactDetails>;
 	hasSecondaryLocalPlanningAuthority: SecondaryLocalPlanningAuthorityOption;
 	secondaryLpaContactDetails?: Partial<ContactDetails>;
@@ -62,7 +65,7 @@ export type ApplicationCreateCaseJourney = CreateCaseJourneyBase & {
 export type CreateCaseJourney = PreApplicationCreateCaseJourney | ApplicationCreateCaseJourney;
 
 export type CreateCaseUtilityOptions = {
-	stopAt?: 'applicantType' | 'applicantContacts';
+	stopAt?: 'applicantType' | 'applicantContacts' | 'siteAddress';
 	fullValidation?: boolean;
 	validateCheckAnswers?: boolean;
 };

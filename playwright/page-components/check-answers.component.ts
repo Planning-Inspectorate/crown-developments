@@ -3,31 +3,17 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { PAGE_TIMEOUTS } from '../page-timeouts/test-timeouts.ts';
 import { CommonComponent } from './common.component.ts';
 import { runPageValidation } from '../page-utilities/page-validation.utility.ts';
-import type { PageValidation } from '../types/page-options.type.ts';
+import type {
+	CheckYourAnswersAction,
+	CheckYourAnswersRowRule,
+	CheckAnswersPageOptions,
+	ValidateCheckYourAnswersRowsOptions,
+	CheckAnswersRowLookupOptions,
+	CheckAnswersRow
+} from '../types/component-types/check-answers.type.ts';
+export type { CheckYourAnswersAction, CheckYourAnswersRowRule } from '../types/component-types/check-answers.type.ts';
 
 const DEFAULT_TIMEOUT = PAGE_TIMEOUTS.components.checkAnswers;
-
-export type CheckYourAnswersAction = 'Change' | 'Answer';
-export type CheckYourAnswersRowRule = 'mandatory' | 'optional';
-
-type CheckAnswersPageOptions = {
-	expectedTitle?: string;
-	expectedUrlContains?: string | string[];
-	expectedKeys?: readonly string[];
-	expectedWarningText?: string;
-	submitButtonText?: string;
-	pageValidation?: PageValidation;
-	timeout?: number;
-};
-
-type ValidateCheckYourAnswersRowsOptions = {
-	mandatoryKeys?: readonly string[];
-	optionalKeys?: readonly string[];
-};
-
-type CheckAnswersRowLookupOptions = {
-	actionHrefContains?: string;
-};
 
 export class CheckAnswersComponent {
 	private readonly page: Page;
@@ -47,66 +33,54 @@ export class CheckAnswersComponent {
 		return text.trim().replace(/\s+/g, ' ');
 	}
 
-	/**
-	 * Finds a GOV.UK summary list row by its key text.
-	 *
-	 * When actionHrefContains is supplied, this also checks the row action href.
-	 * This is useful when multiple rows share the same key, for example `LPA`.
-	 */
-	private async getSummaryRowByKey(keyText: string, options: CheckAnswersRowLookupOptions = {}): Promise<Locator> {
-		const rows = this.page.locator('.govuk-summary-list__row');
-		const rowCount = await rows.count();
-		const matchingRows: Locator[] = [];
+	private get rows() {
+		return this.page.locator('main .govuk-summary-list__row');
+	}
 
-		for (let rowIndex = 0; rowIndex < rowCount; rowIndex++) {
-			const row = rows.nth(rowIndex);
-			const key = row.locator('.govuk-summary-list__key').first();
+	private getSummaryRowByKey(keyText: string, options: CheckAnswersRowLookupOptions = {}): Locator {
+		const key = this.page.locator('.govuk-summary-list__key').and(this.page.getByText(keyText, { exact: true }));
+		const row = this.rows.filter({ has: key });
+		if (!options.actionHrefContains) return row;
+		const href = JSON.stringify(options.actionHrefContains);
+		return row.filter({ has: this.page.locator('.govuk-summary-list__actions a[href*=' + href + ']') });
+	}
 
-			if ((await key.count()) === 0) {
-				continue;
-			}
-
-			const actualKeyText = this.normaliseText(await key.innerText());
-
-			if (actualKeyText !== keyText) {
-				continue;
-			}
-
-			if (options.actionHrefContains) {
-				const actionLink = row.locator('.govuk-summary-list__actions a.govuk-link').first();
-
-				if ((await actionLink.count()) === 0) {
-					continue;
+	// One browser read per attempt. Keep individual list items separate, including their organisation labels.
+	private async readRows() {
+		return this.rows.evaluateAll((rows) =>
+			rows.map((row) => {
+				const visible = (node: HTMLElement) =>
+					node.getClientRects().length > 0 && getComputedStyle(node).visibility === 'visible';
+				const text = (node: HTMLElement) => node.innerText.trim().replace(/\s+/g, ' ');
+				const key = row.querySelector<HTMLElement>('.govuk-summary-list__key');
+				const value = row.querySelector<HTMLElement>('.govuk-summary-list__value');
+				const links = row.querySelectorAll<HTMLAnchorElement>('.govuk-summary-list__actions a');
+				const link = links[0];
+				if (!key || !value || links.length !== 1 || !visible(key) || !visible(value) || !visible(link)) {
+					return { error: 'Expected a visible key, value and one action link', key: key?.textContent?.trim() };
 				}
-
-				const href = await actionLink.getAttribute('href');
-
-				if (!href?.includes(options.actionHrefContains)) {
-					continue;
-				}
-			}
-
-			matchingRows.push(row);
-		}
-
-		if (matchingRows.length === 0) {
-			const hrefMessage = options.actionHrefContains
-				? ` with action href containing '${options.actionHrefContains}'`
-				: '';
-
-			throw new Error(`Check your answers row '${keyText}'${hrefMessage} was not found`);
-		}
-
-		if (matchingRows.length > 1 && options.actionHrefContains) {
-			throw new Error(
-				`Multiple Check your answers rows '${keyText}' were found with action href containing '${options.actionHrefContains}'`
-			);
-		}
-
-		return matchingRows[0];
+				const items = Array.from(value.querySelectorAll<HTMLElement>('li'));
+				// GOV.UK links include a visually hidden question name for screen readers.
+				const action = link.cloneNode(true) as HTMLElement;
+				action.querySelectorAll('.govuk-visually-hidden').forEach((node) => node.remove());
+				return {
+					key: text(key),
+					values: items.length ? items.filter(visible).map(text) : [text(value)],
+					action: action.textContent?.trim(),
+					path: link.origin === location.origin ? link.pathname : link.href
+				};
+			})
+		);
 	}
 
 	public readonly actions = {
+		submit: async (buttonText: string) => {
+			const button = this.page.getByRole('main').getByRole('button', { name: buttonText, exact: true });
+			await expect(button).toHaveAttribute('type', 'submit');
+			await expect(button).toBeEnabled();
+			await button.click();
+		},
+
 		/**
 		 * Clicks the Change or Answer action link for a given Check your
 		 * answers row.
@@ -119,7 +93,7 @@ export class CheckAnswersComponent {
 			expectedAction?: CheckYourAnswersAction,
 			options: CheckAnswersRowLookupOptions = {}
 		) => {
-			const row = await this.getSummaryRowByKey(keyText, options);
+			const row = this.getSummaryRowByKey(keyText, options);
 			const actionLink = row.locator('.govuk-summary-list__actions a.govuk-link').first();
 
 			await expect(actionLink, `Action link for '${keyText}' should be visible`).toBeVisible();
@@ -137,6 +111,25 @@ export class CheckAnswersComponent {
 	};
 
 	public readonly assertions = {
+		/** Validate every row in display order, including expanded lists and edit destinations. */
+		hasExactRows: async (expected: readonly CheckAnswersRow[], timeout: number = DEFAULT_TIMEOUT) => {
+			await expect(this.rows).toHaveCount(expected.length, { timeout });
+			const toggles = this.rows.getByRole('button', { name: /^Show \d+ more$/i });
+			const count = await toggles.count();
+			for (let index = 0; index < count; index++) {
+				// Each click removes a button from the matching set, so use the first remaining button.
+				await toggles.first().click({ timeout });
+			}
+			const normalised = expected.map((row) => ({
+				...row,
+				values: row.values.map((value) => this.normaliseText(value))
+			}));
+			await expect
+				.poll(() => this.readRows(), { timeout, message: 'Check your answers rows, values, actions and destinations' })
+				.toEqual(normalised);
+			return this.assertions;
+		},
+
 		/**
 		 * Verifies the Check your answers page is displayed.
 		 *
@@ -177,7 +170,7 @@ export class CheckAnswersComponent {
 					});
 
 					for (const keyText of expectedKeys) {
-						const row = await this.getSummaryRowByKey(keyText);
+						const row = this.getSummaryRowByKey(keyText);
 
 						await expect(
 							row.locator('.govuk-summary-list__key').first(),
@@ -187,38 +180,13 @@ export class CheckAnswersComponent {
 						});
 					}
 
-					const rows = this.page.locator('.govuk-summary-list__row');
-					const rowCount = await rows.count();
-
-					expect(rowCount, 'Check your answers page should contain at least one summary row').toBeGreaterThan(0);
-
-					for (let rowIndex = 0; rowIndex < rowCount; rowIndex++) {
-						const row = rows.nth(rowIndex);
-
-						await expect(
-							row.locator('.govuk-summary-list__value').first(),
-							`Summary row ${rowIndex + 1} should contain a value element`
-						).toBeAttached();
-
-						await expect(
-							row.locator('.govuk-summary-list__actions a.govuk-link').first(),
-							`Summary row ${rowIndex + 1} should contain an action link`
-						).toBeVisible({
-							timeout
-						});
+					await expect(this.rows.first()).toBeVisible({ timeout });
+					const warning = this.page.locator('main .govuk-warning-text');
+					if (expectedWarningText === null) await expect(warning).toHaveCount(0, { timeout });
+					else if (expectedWarningText) {
+						await expect(warning).toBeVisible({ timeout });
+						await expect(warning).toContainText(expectedWarningText, { timeout });
 					}
-
-					if (expectedWarningText) {
-						await expect(
-							this.page.locator('.govuk-warning-text', {
-								hasText: expectedWarningText
-							}),
-							`Warning text '${expectedWarningText}' should be visible`
-						).toBeVisible({
-							timeout
-						});
-					}
-
 					const submitButton = this.page.getByRole('button', {
 						name: submitButtonText,
 						exact: true
@@ -246,7 +214,7 @@ export class CheckAnswersComponent {
 			const { mandatoryKeys = [], optionalKeys = [] } = options;
 
 			const assertRow = async (keyText: string, rule: CheckYourAnswersRowRule) => {
-				const row = await this.getSummaryRowByKey(keyText);
+				const row = this.getSummaryRowByKey(keyText);
 				const value = row.locator('.govuk-summary-list__value').first();
 				const actionLink = row.locator('.govuk-summary-list__actions a.govuk-link').first();
 
@@ -262,7 +230,7 @@ export class CheckAnswersComponent {
 					return;
 				}
 
-				if (valueText.length > 0) {
+				if (valueText.length > 0 && valueText !== 'Not started') {
 					expect(actionText, `Optional row '${keyText}' with a value should have a Change action`).toContain('Change');
 
 					return;
@@ -303,7 +271,7 @@ export class CheckAnswersComponent {
 				return this.assertions;
 			}
 
-			const row = await this.getSummaryRowByKey(keyText, options);
+			const row = this.getSummaryRowByKey(keyText, options);
 			const value = row.locator('.govuk-summary-list__value').first();
 
 			await expect(value, `Value for '${keyText}' should exist`).toBeAttached();
@@ -338,7 +306,7 @@ export class CheckAnswersComponent {
 			expectedAction: CheckYourAnswersAction,
 			options: CheckAnswersRowLookupOptions = {}
 		) => {
-			const row = await this.getSummaryRowByKey(keyText, options);
+			const row = this.getSummaryRowByKey(keyText, options);
 			const actionLink = row.locator('.govuk-summary-list__actions a.govuk-link').first();
 
 			await expect(actionLink, `Action link for '${keyText}' should be visible`).toBeVisible();
