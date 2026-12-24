@@ -74,6 +74,13 @@ export class CheckAnswersComponent {
 	}
 
 	public readonly actions = {
+		submit: async (buttonText: string) => {
+			const button = this.page.getByRole('main').getByRole('button', { name: buttonText, exact: true });
+			await expect(button).toHaveAttribute('type', 'submit');
+			await expect(button).toBeEnabled();
+			await button.click();
+		},
+
 		/**
 		 * Clicks the Change or Answer action link for a given Check your
 		 * answers row.

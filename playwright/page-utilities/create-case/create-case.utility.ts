@@ -6,7 +6,7 @@ import { completeAgentDetails } from './agent-details.utility.ts';
 import { completeApplicantDetails, prepareApplicantDetails } from './applicant-details.utility.ts';
 import { completeSiteDetails } from './site-details.utility.ts';
 import { DETAIL_LIMITS } from '../../page-components/check-details.component.ts';
-import { SITE_ADDRESS } from '../../page-strings/create-case.strings.ts';
+import { CHECK_ANSWERS, SITE_ADDRESS } from '../../page-strings/create-case.strings.ts';
 import type { CreateCaseJourney, CreateCaseUtilityOptions } from '../../types/create-case-journey.type.ts';
 import type { CreateCaseCapturedAnswers } from '../../types/create-case-answers.type.ts';
 import type { PageValidation } from '../../types/page-options.type.ts';
@@ -40,6 +40,15 @@ export class CreateCaseUtility {
 		}
 
 		return await this.createCase(journey, options);
+	}
+
+	// Explicit write path. Ordinary journeys and edit tests stop at Check your answers.
+	public async createAndSubmitCase(journey: CreateCaseJourney) {
+		const answers = await this.createCase(journey, { fullValidation: true, validateCheckAnswers: true });
+		const manager = this.pageManager;
+		await manager.checkAnswers.actions.submit(CHECK_ANSWERS.submit);
+		const cases = await manager.caseCreated.assertions.captureCreatedCases(journey);
+		return { answers, cases };
 	}
 
 	public async createCase(

@@ -2,6 +2,7 @@ import { SiteDetailsPage } from './site-details.page.ts';
 import type { Page } from '@playwright/test';
 
 import { AddressUtility } from '../page-components/address.component.ts';
+import { CaseCreatedPage } from './case-created.page.ts';
 import { CheckAnswersComponent } from '../page-components/check-answers.component.ts';
 import { CheckDetailsComponent } from '../page-components/check-details.component.ts';
 import { CommonComponent } from '../page-components/common.component.ts';
@@ -40,6 +41,7 @@ export class PageManager {
 
 	public readonly siteDetails: SiteDetailsPage;
 	public readonly address: AddressUtility;
+	public readonly caseCreated: CaseCreatedPage;
 	public readonly checkAnswers: CheckAnswersComponent;
 	public readonly checkDetails: CheckDetailsComponent;
 	public readonly common: CommonComponent;
@@ -75,6 +77,7 @@ export class PageManager {
 		this.siteDetails = new SiteDetailsPage(page);
 
 		this.address = new AddressUtility(page);
+		this.caseCreated = new CaseCreatedPage(page);
 		this.checkAnswers = new CheckAnswersComponent(page);
 		this.checkDetails = new CheckDetailsComponent(page);
 		this.common = new CommonComponent(page);
